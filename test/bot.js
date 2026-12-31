@@ -7,6 +7,7 @@ for (let l = 0; l < laeufe; l++) {
   S.beiEreignis(a => { ev[a] = (ev[a] || 0) + 1; });
   let ort = 0, fil = 0;
   const mark = t => marken.push(`${(S.stand().t / 60).toFixed(0)}min ${t}`);
+  const nutzt = {};
   for (let i = 0; i < 3600 * 6 / .5 && !S.stand().gewonnen; i++) {
     S.schritt(.5);
     let s = S.stand();
@@ -18,7 +19,7 @@ for (let l = 0; l < laeufe; l++) {
     if (i % 6) continue;                       // Mensch handelt alle 3 s
     const d = s.drucker.filter(d => d.aus > 2 || d.fehl || (d.aus && !s.team.length))[0];
     if (d) { S.repariere(d.id); S.sammle(d.id, true); }
-    for (const m in s.lager) if (!s.f.auto && s.lager[m] < S.lagerMax() * .15 && s.drucker.some(d => S.DRUCKER[d.art].tech === m)) S.kaufeMaterial(m, Math.min(S.lagerMax() * .3, s.geld * .5 / S.kgPreis(m)));
+    for (const m in s.lager) if (!s.f.auto && s.lager[m] < S.lagerMax() * .15 && s.drucker.some(d => S.stoff(d) === m)) S.kaufeMaterial(m, Math.min(S.lagerMax() * .3, s.geld * .5 / S.kgPreis(m)));
     if (s.angebote[0]) S.nimmAn(s.angebote[0].id);
     if (s.ort < 3) S.ziehUm(); else S.eroeffne();
     if (s.ort > ort) mark(S.ORTE[ort = s.ort].n); if (s.filialen > fil) mark(S.FILIALEN[(fil = s.filialen) - 1].n);
@@ -47,25 +48,35 @@ for (let l = 0; l < laeufe; l++) {
       break;
     }
     if (i % 60 === 0) for (const d of s.drucker) {
-      const a = s.auftraege.find(a => S.PRODUKTE[a.p].tech === S.DRUCKER[d.art].tech && d.id % 2);
-      const wert = p => S.stueckpreis(p) / S.PRODUKTE[p].zeit;
-      const b = Object.keys(S.PRODUKTE).filter(p => S.produktFrei(p) && S.PRODUKTE[p].tech === S.DRUCKER[d.art].tech).sort((x, y) => wert(y) - wert(x))[0];
-      S.setzeProdukt(d.id, a ? a.p : b);
+      const a = s.auftraege.find(a => S.kannProdukt(d, a.p) === true && (!a.m || S.kannFilament(d, a.m) === true) && d.id % 2);
+      // Beste Kombination aus Produkt, Filament und Profil je Druckzeit, Material und Fehlerrisiko eingerechnet
+      let best = null;
+      for (const p in S.PRODUKTE) if (S.kannProdukt(d, p) === true) for (const m of d.fil ? S.filamenteFuer(d, p) : [null]) for (let pr = 0; pr < 4; pr++) {
+        if (m && pr > S.FILAMENTE[m].voll) continue;
+        const w = (S.stueckpreis(p, m, pr) - S.PRODUKTE[p].kg * S.kgPreis(m || S.DRUCKER[d.art].tech)) / S.PRODUKTE[p].zeit * S.PROFILE[pr].tempo * (m ? S.FILAMENTE[m].tempo : 1) * (1 - 2.5 * Math.min(.4, S.fehler(d, m, pr)));
+        if (!best || w > best.w) best = { p, m, pr, w };
+      }
+      if (a) { S.setzeProdukt(d.id, a.p); if (a.m) S.setzeFilament(d.id, a.m); }
+      else { S.setzeProdukt(d.id, best.p); if (best.m) S.setzeFilament(d.id, best.m); S.setzeProfil(d.id, best.pr); }
+      for (const u in S.UMBAU) if (S.umbauDa(d, u) === false && S.umbauPreis(d, u) < s.geld * .15 && s.f.asa) S.ruesteNach(d.id, u);
+      assert(!d.fil || (S.kannFilament(d, d.fil) === true && d.profil <= S.FILAMENTE[d.fil].voll && (!S.PRODUKTE[d.produkt].nur || S.PRODUKTE[d.produkt].nur.includes(d.fil))), 'Filament passt nicht');
+      const k = d.produkt + '/' + (d.fil || '-') + '/' + d.profil; nutzt[k] = (nutzt[k] || 0) + 1;
     }
   }
   const s = S.stand();
   console.log('  Erfolge', Object.keys(s.erfolge).length + '/' + S.ERFOLGE.length, 'Aufgaben', s.leben.aufgaben, 'Drohnen', s.leben.drohnen, 'Patente', S.patentGewinn(), 'Sterne', Object.keys(s.sterne).length, 'Figuren', Object.keys(s.figuren).length, 'Lieblingsfarben', S.liebling(), 'Messe', s.leben.silber + '/' + s.leben.gold);
+  console.log('  Filamente', JSON.stringify(s.filamente), 'Meistgenutzt', Object.entries(nutzt).sort((a, b) => b[1] - a[1]).slice(0, 9).map(x => x.join(' ')).join(', '));
   const kopie = JSON.parse(JSON.stringify(s)); S.lade(kopie); S.schritt(1);   // Speichern und Laden
   console.log(`Lauf ${l + 1}: ${marken.join(', ')} | gewonnen ${s.gewonnen} | Aufträge ${s.stat.auftraege} | Ruf ${s.ruf} | €/min ${Math.round(S.proMinute())} | Ziel ${s.ziel}/${S.ZIELE.length}`, JSON.stringify(ev));
   if (!(l % 2)) { assert(S.gruendeNeu() === true); for (const k of ['preis', 'tempo', 'plan', 'start', 'preis', 'tempo']) S.kaufePatent(k); assert(S.stand().patente >= 0); }
 }
 // Spielstände aus früheren Versionen müssen weiter laden
-for (const datei of ['altstand', 'altstand2']) {
+for (const datei of ['altstand', 'altstand2', 'altstand3']) {
   const alt = JSON.parse(require('fs').readFileSync(`${__dirname}/${datei}.json`)).spiel, n = alt.drucker.length, teile = alt.stat.teile, deko = Object.keys(alt.deko || {}).length;
   S.lade(alt); S.schritt(700);
   const s = S.stand();
   assert(s.drucker.length === n && s.leben.teile >= teile && Object.keys(s.deko).length === deko && s.aufgaben.length === 3 && s.drucker.every(d => S.tempo(d) > 0));
-  assert(Object.values(s.leben).every(Number.isFinite) && Number.isFinite(s.geld));
+  assert(Object.values(s.leben).every(Number.isFinite) && Number.isFinite(s.geld) && Object.keys(S.STOFF).every(m => s.lager[m] >= 0 && s.kurs[m] > 0));
   S.nimmGeschenk('x'); assert(S.nimmGeschenk('x') !== true); assert(S.oeffneKapsel() === true);
 }
 console.log('Alte Spielstände laden');

@@ -222,3 +222,9 @@ body { touch-action: manipulation; -webkit-tap-highlight-color: transparent; ove
 @media (max-width: 760px) and (min-height: 501px) { #tutor { margin-right: 0; padding: 8px 14px 2px; } #tutor div { min-height: 44px; } }
 @media (max-height: 500px) { #tutor { justify-self: start; width: min(380px, 100%); padding: 6px 12px 0; } #tutor h2 { font-size: 16px; } #tutor p { font-size: 14px; } #tutor div { min-height: 44px; } }
 @media (prefers-reduced-motion: reduce) { #zeiger svg { animation: none; } }
+
+/* Filament, Profile, Nachrüsten */
+.stoff dl { grid-column: 1 / -1; display: grid; grid-template-columns: auto 1fr; gap: 2px 14px; margin: 2px 0 0; font-size: 15px; }
+.stoff dt { color: var(--leise); } .stoff dd { margin: 0; }
+.wahl .zu-kalt { color: var(--leise); } .wahl .zu-kalt img { filter: grayscale(1) opacity(.45); }
+.profil button { min-height: 44px; }

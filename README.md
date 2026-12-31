@@ -21,6 +21,13 @@ Spielstände: neue Felder in `Sim.neu()` anlegen, IDs und die Reihenfolge der `Z
 
 Neue Spiele starten mit einem kurzen Tutorial (`EINSTIEG` in `ui.js`). Jeder Schritt hat einen Text, eine Bedingung `ok` und ein Ziel `wo` für den Pfeil. Alte Spielstände ohne das Feld `tutor` überspringen es.
 
+## Filament und Druck
+
+- `FILAMENTE` in `sim.js`: Preis, Wert, Tempo, nötiger Bauraum, Feuchtigkeit und schnellstes Profil je Filament.
+- `PROFILE`: Schichthöhe gegen Tempo, Preis und Fehlerrisiko. `UMBAU`: Gehäuse, Bauraumheizung, gehärtete Düse.
+- `S.risiko(d)` liefert das Fehlerrisiko nach Ursache, daraus entsteht der Hinweis beim Fehldruck.
+- Fertige Teile tragen Produkt, Filament und Profil im Schlüssel, etwa `topf:petg:1`.
+
 ## Handy
 
 - Hochformat (bis 760 px Breite) und Querformat (bis 500 px Höhe) haben eigene Layouts am Ende von `style.css`.
