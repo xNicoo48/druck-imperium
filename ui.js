@@ -258,6 +258,7 @@
     else if (a === 'alle') { if (melde(S.setzeProdukt(gewaehlt, d.produkt, true))) hinweis(`Alle ${S.DRUCKER[d.art].n} drucken jetzt ${S.PRODUKTE[d.produkt].n}`); }
     else if (a === 'sammle' || a === 'fix') bediene(gewaehlt);
     else if (a === 'weg') frage('Drucker verkaufen?', `Du bekommst ${eur(S.erstattung(d))} zurück. Das ist die Hälfte des Kaufpreises.`, [['Verkaufen', () => { if (melde(S.verkaufeDrucker(d.id))) schliesse(); }], ['Behalten']]);
+    else if (a === 'tutorende') { tutor = -1; einstieg(); kopf(); speichere(); }
     else if (a === 'takt') tempo = tempo ? tempo % 3 + 1 : 1;
     else if (a === 'grafik') { const l = Object.keys(GRAFIK); grafik = l[(l.indexOf(grafik) + 1) % 3]; Welt.grafik(grafik); }
     else if (a === 'ton') ton = !ton;
@@ -270,7 +271,7 @@
     if (d.aus) { S.sammle(id, true); klang.geld(); return true; }
     return false;
   }
-  function neustart() { S.neu(); Welt.leereKunden(); tempo = 1; schliesse(); speichere(); kopf(); }
+  function neustart() { S.neu(); Welt.leereKunden(); tempo = 1; tutor = 0; zielKey = ''; schliesse(); speichere(); kopf(); }
   function wisch(id, erster) {
     if (erster) { try { navigator.vibrate && navigator.vibrate(12); } catch {} if (tafel) schliesse(); hinweis('Jetzt über die Drucker streichen'); }
     bediene(id);
@@ -316,7 +317,7 @@
     setze('takt', (tempo || 1) + '×'); $('takt').classList.toggle('laeuft', !!tempo);
     document.querySelectorAll('#tempo [data-tempo]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.tempo === tempo));
     const z = S.ZIELE[s.ziel];
-    $('ziel').hidden = !z; if (z) setze('ziel', `${z.t}${z.geld ? `<small><i>Belohnung: </i>${eur(z.geld)}</small>` : ''}`);
+    $('ziel').hidden = !z || tutor >= 0; if (z) setze('ziel', `${z.t}${z.geld ? `<small><i>Belohnung: </i>${eur(z.geld)}</small>` : ''}`);
     setze('schnell', (S.geschenkDa(heute()) && s.stat.teile >= 5 ? `<button data-akt="geschenk">${bild('geschenk')}Tagesgeschenk öffnen</button>` : '') + (s.drohne ? `<button data-akt="drohne">${bild('drohneflug')}Drohne fangen</button>` : '') + (s.kapseln && s.stat.teile >= 10 ? `<button data-akt="kapsel">${bild('kapsel')}${s.kapseln > 1 ? s.kapseln + ' Kapseln' : 'Kapsel'} öffnen</button>` : ''));
     const me = s.messe, mw = me && s.stat.umsatz - me.ab, ms = me && (S.MESSE.find(x => mw < x.ab * me.ziel) || S.MESSE[2]);
     setze('aktiv', (me ? `<div><p><b>Maker-Messe</b><span>${zeit(me.rest)}</span></p><p>${mw >= S.MESSE[2].ab * me.ziel ? 'Gold sicher!' : `${ms.n}: ${eur(mw)} von ${eur(ms.ab * me.ziel)}`}</p><i class="bahn"><i style="width:${Math.min(100, mw / (ms.ab * me.ziel) * 100).toFixed(0)}%"></i></i></div>` : '') + Object.entries(s.aktiv).map(([b, x]) => `<span>${S.BOOSTER[b].n} <b>${zeit(x)}</b></span>`).join(''));
@@ -326,7 +327,39 @@
   }
 
   // ---- Speichern
-  const paket = () => { const s = S.stand(); s.zuletzt = Date.now(); return { spiel: s, ton, grafik }; };
+  // ---- Einstieg: fünf kurze Schritte im laufenden Spiel. Jeder endet erst, wenn die Handlung passiert ist.
+  // `wo` nennt den Drucker (Zahl) oder Knöpfe, der erste sichtbare bekommt den Pfeil.
+  let tutor = -1, zielKey = '', letztesPla = 0;
+  const tippen = finger ? 'Tipp' : 'Klick';
+  const voll = s => s.drucker.find(d => d.aus || d.fehl), zumDrucker = s => (voll(s) || s.drucker[0]).id;
+  const inTafel = (t, akt, tab) => [...(tafel === t ? [`#tafel [data-akt^="${akt}"]`, ...(tab ? [`[data-akt="reiter:${t}:${tab}"]`] : [])] : [`#dock [data-tafel=${t}]`])];
+  const EINSTIEG = [
+    { t: 'Willkommen in deiner Garage!', x: s => voll(s) ? `Das erste Teil ist fertig. ${tippen} auf den Drucker, um es einzusammeln und zu verkaufen.` : 'Dein erster Drucker läuft schon. Gleich ist ein Schlüsselanhänger fertig.', ok: s => s.leben.hand > 0, wo: zumDrucker },
+    { t: 'Mehr Drucker, mehr Geld', x: s => s.geld >= S.DRUCKER.mini.preis ? 'Kauf im Shop einen zweiten Krümel Mini.' : `Ein zweiter kostet ${eur(S.DRUCKER.mini.preis)}. Sammle weiter ein, bis es reicht.`, ok: s => s.drucker.length > 1, wo: s => s.geld >= S.DRUCKER.mini.preis ? inTafel('laden', 'drucker:mini', 'drucker') : zumDrucker(s) },
+    { t: 'Nachschub besorgen', x: s => s.geld >= S.kgPreis('pla') ? 'Ohne Filament steht alles still. Kauf unter Material etwas nach.' : 'Ohne Filament steht alles still. Sammle Teile ein, dann kaufst du etwas nach.', ok: s => s.lager.pla > letztesPla + .2, wo: s => s.geld >= S.kgPreis('pla') ? inTafel('material', 'stoff:pla') : zumDrucker(s) },
+    { t: 'Dein erster Kunde', x: s => s.angebote.length ? 'Vor der Garage wartet jemand. Nimm den Auftrag an, er zahlt mehr als der normale Verkauf.' : 'Aufträge zahlen mehr als der normale Verkauf. Gleich kommt jemand vorbei.', ok: s => s.auftraege.length || s.stat.auftraege, wo: s => s.angebote.length ? inTafel('auftraege', 'nimm:', 'kunden') : zumDrucker(s) },
+    { t: 'Das war’s schon!', x: () => `Fertige Teile zählen von selbst für den Auftrag. Ab jetzt zeigt dir das gelbe Feld hier dein nächstes Ziel. ${finger ? 'Zwei Finger zoomen und drehen die Ansicht.' : 'Mit dem Mausrad zoomst du, mit der rechten Maustaste drehst du.'}`, ende: true },
+  ];
+  function einstieg() {
+    const s = S.stand();
+    if (tutor >= 0 && EINSTIEG[tutor].ok && EINSTIEG[tutor].ok(s)) { tutor++; zielKey = ''; klang.gross(); if (EINSTIEG[tutor].ende) { schliesse(); Welt.konfetti(); } speichere(); }
+    letztesPla = s.lager.pla;
+    const e = EINSTIEG[tutor]; $('tutor').hidden = !e; if (!e) return;
+    setze('tutor', `<h2>${e.t}</h2><p>${e.x(s)}</p><div>${e.ende ? '<button class="k h" data-akt="tutorende">Loslegen</button>' : `<span>Schritt ${tutor + 1} von ${EINSTIEG.length - 1}</span><button data-akt="tutorende">Überspringen</button>`}</div>`);
+  }
+  function zeige() {
+    const z = $('zeiger'), s = S.stand(), e = EINSTIEG[tutor], wo = e && e.wo && !$('dialog').open ? e.wo(s) : null; let p = null;
+    if (typeof wo === 'number') { const d = s.drucker.find(d => d.id === wo), q = d && !tafel && S.platzPos(d.platz); if (q) { p = Welt.aufSchirm(q.x, 1.9, q.z); } }
+    else if (wo) for (const w of wo) {
+      const k = document.querySelector(w); if (!k) continue;
+      if (zielKey !== w) { zielKey = w; if (k.closest('#tafel')) k.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
+      const r = k.getBoundingClientRect(), t = k.closest('#tafel') && $('tafel').getBoundingClientRect();
+      if (r.width && (!t || (r.top > t.top + 40 && r.bottom < t.bottom + 4))) p = { x: r.left + r.width / 2, y: r.top + 6 };
+      break;
+    }
+    z.hidden = !p; if (p) z.style.transform = `translate(${Math.round(p.x)}px, ${Math.round(p.y)}px)`;
+  }
+  const paket = () => { const s = S.stand(); s.zuletzt = Date.now(); return { spiel: s, ton, grafik, tutor }; };
   function speichere() { try { localStorage.setItem(KEY, JSON.stringify(paket())); } catch {} }
   function hole() { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } }
   function zurueck(sek) {
@@ -341,7 +374,8 @@
   let ansicht = false;
   function start(d) {
     const p = d && d.spiel ? d : hole();
-    if (p && p.spiel && p.spiel.v === 1) { S.lade(p.spiel); ton = p.ton !== false; if (GRAFIK[p.grafik]) grafik = p.grafik; } else S.neu();
+    if (p && p.spiel && p.spiel.v === 1) { S.lade(p.spiel); ton = p.ton !== false; if (GRAFIK[p.grafik]) grafik = p.grafik; if (p.tutor >= 0 && p.tutor < EINSTIEG.length) tutor = p.tutor; } else { S.neu(); tutor = 0; }
+    letztesPla = S.stand().lager.pla;
     let warHoch = null;
     const groesse = () => { Welt.masse(innerWidth, innerHeight); platz(); const h = innerHeight > innerWidth; if (h !== warHoch) { warHoch = h; ansicht = true; } };
     try { Welt.start($('welt'), klick, wisch); Welt.grafik(grafik); groesse(); nachschub = Welt.bilder(); bilder = nachschub.aus; }
@@ -358,7 +392,8 @@
       Welt.bild(S.stand(), dt, !pause);
       if (ansicht || ortZuletzt !== S.stand().ort) { ansicht = false; ortZuletzt = S.stand().ort; Welt.ansicht(warHoch); }
       if (!nachschub) Welt.miss((jetzt - roh) / 1000); roh = jetzt;
-      if ((seitKopf += dt) > .15) { seitKopf = 0; kopf(); zeichne(); }
+      if ((seitKopf += dt) > .15) { seitKopf = 0; einstieg(); kopf(); zeichne(); }
+      zeige();
       if ((seitSpeichern += dt) > 5) { seitSpeichern = 0; speichere(); }
     })(alt);
   }

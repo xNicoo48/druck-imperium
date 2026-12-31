@@ -209,3 +209,16 @@ body { touch-action: manipulation; -webkit-tap-highlight-color: transparent; ove
 }
 @media (max-width: 760px) and (min-height: 501px), (max-height: 500px) { #stoffe:has(.wenig) { order: -1; } }
 @media (max-height: 500px) { #dock button { font-size: 12px; } }
+
+/* Einstieg */
+#tutor { background: #fff; border: 3px solid var(--gold); border-radius: 4px 18px 18px 18px; padding: 12px 16px 6px; line-height: 1.35; }
+#tutor h2 { margin: 0 0 4px; font-size: 18px; font-weight: 800; line-height: 1.2; } #tutor p { margin: 0; font-size: 15px; }
+#tutor div { display: flex; align-items: center; justify-content: space-between; min-height: 48px; font-size: 14px; color: var(--leise); }
+#tutor button:not(.k) { min-height: 44px; padding: 0 4px; background: none; color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+#tutor .k { color: var(--tinte); width: 100%; margin: 6px 0; }
+#zeiger { position: fixed; left: 0; top: 0; z-index: 7; pointer-events: none; }
+#zeiger svg { position: absolute; left: -20px; top: -52px; width: 40px; height: 48px; fill: var(--heiss); stroke: #fff; stroke-width: 3; stroke-linejoin: round; animation: zeigen .8s ease-in-out infinite alternate; }
+@keyframes zeigen { to { transform: translateY(-10px); } }
+@media (max-width: 760px) and (min-height: 501px) { #tutor { margin-right: 0; padding: 8px 14px 2px; } #tutor div { min-height: 44px; } }
+@media (max-height: 500px) { #tutor { justify-self: start; width: min(380px, 100%); padding: 6px 12px 0; } #tutor h2 { font-size: 16px; } #tutor p { font-size: 14px; } #tutor div { min-height: 44px; } }
+@media (prefers-reduced-motion: reduce) { #zeiger svg { animation: none; } }

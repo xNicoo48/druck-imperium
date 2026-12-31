@@ -17,6 +17,10 @@ Kein Build nötig: `index.html` öffnen (Three.js und Schrift kommen aus dem Net
 
 Spielstände: neue Felder in `Sim.neu()` anlegen, IDs und die Reihenfolge der `ZIELE` nicht ändern.
 
+## Einstieg
+
+Neue Spiele starten mit einem kurzen Tutorial (`EINSTIEG` in `ui.js`). Jeder Schritt hat einen Text, eine Bedingung `ok` und ein Ziel `wo` für den Pfeil. Alte Spielstände ohne das Feld `tutor` überspringen es.
+
 ## Handy
 
 - Hochformat (bis 760 px Breite) und Querformat (bis 500 px Höhe) haben eigene Layouts am Ende von `style.css`.
