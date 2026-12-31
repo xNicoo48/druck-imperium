@@ -1,0 +1,595 @@
+// 3D-Welt: baut alles aus einfachen Formen und liest nur den Stand aus Sim.
+(function () {
+  const T = THREE, W = {};
+  const F = { band: 0x2b86c9, bandNacht: 0x123a63, gold: 0xd9a441, goldD: 0xb98327, weiss: 0xf4f1ea, tinte: 0x1c2b3f, grau: 0x7d8a99, hell: 0xcfd6dd, heiss: 0xff5a1f, holz: 0xc98d55, rot: 0xd93a3a, gelb: 0xffc53d, blau: 0x2f6fd6, lila: 0x8a4fd0, tuerkis: 0x1fb5a8, rosa: 0xf27ba5 };
+  const SPULEN = [F.heiss, F.gelb, F.tuerkis, F.rosa, F.blau, F.weiss, F.lila, F.rot];
+  const ruhig = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let ren, sz, cam, sonne, himmel, lampe, raum, platte, portal, boden, uhr = 0;
+  const drucker = new Map(), team = new Map();
+  let felder = [], gewaehlt = null, wahlRing;
+
+  // ---- Material mit sichtbaren Druckschichten
+  function schichten(m, dichte) {
+    m.onBeforeCompile = s => {
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;')
+        .replace('#include <project_vertex>', '#include <project_vertex>\nvW=(modelMatrix*vec4(transformed,1.)).xyz;');
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;')
+        .replace('#include <color_fragment>', `#include <color_fragment>
+        float ly=vW.y*${dichte.toFixed(1)}; float lw=fwidth(ly);
+        diffuseColor.rgb*=1.-.2*(1.-smoothstep(.15,.7,lw))*smoothstep(.55,1.,abs(fract(ly)*2.-1.));`);
+    };
+    m.customProgramCacheKey = () => 's' + dichte;
+    return m;
+  }
+  const matte = schichten(new T.MeshStandardMaterial({ vertexColors: true, roughness: .72 }), 14);
+  const glas = new T.MeshStandardMaterial({ color: 0xff8a2a, transparent: true, opacity: .42, roughness: .2, depthWrite: false });
+  const scheibe = new T.MeshStandardMaterial({ color: 0xbfe4ff, transparent: true, opacity: .25, roughness: .1, depthWrite: false });
+  const glut = new T.MeshBasicMaterial({ color: 0xffb35c });
+  const glutM = new T.MeshBasicMaterial({ color: 0x9fdcff });
+
+  // ---- Formen
+  const box = (w, h, d) => new T.BoxGeometry(w, h, d), zyl = (r, h, s = 20, r2 = r) => new T.CylinderGeometry(r2, r, h, s);
+  const kugel = r => new T.SphereGeometry(r, 18, 12), dreh = (pts, s = 28) => new T.LatheGeometry(pts.map(p => new T.Vector2(...p)), s);
+  const ring = (r, t) => new T.TorusGeometry(r, t, 10, 28);
+  // teil: [Form, Farbe, x, y, z, rx, ry, rz]; alles wird zu einem einzigen Netz verschmolzen
+  function form(teile) {
+    const pos = [], nor = [], col = [], c = new T.Color(), m = new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler();
+    for (const [g0, farbe, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0] of teile) {
+      const g = g0.index ? g0.toNonIndexed() : g0.clone();
+      g.applyMatrix4(m.compose(new T.Vector3(x, y, z), q.setFromEuler(e.set(rx, ry, rz)), new T.Vector3(1, 1, 1)));
+      c.set(farbe);
+      const p = g.attributes.position.array, n = g.attributes.normal.array;
+      for (let i = 0; i < p.length; i++) { pos.push(p[i]); nor.push(n[i]); }
+      for (let i = 0; i < p.length; i += 3) col.push(c.r, c.g, c.b);
+    }
+    const g = new T.BufferGeometry();
+    g.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
+    g.setAttribute('normal', new T.Float32BufferAttribute(nor, 3));
+    g.setAttribute('color', new T.Float32BufferAttribute(col, 3));
+    return g;
+  }
+  function netz(g, m = matte, schatten = true) { const n = new T.Mesh(g, m); n.castShadow = schatten; n.receiveShadow = true; return n; }
+  const spule = (farbe, x, y, z, achse = 'x', r = .24) => {
+    const a = achse === 'x' ? [0, 0, Math.PI / 2] : [Math.PI / 2, 0, 0], v = achse === 'x' ? [.09, 0] : [0, .09];
+    return [[zyl(r * .82, .17), farbe, x, y, z, ...a], [zyl(r, .03), F.tinte, x - v[0], y, z - v[1], ...a], [zyl(r, .03), F.tinte, x + v[0], y, z + v[1], ...a]];
+  };
+
+  // ---- Produkte, je etwa 0,5 hoch, Unterkante bei y = 0
+  const PF = { anhaenger: F.heiss, topf: 0xe0704a, drache: F.tuerkis, lampe: F.gelb, helm: 0x3f77d9, ring: 0xf0b93a, drohne: 0x3a4657, gelenk: 0xc9d3dc, figur: 0xb9a7d6, schiene: 0xe8f3f7, zahnrad: 0xeef0f2, prothese: 0xdfe5ea, turbine: 0xa9b6c4, duese: 0xc08a5a };
+  const zaehne = (n, r, w, h, d, f, y) => Array.from({ length: n }, (_, i) => { const a = i / n * 2 * Math.PI; return [box(w, h, d), f, Math.cos(a) * r, y, Math.sin(a) * r, 0, -a, 0]; });
+  const BAU = {
+    anhaenger: f => [[box(.34, .1, .24), f, .03, .05, 0], [zyl(.12, .1), f, -.14, .05, 0], [ring(.09, .025), F.grau, -.3, .06, 0, Math.PI / 2], [box(.2, .05, .05), F.weiss, .05, .11, 0]],
+    topf: f => [[dreh([[0, 0], [.16, 0], [.25, .36], [.29, .36], [.29, .45], [.24, .45], [.2, .1], [0, .1]]), f]],
+    drache: f => [...[0, 1, 2, 3, 4, 5].map(i => [kugel(.13 - i * .014), f, Math.sin(i * 1.1) * .13, .1, .27 - i * .12]), [box(.16, .12, .2), f, .02, .2, .32], [new T.ConeGeometry(.035, .13, 8), F.gelb, -.03, .31, .27, -.4], [new T.ConeGeometry(.035, .13, 8), F.gelb, .07, .31, .27, -.4],
+      [box(.3, .02, .16), F.gelb, -.18, .22, .1, 0, .3, -.5], [box(.3, .02, .16), F.gelb, .24, .22, .1, 0, -.3, .5]],
+    lampe: f => [[dreh([[.12, 0], [.3, .08], [.2, .2], [.31, .32], [.17, .5], [.13, .5], [.27, .32], [.16, .2], [.26, .08], [.1, .02]], 9), f]],
+    helm: f => [[new T.SphereGeometry(.26, 22, 14, 0, 2 * Math.PI, 0, 1.7), f, 0, .27], [zyl(.26, .2, 22, .23), f, 0, .14], [box(.36, .09, .1), F.tinte, 0, .27, .2], [box(.05, .2, .06), F.gelb, 0, .13, .25], [box(.05, .1, .46), F.gelb, 0, .51, -.02]],
+    ring: f => [[ring(.18, .045), f, 0, .2], [new T.OctahedronGeometry(.13), F.rosa, 0, .46, 0], [zyl(.1, .06, 8, .06), f, 0, .39]],
+    drohne: f => [[box(.2, .09, .28), f, 0, .1], ...[[-1, -1], [1, -1], [-1, 1], [1, 1]].flatMap(([a, b]) => [[box(.32, .045, .06), f, a * .15, .11, b * .15, 0, -a * b * .785], [ring(.12, .02), F.heiss, a * .25, .15, b * .25, Math.PI / 2], [zyl(.03, .1, 10), F.hell, a * .25, .13, b * .25]]), [box(.12, .06, .06), F.hell, 0, .12, .16]],
+    gelenk: f => [[kugel(.13), F.hell, .13, .5], [zyl(.05, .16, 12), f, .07, .41, 0, 0, 0, -.7], [zyl(.09, .42, 14, .04), f, 0, .2, 0, 0, 0, Math.PI], [new T.SphereGeometry(.18, 18, 10, 0, 6.29, 0, 1.4), f, .16, .5, 0, 0, 0, -.6]],
+    figur: f => [[zyl(.17, .05), f, 0, .025], [zyl(.12, .24, 12, .07), f, 0, .17], [kugel(.09), f, 0, .36], [new T.ConeGeometry(.1, .18, 12), f, 0, .48], [zyl(.015, .5, 8), f, .16, .28, .04], [kugel(.035), F.rosa, .16, .54, .04], [box(.12, .04, .04), f, .1, .25, .03]],
+    schiene: f => Array.from({ length: 11 }, (_, i) => { const a = i / 10 * Math.PI; return [box(.075, .13, .1), f, Math.cos(a) * .21, .08, -Math.sin(a) * .27 + .12, 0, a, 0]; }).concat([[new T.TorusGeometry(.22, .035, 8, 20, Math.PI), F.hell, 0, .03, .1, -Math.PI / 2]]),
+    zahnrad: f => [[zyl(.24, .16), f, 0, .08], ...zaehne(12, .26, .09, .16, .07, f, .08), [zyl(.1, .24), F.hell, 0, .12]],
+    prothese: f => [[box(.22, .24, .1), f, 0, .2], [zyl(.08, .12), F.heiss, 0, .05], ...[-.085, -.028, .028, .085].map((x, i) => [box(.045, [.17, .22, .21, .15][i], .055), i % 2 ? F.heiss : f, x, .33 + [.08, .1, .1, .07][i], 0]), [box(.05, .16, .055), F.heiss, .15, .25, .02, 0, 0, -.6]],
+    turbine: f => [[zyl(.1, .22, 16, .07), f, 0, .11], ...Array.from({ length: 14 }, (_, i) => { const a = i / 14 * 2 * Math.PI; return [box(.22, .14, .02), f, Math.cos(a) * .19, .11, Math.sin(a) * .19, .7, -a, 0]; }), [ring(.3, .02), F.hell, 0, .11, 0, Math.PI / 2]],
+    duese: f => [[dreh([[.29, 0], [.24, .14], [.12, .3], [.09, .36], [.16, .46], [.16, .56], [.12, .56], [.06, .36], [.2, .13], [.26, 0]]), f], [ring(.25, .018), F.grau, 0, .13, 0, Math.PI / 2], [ring(.17, .018), F.grau, 0, .25, 0, Math.PI / 2]],
+  };
+  const produktForm = {}; for (const p in BAU) produktForm[p] = form(BAU[p](PF[p]));
+
+  // Eingefärbte Fassung, einmal gebaut und dann gemerkt
+  const farbForm = {};
+  const inFarbe = (p, f) => f ? farbForm[p + f] || (farbForm[p + f] = form(BAU[p](Sim.FARBEN[f].f))) : produktForm[p];
+
+  // ---- Sammelfiguren, etwa 0,6 hoch
+  const auge = (x, y, z, r = .045) => [[kugel(r), F.weiss, -x, y, z], [kugel(r), F.weiss, x, y, z], [kugel(r * .5), F.tinte, -x, y, z + r * .75], [kugel(r * .5), F.tinte, x, y, z + r * .75]];
+  const ei = (r, sx, sy, sz) => new T.SphereGeometry(r, 18, 12).scale(sx, sy, sz), kegel = (r, h, s = 14) => new T.ConeGeometry(r, h, s);
+  const FIGUR = {
+    frosch: () => [[ei(.2, 1.1, .8, 1.1), 0x4caf5e, 0, .17], [ei(.16, 1.15, .75, 1), 0x4caf5e, 0, .36, .08], ...auge(.09, .48, .12, .06), [box(.16, .015, .02), F.tinte, 0, .33, .235], [ei(.09, 1, .6, 1.6), 0x3f9d57, -.2, .06, .08], [ei(.09, 1, .6, 1.6), 0x3f9d57, .2, .06, .08]],
+    pinguin: () => [[ei(.19, 1, 1.4, .95), F.tinte, 0, .28], [ei(.15, .9, 1.4, .6), F.weiss, 0, .25, .1], ...auge(.06, .43, .13, .035), [kegel(.04, .1), F.gelb, 0, .38, .21, Math.PI / 2], [ei(.07, .4, 1.8, 1), F.tinte, -.2, .28, 0, 0, 0, -.3], [ei(.07, .4, 1.8, 1), F.tinte, .2, .28, 0, 0, 0, .3], [ei(.06, 1, .4, 1.5), F.gelb, -.08, .02, .08], [ei(.06, 1, .4, 1.5), F.gelb, .08, .02, .08]],
+    fuchs: () => [[ei(.16, .9, 1.2, 1), F.heiss, 0, .2], [ei(.15, 1.1, .9, 1), F.heiss, 0, .45, .05], [kegel(.07, .16), F.weiss, 0, .42, .2, Math.PI / 2], [kugel(.022), F.tinte, 0, .42, .28], [kegel(.055, .14, 4), F.heiss, -.1, .6, .03], [kegel(.055, .14, 4), F.heiss, .1, .6, .03], [kugel(.02), F.tinte, -.06, .48, .19], [kugel(.02), F.tinte, .06, .48, .19], [ei(.09, .9, 2.2, .9), F.heiss, .2, .25, -.12, 0, 0, -.5], [kugel(.07), F.weiss, .29, .41, -.12]],
+    einhorn: () => [[ei(.17, .9, .85, 1.4), F.weiss, 0, .28], ...[[-.09, -.13], [.09, -.13], [-.09, .13], [.09, .13]].map(([x, z]) => [zyl(.04, .24, 10), F.weiss, x, .12, z]), [zyl(.08, .26, 12), F.weiss, 0, .44, .2, .5], [ei(.09, .9, .9, 1.4), F.weiss, 0, .57, .3], [kegel(.03, .24, 8), F.gold, 0, .74, .33, .3], ...[0, 1, 2, 3].map(i => [kugel(.06), [F.rosa, F.lila, F.tuerkis, F.gelb][i], 0, .66 - i * .09, .19 - i * .06]), [ei(.05, 1, 1, 2.6), F.rosa, 0, .3, -.32, .6], [kugel(.016), F.tinte, -.075, .6, .33], [kugel(.016), F.tinte, .075, .6, .33]],
+    lok: () => [[box(.3, .08, .66), F.tinte, 0, .13], [zyl(.13, .4, 18), F.rot, 0, .3, .1, Math.PI / 2], [box(.28, .34, .22), F.rot, 0, .34, -.2], [box(.34, .04, .28), F.tinte, 0, .53, -.2], [zyl(.045, .18, 12, .07), F.tinte, 0, .48, .2], [zyl(.05, .04, 14), F.gold, 0, .3, .31, Math.PI / 2], ...[-.2, .02, .22].flatMap(z => [-.17, .17].map(x => [zyl(.09, .04, 16), F.gold, x, .09, z, 0, 0, Math.PI / 2]))],
+    uboot: () => [[ei(.2, .9, .85, 1.7), F.gelb, 0, .24], [zyl(.09, .18, 16), F.gelb, 0, .46], [zyl(.018, .2, 8), F.tinte, 0, .62], [box(.03, .03, .08), F.tinte, 0, .71, .03], ...[-.16, .02, .2].map(z => [zyl(.05, .37, 14), 0x9fd4ee, 0, .27, z, 0, 0, Math.PI / 2]), [box(.03, .24, .06), F.heiss, 0, .24, -.37], [box(.24, .03, .06), F.heiss, 0, .24, -.37]],
+    renner: () => [[ei(.18, .8, .45, 2), F.blau, 0, .15], [ei(.08, 1, .9, 1.2), F.tinte, 0, .25, -.02], [box(.34, .03, .1), F.gelb, 0, .32, -.32], [box(.03, .14, .05), F.gelb, 0, .24, -.32], [box(.38, .025, .1), F.gelb, 0, .08, .34], ...[[-.19, -.2], [.19, -.2], [-.18, .22], [.18, .22]].map(([x, z]) => [zyl(.09, .09, 18), F.tinte, x, .09, z, 0, 0, Math.PI / 2]), [zyl(.06, .02, 14), F.weiss, 0, .24, .14]],
+    zeppelin: () => [[ei(.2, 1, 1, 2), F.lila, 0, .46], ...[-.2, 0, .2].map(z => [ring(.2 * Math.sqrt(1 - z * z / .16), .012), F.gold, 0, .46, z]), [box(.12, .08, .26), F.gold, 0, .21], [box(.32, .02, .12), F.gelb, 0, .46, -.36], [box(.02, .32, .12), F.gelb, 0, .46, -.36], [zyl(.02, .18, 8), F.tinte, 0, .1], [zyl(.14, .03, 18), F.tinte, 0, .015]],
+    rakete: () => [[dreh([[0, .1], [.1, .1], [.15, .3], [.11, .5], [0, .68]]), F.weiss], [dreh([[.115, .49], [.1, .53], [0, .69]]), F.rot], [kugel(.05), 0x9fd4ee, 0, .38, .12], ...[0, 1, 2].map(i => { const a = i * 2.094 + .5; return [box(.16, .2, .025), F.rot, Math.cos(a) * .15, .15, Math.sin(a) * .15, 0, -a]; })],
+    rover: () => [[box(.36, .1, .42), F.weiss, 0, .2], [box(.34, .02, .24), F.blau, 0, .34, -.06, .2], [zyl(.015, .26, 8), F.hell, .12, .38, .14], [box(.1, .07, .07), F.tinte, .12, .52, .15], ...[-.17, 0, .17].flatMap(z => [-.22, .22].map(x => [zyl(.07, .07, 14), F.grau, x, .07, z, 0, 0, Math.PI / 2])), [dreh([[0, 0], [.09, .04], [.1, .06], [0, .02]]), F.gold, -.1, .36, .16, .6]],
+    ufo: () => [[ei(.3, 1, .28, 1), F.grau, 0, .32], [ei(.15, 1, .9, 1), 0x7fe9ff, 0, .39], ...Array.from({ length: 8 }, (_, i) => [kugel(.03), i % 2 ? F.gelb : F.rosa, Math.cos(i * .785) * .27, .32, Math.sin(i * .785) * .27]), [zyl(.17, .26, 18, .06), 0xfff0a8, 0, .13]],
+    planet: () => [[kugel(.2), 0xe8a04c, 0, .42], [new T.TorusGeometry(.2, .012, 8, 30), 0xc4712e, 0, .42, 0, Math.PI / 2 + .35], [new T.TorusGeometry(.31, .035, 6, 36).scale(1, 1, .3), F.gold, 0, .42, 0, Math.PI / 2 + .35], [zyl(.02, .2, 8), F.tinte, 0, .12], [zyl(.13, .03, 18), F.tinte, 0, .015], [kugel(.05), F.hell, .33, .56, .1]],
+  };
+  const figurForm = {}, dieFigur = id => figurForm[id] || (figurForm[id] = form(FIGUR[id]()));
+
+  // ---- Drucker: fester Körper plus bewegliche Teile
+  const kopfForm = form([[box(.2, .2, .18), F.tinte, 0, .14, 0], [box(.12, .12, .02), F.heiss, 0, .15, .1], [new T.ConeGeometry(.05, .09, 10), F.gold, 0, 0, 0, Math.PI]]);
+  const tisch = f => [[box(1.5, .08, 1.3), f, 0, .72, 0], ...[[-.65, -.55], [.65, -.55], [-.65, .55], [.65, .55]].map(([x, z]) => [box(.08, .7, .08), F.tinte, x, .35, z])];
+  const saeulen = (w, h, d, y, f) => [[-w, -d], [w, -d], [-w, d], [w, d]].map(([x, z]) => [box(.08, h, .08), f, x, y, z]);
+  const rahmen = (w, d, y, f) => [[box(2 * w + .08, .08, .08), f, 0, y, -d], [box(2 * w + .08, .08, .08), f, 0, y, d], [box(.08, .08, 2 * d), f, -w, y, 0], [box(.08, .08, 2 * d), f, w, y, 0]];
+  // Kasten mit gefasten Kanten, wirkt gedruckt statt gewürfelt
+  function kasten(b, h, d, f = .05) {
+    const s = new T.Shape(), x = b / 2 - f, y = h / 2 - f;
+    s.moveTo(-x, -y); s.lineTo(x, -y); s.lineTo(x, y); s.lineTo(-x, y); s.closePath();
+    return new T.ExtrudeGeometry(s, { depth: d - 2 * f, bevelEnabled: true, bevelThickness: f, bevelSize: f, bevelSegments: 2, curveSegments: 1 }).translate(0, 0, -(d / 2 - f));
+  }
+  const fuesse = (b, t, f = F.grau) => [[-b, -t], [b, -t], [-b, t], [b, t]].map(([x, z]) => [zyl(.09, .08, 12), f, x, .04, z]);
+  const griff = (x, y, z, h = .4, f = F.grau) => [[box(.04, h, .04), f, x, y, z + .06], [box(.04, .04, .07), f, x, y + h / 2 - .03, z + .02], [box(.04, .04, .07), f, x, y - h / 2 + .03, z + .02]];
+  const schirm = (x, y, z, b = .34, h = .2, f = 0x3fd0ff, kipp = -.25) => [[kasten(b + .08, h + .08, .06, .02), F.tinte, x, y, z, kipp], [box(b, h, .02), f, x, y + .008, z + .03, kipp], [box(b * .6, .025, .01), F.weiss, x - b * .12, y + .05, z + .042, kipp], [box(b * .4, .025, .01), F.gelb, x - b * .22, y - .02, z + .047, kipp]];
+  const luefter = (x, y, z, r = .16, achse = 'z') => { const a = achse === 'z' ? [Math.PI / 2, 0, 0] : [0, 0, Math.PI / 2]; return [[zyl(r + .03, .05, 24), F.tinte, x, y, z, ...a], [zyl(r, .06, 24), F.grau, x, y, z, ...a], [zyl(r * .35, .075, 12), F.tinte, x, y, z, ...a]]; };
+  const rippen = (x, y, z, b, n, f = F.grau) => Array.from({ length: n }, (_, i) => [box(b, .03, .03), f, x, y + i * .07, z]);
+  const schlauch = (pts, f = F.weiss, r = .022) => [new T.TubeGeometry(new T.CatmullRomCurve3(pts.map(p => new T.Vector3(...p))), 24, r, 7), f];
+  // b, t: halbe Breite und Tiefe, h: Oberkante; daran richten sich Lampe und Ausbauteile
+  const MODELL = {
+    mini: { bett: .97, gross: 1, b: .72, t: .62, h: .78, form: form([...tisch(F.holz), [box(1.3, .05, 1.1), F.holz, 0, .2, 0], [kasten(.4, .3, .3), 0xd9aa74, .35, .38, 0], [kasten(.78, .11, .92, .03), F.tinte, 0, .82, 0], [kasten(.09, 1.05, .13, .02), F.heiss, -.48, 1.3, -.1], [kasten(.09, 1.05, .13, .02), F.heiss, .48, 1.3, -.1], [kasten(1.1, .1, .13, .02), F.heiss, 0, 1.84, -.1], [zyl(.018, .95, 8), F.hell, -.39, 1.32, -.1], [zyl(.018, .95, 8), F.hell, .39, 1.32, -.1], [zyl(.06, .12, 12), F.tinte, -.39, .86, -.1], [zyl(.06, .12, 12), F.tinte, .39, .86, -.1], [box(.03, .28, .05), F.tinte, 0, 1.97, -.1], ...schirm(.5, .87, .48, .22, .13), schlauch([[.1, 2.15, -.1], [.35, 2.3, .1], [.2, 1.9, .15], [0, 1.6, .1]]), ...spule(F.gelb, 0, 2.12, -.1)]), bettForm: form([[kasten(.74, .05, .74, .015), F.gold], [box(.76, .025, .76), F.tinte, 0, -.03, 0]]), balken: .96 },
+    kern: { bett: .92, gross: 1.15, b: .75, t: .65, h: 2.12, form: form([[kasten(1.5, .72, 1.3), F.weiss, 0, .4, 0], ...fuesse(.6, .5), [box(1.4, .02, 1.2), F.tinte, 0, .775, 0], [kasten(.62, .52, .04, .02), F.hell, -.35, .4, .65], [kasten(.62, .52, .04, .02), F.hell, .35, .4, .65], [box(.18, .03, .04), F.tinte, -.35, .58, .69], [box(.18, .03, .04), F.tinte, .35, .58, .69], ...saeulen(.68, 1.3, .58, 1.42, F.tinte), ...rahmen(.68, .58, 2.08, F.tinte), [box(1.3, 1.25, .04), F.hell, 0, 1.42, -.58], ...luefter(-.35, 1.75, -.55), [zyl(.018, 1.25, 8), F.weiss, -.55, 1.42, -.48], [zyl(.018, 1.25, 8), F.weiss, .55, 1.42, -.48], ...schirm(.42, 2.22, .56), schlauch([[-.3, 2.5, -.2], [0, 2.75, 0], [.2, 2.4, .1], [0, 2.05, 0]]), [box(.04, .3, .04), F.tinte, -.3, 2.22, -.2], ...spule(F.tuerkis, -.3, 2.38, -.2)]), bettForm: form([[kasten(1, .05, .85, .015), F.gold], [box(1.02, .025, .87), F.tinte, 0, -.03, 0]]), balken: 1.26 },
+    vier: { bett: .82, gross: 1.3, b: .84, t: .7, h: 2.12, form: form([[kasten(1.68, .6, 1.42), F.tinte, 0, .34, 0], ...fuesse(.7, .56), [box(1.3, .05, .02), F.heiss, 0, .52, .715], ...rippen(-.35, .2, .71, .6, 4), ...schirm(.45, .36, .71, .4, .22, 0x3fd0ff, 0), ...saeulen(.76, 1.35, .62, 1.3, F.grau), ...rahmen(.76, .62, 1.96, F.grau), [box(1.5, 1.25, .04), F.tinte, 0, 1.32, -.62], ...luefter(-.45, 1.6, -.59, .14), ...luefter(.45, 1.6, -.59, .14), [kasten(1.68, .14, 1.2, .04), F.weiss, 0, 2.07, 0], ...[-.57, -.19, .19, .57].flatMap((x, i) => [...spule([F.heiss, F.gelb, F.tuerkis, F.rosa][i], x, 2.36, 0), schlauch([[x, 2.55, .1], [x * .8, 2.5, .45], [x * .3, 2.2, .55], [0, 2.02, .3]], [F.heiss, F.gelb, F.tuerkis, F.rosa][i], .018)]), [kasten(1.68, .44, .07, .02), F.weiss, 0, 2.32, -.44]]), bettForm: form([[kasten(1.2, .05, .95, .015), F.gold], [box(1.22, .025, .97), F.tinte, 0, -.03, 0]]), balken: 1.44 },
+    band: { bett: 1.06, gross: 1.35, b: 1, t: .85, h: .95, form: form([[kasten(1.95, .5, 1.5), F.tinte, 0, .33, -.1], ...fuesse(.85, .7), [box(1.6, .06, .02), F.tuerkis, 0, .45, .66], [zyl(.13, 1.6, 20), F.grau, 0, .9, .95, 0, 0, Math.PI / 2], [zyl(.13, 1.6, 20), F.grau, 0, .9, -.8, 0, 0, Math.PI / 2], [box(1.5, .24, 1.75), F.gold, 0, .91, .08], ...Array.from({ length: 8 }, (_, i) => [box(1.51, .015, .02), F.goldD, 0, 1.034, -.7 + i * .22]), [kasten(.1, .36, 1.9, .03), F.weiss, -.84, .9, .08], [kasten(.1, .36, 1.9, .03), F.weiss, .84, .9, .08], [kasten(.12, 1.5, .16, .03), F.tuerkis, -.84, 1.65, -.42, .5], [kasten(.12, 1.5, .16, .03), F.tuerkis, .84, 1.65, -.42, .5], [kasten(1.85, .14, .18, .03), F.tuerkis, 0, 2.3, -.07], ...schirm(.78, .62, .72, .34, .2, 0x3fd0ff, 0), ...[-.45, 0, .45].flatMap((x, i) => spule([F.rosa, F.gelb, F.heiss][i], x, 2.62, -.07)), [box(1.1, .05, .7), F.holz, 0, .3, 1.15], [kasten(.4, .3, .4), 0xd9aa74, -.2, .48, 1.15]]), balken: 1.66 },
+    harz: { bett: 1.02, gross: 1, b: .6, t: .5, h: 2.2, form: form([[kasten(1.24, .86, 1.04), F.weiss, 0, .48, 0], ...fuesse(.48, .38), [kasten(.84, .1, .74, .02), F.tinte, 0, .95, 0], [box(.7, .02, .6), F.lila, 0, 1.005, 0], [kasten(.16, 1.15, .18, .02), F.grau, 0, 1.52, -.38], [zyl(.025, 1.1, 8), F.hell, 0, 1.5, -.27], ...schirm(0, .55, .53, .42, .24, 0xd9a8ff, 0), ...luefter(.55, .45, 0, .18, 'x'), [kasten(1.14, .1, .94, .03), F.lila, 0, 2.17, 0], [kasten(.3, .06, .1, .02), F.weiss, 0, 2.24, 0]]), huelle: [box(1.05, 1.16, .88), glas, 1.54] },
+    harzxl: { bett: 1.0, gross: 1.35, b: .92, t: .7, h: 2.5, form: form([[kasten(1.86, .82, 1.4), F.tinte, 0, .47, 0], ...fuesse(.75, .55), [kasten(1.3, .1, 1, .02), F.grau, 0, .93, 0], [box(1.15, .02, .86), F.lila, 0, .985, 0], [kasten(.16, 1.5, .2, .02), F.hell, -.42, 1.68, -.5], [kasten(.16, 1.5, .2, .02), F.hell, .42, 1.68, -.5], ...schirm(-.4, .55, .7, .5, .28, 0xd9a8ff, 0), ...rippen(.42, .4, .71, .6, 5, F.lila), [kasten(.24, .9, .5, .04), F.lila, 1.05, .5, -.2], [zyl(.13, .5, 16), F.weiss, 1.05, 1.2, -.2], schlauch([[1.05, 1.4, -.2], [1.05, 1.75, -.2], [.8, 1.7, -.3], [.6, 1.05, -.3]], F.lila, .035), [kasten(1.74, .14, 1.28, .04), F.lila, 0, 2.47, 0]]), huelle: [box(1.6, 1.44, 1.16), glas, 1.68] },
+    ofen: { bett: .92, gross: 1.15, b: .9, t: .72, h: 2.3, form: form([[kasten(1.82, .78, 1.45), F.hell, 0, .43, 0], ...fuesse(.75, .58), [kasten(1.82, .52, 1.45), F.hell, 0, 2.05, 0], [box(.36, 1.1, 1.4), F.hell, -.72, 1.3, 0], [box(.36, 1.1, 1.4), F.hell, .72, 1.3, 0], [box(1.2, 1.1, .1), F.tinte, 0, 1.3, -.66], [box(1.15, .06, 1.2), F.weiss, 0, .84, 0], ...schirm(.45, 2.07, .73, .5, .24, 0x63f0d8, 0), ...rippen(-.45, 1.96, .73, .55, 4), ...griff(-.6, 1.35, .72, .5), [box(1.6, .08, .03), F.tuerkis, 0, .3, .73], [zyl(.2, .3), F.grau, -.45, 2.42, -.3], [zyl(.2, .3), F.grau, .45, 2.42, -.3], [zyl(.21, .05), F.tuerkis, -.45, 2.56, -.3], [zyl(.21, .05), F.tuerkis, .45, 2.56, -.3]]), huelle: [box(1.1, 1, .03), scheibe, 1.3, .7], strahl: glut },
+    ofenxl: { bett: .92, gross: 1.4, b: 1, t: .82, h: 2.62, form: form([[kasten(2.02, .8, 1.62), F.weiss, 0, .44, 0], ...fuesse(.85, .65), [kasten(2.02, .75, 1.62), F.tuerkis, 0, 2.25, 0], [box(.3, 1.2, 1.55), F.weiss, -.85, 1.35, 0], [box(.3, 1.2, 1.55), F.weiss, .85, 1.35, 0], [box(1.45, 1.2, .1), F.tinte, 0, 1.35, -.75], [box(1.4, .06, 1.35), F.weiss, 0, .84, 0], ...schirm(.5, 2.25, .82, .6, .34, 0x63f0d8, 0), ...rippen(-.45, 2.08, .82, .7, 6, F.weiss), ...griff(-.82, 1.35, .79, .6), ...[-.6, 0, .6].flatMap(x => [[zyl(.22, .5), F.hell, x, 2.85, -.3], [dreh([[0, 0], [.22, 0], [.1, .16], [0, .16]]), F.tinte, x, 3.1, -.3]]), schlauch([[-.6, 3.2, -.3], [-.3, 3.45, -.3], [0, 3.22, -.3], [.3, 3.45, -.3], [.6, 3.2, -.3]], F.heiss, .04), [box(1.8, .1, .03), F.tuerkis, 0, .3, .82]]), huelle: [box(1.4, 1.1, .03), scheibe, 1.35, .79], strahl: glut },
+    laser: { bett: .92, gross: 1.25, b: .97, t: .8, h: 2.45, form: form([[kasten(1.97, .8, 1.62), F.tinte, 0, .44, 0], ...fuesse(.82, .65), [kasten(1.97, .62, 1.62), F.tinte, 0, 2.15, 0], [box(.4, 1.1, 1.55), F.tinte, -.76, 1.35, 0], [box(.4, 1.1, 1.55), F.tinte, .76, 1.35, 0], [box(1.2, 1.1, .1), 0x0c1624, 0, 1.35, -.74], [box(1.2, .06, 1.3), F.grau, 0, .84, 0], ...schirm(-.5, 2.17, .82, .55, .28, 0xffd76a, 0), ...rippen(.45, 2.02, .82, .6, 5, F.gelb), ...griff(.66, 1.35, .79, .6, F.gelb), [zyl(.16, .55), F.grau, .55, 2.7, -.3], [zyl(.16, .55), F.grau, .1, 2.7, -.3], [zyl(.17, .06), F.gelb, .55, 2.82, -.3], [zyl(.17, .06), F.gelb, .1, 2.82, -.3], ...Array.from({ length: 7 }, (_, i) => [box(.14, .1, .03), i % 2 ? F.tinte : F.gelb, -.84 + i * .28, .68, .82])]), huelle: [box(1.15, 1, .03), scheibe, 1.35, .78], strahl: glutM },
+    arm: { bett: .72, gross: 1.4, b: .95, t: .85, h: .32, arm: true, form: form([[kasten(1.95, .24, 1.8), F.tinte, 0, .16, 0], ...Array.from({ length: 9 }, (_, i) => [box(.13, .08, .02), i % 2 ? F.tinte : F.gelb, -.8 + i * .2, .18, .905]), [zyl(.34, .4, 24, .44), F.grau, 0, .46, .15], [zyl(.6, .06, 32), F.hell, 0, .68, .15], [zyl(.3, .35, 24, .36), F.gelb, 0, .42, -.68], [kasten(.36, .75, .36), F.gelb, 0, .92, -.68], [kasten(.4, 1.1, .4), F.weiss, -.72, .8, -.6], ...schirm(-.72, 1.1, -.38, .26, .2, 0xffd76a, 0), [zyl(.13, .9), F.blau, .7, .72, -.62], [dreh([[0, 0], [.13, 0], [.05, .12], [0, .14]]), F.grau, .7, 1.17, -.62], schlauch([[.7, 1.3, -.62], [.6, 1.6, -.7], [.3, 1.5, -.75], [.1, 1.3, -.7]], F.tinte, .03)]) },
+  };
+  // Fehldruck: ein Knäuel aus losem Filament
+  const wirr = (() => {
+    const p = []; let a = 0; for (let i = 0; i < 46; i++) { a += 1.9 + Math.sin(i * 7.3); const r = .12 + .2 * Math.abs(Math.sin(i * 2.7)); p.push(new T.Vector3(Math.cos(a) * r, .04 + .38 * Math.abs(Math.sin(i * 1.7)) * (1 - i / 70), Math.sin(a) * r)); }
+    return form([[new T.TubeGeometry(new T.CatmullRomCurve3(p), 260, .013, 5), F.heiss]]);
+  })();
+  const paket = form([[box(.34, .28, .34), F.holz], [box(.07, .285, .345), F.gelb]]);
+  const warn = form([[new T.ConeGeometry(.24, .4, 3), F.rot], [box(.05, .16, .4), F.weiss, 0, 0, 0]]);
+  const tropfen = form([[kugel(.16), F.gelb, 0, -.03], [new T.ConeGeometry(.135, .24, 16), F.gelb, 0, .14]]);
+
+  const kugelK = kugel(.075), lampen = { an: new T.MeshBasicMaterial({ color: 0x4dff9e }), aus: new T.MeshBasicMaterial({ color: 0xffc53d }), fehl: new T.MeshBasicMaterial({ color: 0xff3b3b }) };
+  const leucht = new T.MeshBasicMaterial({ vertexColors: true });
+  // Sichtbare Ausbauteile: 2 Lichtband, 3 Seitenlüfter, 4 goldene Ecken, 5 Krone
+  function ausbau(M, st) {
+    const g = new T.Group(), b = M.b + .03, t = M.t + .03, y = Math.min(M.h, .95) - .1, gold = [], x = M.b + .06;
+    for (let i = 1; i < st; i++) gold.push([zyl(.055, .03, 5), F.gold, -M.b + .02 + i * .13, y - .12, t + .01, Math.PI / 2]);
+    if (st >= 2) g.add(netz(form([[box(2 * b, .035, .03), 0x7fe9ff, 0, y, t], [box(2 * b, .035, .03), 0x7fe9ff, 0, y, -t], [box(.03, .035, 2 * t), 0x7fe9ff, -b, y, 0], [box(.03, .035, 2 * t), 0x7fe9ff, b, y, 0]]), leucht, false));
+    if (st >= 3) gold.push([kasten(.12, .42, .5, .03), F.tinte, x, y - .32, 0], ...luefter(x + .07, y - .32, 0, .15, 'x'));
+    if (st >= 4) for (const [a, c] of [[-1, 1], [1, 1], [1, -1], [-1, -1]]) gold.push([kasten(.13, .22, .13, .03), F.gold, a * M.b, .16, c * M.t]);
+    if (gold.length) g.add(netz(form(gold)));
+    if (st >= 5) { const kr = netz(krone); kr.position.set(-M.b + .25, M.h + .2, M.t - .3); kr.name = 'krone'; g.add(kr); }
+    return g;
+  }
+  const krone = form([[zyl(.15, .1, 20), F.gold], ...[0, 1, 2, 3, 4].map(i => { const a = i * 1.257; return [new T.ConeGeometry(.05, .16, 8), F.gold, Math.cos(a) * .12, .12, Math.sin(a) * .12]; }), [kugel(.05), F.rot, 0, .06, .13]]);
+  function baueDrucker(d) {
+    const M = MODELL[d.art], g = new T.Group(), k = { g, M, art: d.art, neu: uhr };
+    g.add(netz(M.form));
+    k.mat = schichten(new T.MeshStandardMaterial({ vertexColors: true, roughness: .6, side: T.DoubleSide }), 26);
+    k.ebene = new T.Plane(new T.Vector3(0, -1, 0), 0); k.mat.clippingPlanes = [k.ebene]; k.mat.clipShadows = true;
+    k.teil = netz(produktForm[d.produkt], k.mat); k.teil.scale.setScalar(M.gross);
+    k.bett = new T.Group(); k.bett.position.y = M.bett; k.bett.add(k.teil);
+    if (M.bettForm) { const b = netz(M.bettForm); b.position.y = -.025; k.bett.add(b); }
+    k.wirr = netz(wirr); k.bett.add(k.wirr); g.add(k.bett);
+    if (M.arm) {
+      const glied = (l, a) => netz(form([[kasten(a, l, a, .04), F.gelb], [zyl(a * .75, a * 1.35, 18), F.tinte, 0, l / 2, 0, 0, 0, Math.PI / 2]]));
+      k.ober = glied(.95, .22); k.unter = glied(.95, .16); k.kopf = netz(form([[zyl(.07, .3, 14, .1), F.tinte, 0, .22], [new T.ConeGeometry(.05, .12, 10), F.gold, 0, .04, 0, Math.PI]]));
+      k.punkt = new T.Mesh(kugel(.06), glutM); g.add(k.ober, k.unter, k.kopf, k.punkt);
+    }
+    k.lampe = new T.Mesh(kugelK, lampen.aus); k.lampe.position.set(M.b - .12, M.h + .08, M.t - .12); g.add(k.lampe);
+    if (M.balken) { k.balken = netz(form([[box(M.balken, .07, .07), F.grau]]), matte, false); k.kopf = netz(kopfForm, matte, false); g.add(k.balken, k.kopf); }
+    if (M.huelle) { const [f, m, y, z = 0] = M.huelle, h = new T.Mesh(f, m); h.position.set(0, y, z); h.renderOrder = 2; g.add(h); }
+    if (M.huelle && M.huelle[1] === glas) { k.platte = netz(form([[box(.6, .07, .5), F.grau], [box(.1, .25, .1), F.grau, 0, .15, 0]])); g.add(k.platte); }
+    if (M.strahl) { k.strahl = new T.Mesh(zyl(.012, 1, 6), M.strahl); k.punkt = new T.Mesh(kugel(.05), M.strahl); g.add(k.strahl, k.punkt); }
+    k.marke = {}; for (const [n, f] of [['aus', paket], ['fehl', warn], ['leer', tropfen]]) { const m = netz(f, matte, false); m.position.y = 3; m.visible = false; g.add(m); k.marke[n] = m; }
+    k.klick = new T.Mesh(box(2.1, 2.9, 2.2)); k.klick.position.y = 1.45; k.klick.visible = false; k.klick.userData.d = d.id; g.add(k.klick);
+    return k;
+  }
+
+  // ---- Raum
+  function baueRaum(ort) {
+    if (raum) { sz.remove(raum); raum.traverse(o => { if (o.geometry && o.isMesh) o.geometry.dispose(); }); }
+    raum = new T.Group(); felder = [];
+    const r = Sim.raum(ort), bw = r.x1 - r.x0, bt = r.z1 - r.z0, mx = (r.x0 + r.x1) / 2, mz = (r.z0 + r.z1) / 2, h = [3.6, 4, 4.8, 5.6][ort];
+    const wand = [0xe9dcc4, 0xf4f1ea, 0xdce6ee, 0xeef0f2][ort], streif = [F.heiss, F.tuerkis, F.blau, F.heiss][ort], bodenF = [0xb9b2a6, 0xc7a27a, 0xaab4bd, 0x9aa6b2][ort];
+    const t = [];
+    t.push([box(bw + .4, .3, bt + .4), F.tinte, mx, -.17, mz], [box(bw, .1, bt), bodenF, mx, -.03, mz]);
+    t.push([box(bw + .2, h, .2), wand, mx - .1, h / 2, r.z0 - .1], [box(.2, h, bt), wand, r.x0 - .1, h / 2, mz]);
+    t.push([box(bw, .35, .04), streif, mx, 1.1, r.z0 + .02], [box(.04, .35, bt), streif, r.x0 + .02, 1.1, mz]);
+    t.push([box(bw + .3, .14, .3), F.tinte, mx - .1, h + .05, r.z0 - .1], [box(.3, .14, bt + .1), F.tinte, r.x0 - .1, h + .05, mz]);
+    // Gangmarkierung
+    t.push([box(.07, .02, bt - 1), F.gelb, r.gang - .55, .03, mz]);
+    // Regal mit Spulen
+    const rb = Math.min(bw - 4.2, 2.6 + ort * 2.2), rx = r.x1 - rb / 2 - .7, rz = r.z0 + .32;
+    for (const y of [1.55, 2.25, 2.95].slice(0, ort ? 3 : 2)) {
+      t.push([box(rb, .06, .5), F.holz, rx, y, rz]);
+      for (let i = 0, n = Math.floor(rb / .34); i < n; i++) if ((i * 7 + y * 100 | 0) % 6) t.push(...spule(SPULEN[(i + Math.round(y * 3)) % 8], rx - rb / 2 + .25 + i * .34, y + .28, rz));
+    }
+    // Fenster links
+    const fn = Math.max(1, Math.round(bt / 4.5));
+    for (let i = 0; i < fn; i++) {
+      const z = r.z0 + bt * (i + .5) / fn;
+      t.push([box(.06, 1.35, 1.7), F.tinte, r.x0 + .02, 2.35, z], [box(.08, 1.15, 1.5), 0xa9dcf5, r.x0 + .03, 2.35, z], [box(.1, 1.15, .07), F.tinte, r.x0 + .04, 2.35, z], [box(.1, .07, 1.5), F.tinte, r.x0 + .04, 2.35, z]);
+    }
+    // Lochwand mit Werkzeug
+    const lx = r.x0 + 1.4;
+    t.push([box(1.9, 1.3, .05), F.blau, lx, 2.2, r.z0 + .04], [box(.08, .7, .06), F.holz, lx - .6, 2.1, r.z0 + .1], [box(.3, .14, .1), F.grau, lx - .6, 2.5, r.z0 + .1], [box(.07, .8, .05), F.heiss, lx - .1, 2.2, r.z0 + .1], [ring(.16, .05), F.gelb, lx + .45, 2.4, r.z0 + .1], [box(.4, .1, .06), F.weiss, lx + .45, 1.85, r.z0 + .1, 0, 0, .5]);
+    // Versandtisch
+    const dx = r.dock.x + 1.35, dz = r.dock.z;
+    t.push([box(1.1, .1, 2.2), F.holz, dx, .85, dz - .3], [box(.95, .8, .1), F.tinte, dx, .42, dz - 1.2], [box(.95, .8, .1), F.tinte, dx, .42, dz + .6], [box(.5, .4, .5), 0xd9aa74, dx, 1.1, dz - .9], [box(.1, .41, .51), F.gelb, dx, 1.1, dz - .9], [box(.4, .3, .4), 0xd9aa74, dx + .1, 1.05, dz - .2, 0, .3], [box(.3, .22, .35), F.weiss, dx - .1, 1, dz + .4]);
+    for (let i = 0; i < 2 + ort * 2; i++) { const y = i % 3, q = Math.floor(i / 3); t.push([box(.6, .5, .6), y % 2 ? 0xc4915a : 0xd9aa74, dx + .05, .27 + y * .51, dz - 2.1 - q * .75, 0, (i * .37) % .3], [box(.12, .51, .61), F.gelb, dx + .05, .27 + y * .51, dz - 2.1 - q * .75, 0, (i * .37) % .3]); }
+    if (ort === 0) { // Fahrrad an der Wand
+      const z = r.z1 - 1.1, x = r.x0 + .35;
+      t.push([ring(.38, .035), F.tinte, x, .42, z - .55, 0, Math.PI / 2], [ring(.38, .035), F.tinte, x, .42, z + .55, 0, Math.PI / 2], [box(.05, .05, .75), F.rot, x, .85, z], [box(.05, .6, .05), F.rot, x, .62, z - .3, .5], [box(.05, .6, .05), F.rot, x, .62, z + .42, -.35], [box(.12, .06, .25), F.tinte, x, 1, z + .3], [box(.4, .05, .05), F.tinte, x, 1.05, z - .4]);
+    }
+    if (ort >= 2) for (let i = 0; i <= ort; i++) t.push([box(.28, h, .28), F.gelb, r.x0 + .4 + i * (bw - .8) / ort, h / 2, r.z0 + .3]);
+    raum.add(netz(form(t)));
+    if (ort >= 1) { const l = lieferwagen(); l.position.set(r.x1 + 3.3, .05, r.z1 - 2.6); raum.add(l); }
+
+    // Stellplätze
+    const feld = form([[box(1.9, .03, .09), F.weiss, 0, .035, -.9], [box(1.9, .03, .09), F.weiss, 0, .035, .9], [box(.09, .03, 1.89), F.weiss, -.9, .035, 0], [box(.09, .03, 1.89), F.weiss, .9, .035, 0]]);
+    const plus = form([[box(.5, .04, .13), F.weiss, 0, .04, 0], [box(.13, .04, .5), F.weiss, 0, .04, 0]]);
+    const o = Sim.ORTE[ort];
+    for (let i = 0; i < o.sp * o.re; i++) {
+      const p = Sim.platzPos(i, ort), g = new T.Group(); g.position.set(p.x, 0, p.z);
+      const m = netz(plus, matte, false), k = new T.Mesh(box(2.1, .12, 2.2)); k.visible = false; k.userData.platz = i;
+      g.add(netz(feld, matte, false), m, k); g.userData = { plus: m, klick: k }; raum.add(g); felder.push(g);
+    }
+    sz.add(raum);
+
+    // Goldene Druckplatte als Untergrund
+    if (platte) sz.remove(platte);
+    platte = new T.Group();
+    const rand = 3.4, gw = bw + rand * 2 + 1.5, gt = bt + rand * 2, gx = mx + .75, pt = [[box(gw, .35, gt), F.gold, gx, -.5, mz], [box(gw + .5, .3, gt + .5), F.tinte, gx, -.82, mz]];
+    for (let x = -gw / 2 + 1; x < gw / 2; x += 1) pt.push([box(.025, .012, gt - .4), F.goldD, gx + x, -.322, mz]);
+    for (let z = -gt / 2 + 1; z < gt / 2; z += 1) pt.push([box(gw - .4, .012, .025), F.goldD, gx, -.322, mz + z]);
+    for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) pt.push([zyl(.28, .1), F.hell, gx + a * (gw / 2 - .6), -.29, mz + b * (gt / 2 - .6)], [box(.34, .06, .07), F.tinte, gx + a * (gw / 2 - .6), -.25, mz + b * (gt / 2 - .6)]);
+    platte.add(netz(form(pt))); sz.add(platte);
+
+    W.mitte = new T.Vector3(mx + .3, .6, mz); W.radius = Math.hypot(bw, bt) / 2; W.hoehe = h; W.r = r; W.gross = { gw, gt, gx, mz };
+    const s = W.radius + 5; Object.assign(sonne.shadow.camera, { left: -s, right: s, top: s, bottom: -s, near: 1, far: 90 }); sonne.shadow.camera.updateProjectionMatrix();
+    sonne.target.position.copy(W.mitte); sonne.position.copy(W.mitte).add(new T.Vector3(14, 26, 12)); sz.add(sonne.target);
+    lampe.position.set(mx, h + 1.5, mz); lampe.distance = W.radius * 4;
+  }
+  // ---- Einrichtung
+  const blatt = (a, h, l) => [new T.SphereGeometry(.16, 10, 8).scale(.5, .12, l), h > .9 ? 0x3f9d57 : 0x2f7d46, Math.cos(a) * .22, h, Math.sin(a) * .22, -.6 * Math.sin(a), -a + Math.PI / 2, .6 * Math.cos(a)];
+  const DEKO = {
+    pflanze: () => [[dreh([[0, 0], [.2, 0], [.28, .4], [.24, .4], [0, .36]]), F.weiss], [zyl(.03, .7, 8), 0x5d7a3a, 0, .65], ...Array.from({ length: 11 }, (_, i) => blatt(i * 2.4, .6 + i * .07, 1.7))],
+    kaffee: () => [[kasten(.8, .75, .6), F.holz, 0, .38], [kasten(.5, .55, .42), F.rot, -.05, 1.05], [box(.34, .2, .1), F.tinte, -.05, .95, .18], [zyl(.02, .1, 8), F.hell, -.05, 1.0, .2], [zyl(.06, .1, 14), F.weiss, -.05, .82, .24], [zyl(.12, .16, 16, .16), 0xcfe6f2, -.05, 1.4], [box(.1, .03, .02), F.gelb, .05, 1.2, .215], [zyl(.06, .1, 14), F.weiss, .3, .81, .1]],
+    radio: () => [[kasten(.95, .7, .5), F.holz, 0, .35], [kasten(.8, .42, .26), F.tuerkis, 0, .92], [zyl(.13, .04), F.tinte, -.22, .9, .13, Math.PI / 2], [zyl(.13, .04), F.tinte, .22, .9, .13, Math.PI / 2], [box(.2, .08, .02), F.gelb, 0, 1.04, .135], [box(.02, .5, .02), F.hell, .34, 1.3, -.05, 0, 0, -.4], [box(.5, .04, .04), F.weiss, 0, 1.18, 0]],
+    poster: () => [[box(1, 1.4, .04), F.tinte], [box(.9, 1.3, .05), F.gelb], [zyl(.13, .5, 16), F.weiss, 0, .05, .06], [new T.ConeGeometry(.13, .24, 16), F.rot, 0, .42, .06], [new T.ConeGeometry(.1, .25, 12), F.heiss, 0, -.32, .06, Math.PI], [box(.4, .1, .03), F.tinte, 0, -.1, .06], [box(.7, .07, .03), F.tinte, 0, -.54, .02]],
+    katze: () => [[new T.SphereGeometry(.17, 14, 10).scale(1, .85, 1.4), F.heiss, 0, .14], [kugel(.12), F.heiss, 0, .32, .18], [new T.ConeGeometry(.045, .1, 6), F.heiss, -.07, .44, .18], [new T.ConeGeometry(.045, .1, 6), F.heiss, .07, .44, .18], [kugel(.05), F.weiss, 0, .29, .28], [kugel(.018), F.tinte, -.045, .35, .29], [kugel(.018), F.tinte, .045, .35, .29], [box(.3, .02, .05), F.weiss, 0, .28, 0]],
+    automat: () => [[kasten(.75, 1.7, .6), F.lila, 0, .85, -.05], [box(.62, .5, .02), F.tinte, 0, 1.25, .26], [kasten(.75, .1, .35, .02), F.tinte, 0, .88, .3, .25], [zyl(.02, .14, 8), F.hell, -.2, .98, .32], [kugel(.045), F.rot, -.2, 1.06, .32], [zyl(.035, .03), F.gelb, .05, .95, .34], [zyl(.035, .03), F.tuerkis, .18, .95, .34], [box(.2, .12, .02), F.gelb, 0, .4, .26]],
+    aquarium: () => [[kasten(1.2, .65, .5), F.tinte, 0, .33], [box(1.12, .06, .46), F.gelb, 0, .7], [box(1.16, .06, .5), F.tinte, 0, 1.33], ...[[-.3, .95, F.heiss], [.1, 1.12, F.gelb], [.35, .88, F.rosa]].flatMap(([x, y, f]) => [[new T.SphereGeometry(.07, 10, 8).scale(1.5, 1, .5), f, x, y], [new T.ConeGeometry(.05, .08, 6), f, x - .13, y, 0, 0, 0, -Math.PI / 2]]), [new T.ConeGeometry(.05, .4, 6), 0x3f9d57, -.45, .9, .08], [new T.ConeGeometry(.05, .3, 6), 0x3f9d57, .5, .86, -.08]],
+    kicker: () => [[kasten(1.3, .26, .75), F.holz, 0, .75], [box(1.15, .02, .6), 0x3f9d57, 0, .885], [box(.02, .03, .6), F.weiss, 0, .89], ...[[-.55, -.3], [.55, -.3], [-.55, .3], [.55, .3]].map(([x, z]) => [box(.09, .65, .09), F.tinte, x, .32, z]), ...[-.4, -.13, .13, .4].flatMap((x, i) => [[zyl(.015, 1.05, 8), F.hell, x, .97, 0, Math.PI / 2], ...[-.15, .15].map(z => [box(.05, .15, .06), i % 2 ? F.rot : F.blau, x, .96, z])])],
+    vitrine: () => [[kasten(1, .3, .45), F.holz, 0, .15], [box(1, 1.5, .04), F.holz, 0, 1, -.2], [box(1, .05, .45), F.holz, 0, 1.75], ...[.32, .8, 1.28].flatMap((y, i) => [[box(.95, .03, .4), F.hell, 0, y], ...[-.28, 0, .28].map(x => [dreh([[0, 0], [.07, 0], [.02, .05], [.02, .12], [.08, .18], [.09, .3], [0, .3]], 12), i % 2 ? F.hell : F.gold, x, y + .02, 0])])],
+    statue: () => [[kasten(1.1, .35, 1.1), F.tinte, 0, .17], [kasten(.85, .3, .85), F.weiss, 0, .5], [dreh([[0, 0], [.07, 0], [.32, .45], [.32, .7], [.4, .7], [.4, 1.1], [.28, 1.15], [.28, 1.5], [0, 1.5]], 6), F.gold, 0, .7], [box(.4, .1, .02), F.gold, 0, .5, .43]],
+    globus: () => [[zyl(.55, .3, 24, .4), F.tinte, 0, .15], [zyl(.38, .05, 24), 0x7fe9ff, 0, .32]],
+  };
+  const NEON = { neon: [[...zeichen3(-.62)], [...zeichenD(.45)]].flat(), automat: [[box(.56, .44, .02), 0x3fd0ff, 0, 1.25, .275], [box(.1, .1, .02), F.gelb, -.1, 1.2, .285], [box(.08, .08, .02), F.rosa, .12, 1.34, .285], [box(.66, .16, .03), F.rosa, 0, 1.6, .265]] };
+  function zeichen3(x) { return [[new T.TorusGeometry(.32, .07, 8, 20, 4.2), 0xff6ad0, x, 1.02, 0, 0, 0, -2.1 + .5], [new T.TorusGeometry(.36, .07, 8, 20, 4.2), 0xff6ad0, x, .36, 0, 0, 0, -2.1 - .5]]; }
+  function zeichenD(x) { return [[zyl(.07, 1.35, 10), 0x6af3ff, x - .35, .69], [new T.TorusGeometry(.67, .07, 8, 24, Math.PI), 0x6af3ff, x - .35, .69, 0, 0, 0, -Math.PI / 2]]; }
+  let deko = null, dekoKey = '', kugelnetz = null, schwanz = null;
+  function dekoTeil(id) {
+    const g = new T.Group(); if (DEKO[id]) g.add(netz(form(DEKO[id]()))); if (NEON[id]) g.add(netz(form(NEON[id]), leucht, false));
+    if (id === 'aquarium') { const w = new T.Mesh(box(1.14, .56, .46), wasser); w.position.y = 1.01; g.add(w); }
+    if (id === 'katze') { schwanz = netz(form([[zyl(.03, .34, 8), F.heiss, 0, .15]])); schwanz.position.set(0, .12, -.22); g.add(schwanz); }
+    if (id === 'globus') { const m = new T.Mesh(new T.IcosahedronGeometry(.75, 2), new T.MeshBasicMaterial({ color: 0x7fe9ff, wireframe: true, transparent: true, opacity: .75 })); m.position.y = 1.35; g.add(m); kugelnetz = m; const k = new T.Mesh(kugel(.6), new T.MeshBasicMaterial({ color: 0x1f6fb5, transparent: true, opacity: .55 })); k.position.y = 1.35; g.add(k); }
+    return g;
+  }
+  const wasser = new T.MeshStandardMaterial({ color: 0x4fc3e8, transparent: true, opacity: .4, roughness: .1, depthWrite: false });
+  function stelleDeko(s) {
+    if (deko) { sz.remove(deko); deko.traverse(o => { if (o.isMesh && !Object.values(figurForm).includes(o.geometry)) o.geometry.dispose(); }); }
+    deko = new T.Group(); kugelnetz = schwanz = null; const r = W.r, mz = (r.z0 + r.z1) / 2;
+    const ort = {
+      kaffee: [r.x1 - .8, 0, r.z0 + .62], radio: [r.x1 - 2.1, 0, r.z0 + .6], aquarium: [r.x1 - 3.5, 0, r.z0 + .6], kicker: [r.x1 - 5.1, 0, r.z0 + .62],
+      pflanze: [r.x1 - .55, 0, r.z0 + 1.75], automat: [r.x1 - .6, 0, r.z0 + 2.75, .35], vitrine: [r.x1 - .5, 0, r.z0 + 3.9, .35],
+      poster: [r.x0 + 3.2, 2.35, r.z0 + .05], neon: [(r.x0 + r.x1) / 2, W.hoehe + .15, r.z0 - .1], katze: [r.dock.x + 1.35, 1.31, r.dock.z - .9, .9],
+      statue: [r.x0 + 2, -.32, r.z1 + 1.7], globus: [r.x0 + 4.6, -.32, r.z1 + 1.7],
+    };
+    for (const id in s.deko) if (ort[id]) { const g = dekoTeil(id), [x, y, z, d = 0] = ort[id]; g.position.set(x, y, z); g.rotation.y = d; deko.add(g); }
+    Object.keys(s.figuren).forEach((id, i) => { if (!FIGUR[id]) return; const m = netz(dieFigur(id)), n = Math.min(1.1, (r.z1 - r.z0 - 1) / 12); m.position.set(r.x0 - .1, W.hoehe + .12, r.z1 - .5 - i * n); m.rotation.y = .8; m.scale.setScalar(Math.min(1.7, 1.15 + s.ort * .18)); deko.add(m); });
+    sz.add(deko);
+  }
+  // ---- Kunden: jedes offene Angebot steht als Person vor der Werkstatt
+  const kunden = new Map(), stern = form([[kasten(.16, .16, .1, .02), F.gold, 0, 0, 0, 0, 0, .785], [kasten(.16, .16, .1, .02), F.gold]]);
+  function bewegeKunden(s, dt, zeit) {
+    const r = W.r, da = new Set();
+    s.angebote.forEach((a, i) => {
+      let k = kunden.get(a.id); da.add(a.id);
+      if (!k) {
+        k = baueMensch({ art: 'kunde', id: a.id }); k.z = r.z1 + 3;
+        k.wunsch = netz(inFarbe(a.p, s.farben[a.p])); k.wunsch.position.y = 1.62; k.g.add(k.wunsch);
+        if (a.gross) { const m = netz(stern); m.position.set(.32, 2.2, 0); k.g.add(m); }
+        k.klick = new T.Mesh(box(1, 2.4, 1)); k.klick.position.y = 1.2; k.klick.visible = false; k.klick.userData.kunde = a.id; k.g.add(k.klick); kunden.set(a.id, k);
+      }
+      k.ziel = r.dock.z - .1 - i * 1.05;
+    });
+    for (const [id, k] of kunden) {
+      if (!da.has(id)) k.ziel = r.z1 + 3.2;
+      const d = k.ziel - k.z, geht = Math.abs(d) > .05; if (geht) k.z += Math.sign(d) * Math.min(Math.abs(d), dt * 2.6);
+      if (!da.has(id) && k.z > r.z1 + 2.9) { sz.remove(k.g); kunden.delete(id); continue; }
+      k.wunsch.visible = da.has(id); k.wunsch.rotation.y = zeit * 1.3;
+      k.g.position.set(r.x1 + .95, -.32 + (geht ? Math.abs(Math.sin(uhr * 10)) * .04 : 0), k.z); k.g.rotation.y = geht ? (d > 0 ? 0 : Math.PI) : .55;
+      const b = geht ? Math.sin(uhr * 10 + id) * .7 : 0; k.l.rotation.x = b; k.r.rotation.x = -b;
+    }
+  }
+  W.leereKunden = () => { for (const k of kunden.values()) sz.remove(k.g); kunden.clear(); };
+  let wimpel = null, wimpelR = null;
+  function zeigeMesse(an) {
+    if (wimpelR !== W.r) { if (wimpel) { sz.remove(wimpel); wimpel.geometry.dispose(); } wimpel = null; }
+    if (an && !wimpel) {
+      const t = [], r = W.r, y = W.hoehe - .15;
+      for (const [von, bis, quer] of [[r.x0, r.x1, 0], [r.z0, r.z1, 1]]) for (let v = von + .4, i = 0; v < bis - .2; v += .55, i++) { const h = y - .35 * Math.sin((v - von) / (bis - von) * Math.PI * 3) ** 2; t.push(quer ? [kegel(.2, .42, 3).scale(.2, 1, 1), SPULEN[i % 8], r.x0 + .12, h, v, Math.PI] : [kegel(.2, .42, 3).scale(1, 1, .2), SPULEN[i % 8], v, h, r.z0 + .14, Math.PI]); }
+      wimpel = netz(form(t)); wimpelR = W.r; sz.add(wimpel);
+    }
+    if (wimpel) wimpel.visible = an;
+  }
+
+  // ---- Lieferdrohne und Konfetti
+  let drohne = null, konf = null;
+  function baueDrohne() {
+    const g = new T.Group(); g.add(netz(form([[kasten(.6, .2, .45), F.weiss, 0, .1], [box(.3, .08, .02), F.heiss, 0, .1, .24], ...[[-1, -1], [1, -1], [-1, 1], [1, 1]].flatMap(([a, b]) => [[box(.6, .05, .08), F.tinte, a * .35, .14, b * .3, 0, -a * b * .7], [zyl(.05, .14, 10), F.tinte, a * .6, .2, b * .5]]), [box(.02, .4, .02), F.tinte, 0, -.15, 0], [kasten(.55, .45, .55), 0xd9aa74, 0, -.5], [box(.56, .46, .12), F.heiss, 0, -.5], [ring(.12, .035), F.gelb, 0, -.22, 0]])));
+    g.userData.rotor = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([a, b]) => { const m = netz(form([[box(.62, .015, .06), F.grau]]), matte, false); m.position.set(a * .6, .29, b * .5); g.add(m); return m; });
+    const k = new T.Mesh(box(1.9, 1.7, 1.7)); k.position.y = -.2; k.visible = false; k.userData.drohne = true; g.add(k); g.userData.klick = k; g.visible = false; sz.add(g); return g;
+  }
+  W.konfetti = (x, y, z, n = 70) => {
+    if (ruhig) return;
+    if (!konf) { konf = new T.InstancedMesh(box(.13, .02, .09), new T.MeshBasicMaterial(), 160); konf.frustumCulled = false; konf.p = []; sz.add(konf); }
+    if (x == null) { x = W.mitte.x; y = 2; z = W.mitte.z; }
+    for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, v = 1 + Math.random() * 3; konf.p.push({ x, y, z, vx: Math.cos(a) * v, vy: 4 + Math.random() * 5, vz: Math.sin(a) * v, r: Math.random() * 6, t: 1.8 + Math.random() * .6, f: SPULEN[i % 8] }); }
+    konf.p = konf.p.slice(-160);
+  };
+  const kM = new T.Matrix4(), kE = new T.Euler(), kQ = new T.Quaternion(), kV = new T.Vector3(), kS = new T.Vector3(1, 1, 1), kC = new T.Color();
+  function bewegeKonfetti(dt) {
+    if (!konf) return; konf.p = konf.p.filter(p => (p.t -= dt) > 0); konf.count = konf.p.length; konf.visible = konf.count > 0;
+    konf.p.forEach((p, i) => { p.vy -= 9 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.r += dt * 7; konf.setMatrixAt(i, kM.compose(kV.set(p.x, p.y, p.z), kQ.setFromEuler(kE.set(p.r, p.r * .7, 0)), kS)); konf.setColorAt(i, kC.set(p.f)); });
+    if (konf.count) { konf.instanceMatrix.needsUpdate = true; konf.instanceColor.needsUpdate = true; }
+  }
+  function lieferwagen() {
+    const r = Math.PI / 2, rad = (x, z) => [[zyl(.32, .2), F.tinte, x, 0, z, 0, 0, r], [zyl(.15, .22), F.hell, x, 0, z, 0, 0, r]];
+    return netz(form([[box(1.4, 1.5, 2.2), F.weiss, 0, .95, -.5], [box(1.4, .9, .9), F.heiss, 0, .65, 1.05], [box(1.3, .55, .5), 0x9fd4ee, 0, 1.35, .82, -.25], [box(1.42, .3, 2.2), F.heiss, 0, .75, -.5], ...rad(-.6, -1), ...rad(.6, -1), ...rad(-.6, .95), ...rad(.6, .95), [box(.25, .14, .05), F.gelb, -.45, .55, 1.51], [box(.25, .14, .05), F.gelb, .45, .55, 1.51]]));
+  }
+  function baueMensch(w) {
+    const g = new T.Group(), kunde = w.art === 'kunde', f = kunde ? [F.tuerkis, F.rosa, F.gelb, F.rot, F.blau, F.weiss][w.id % 6] : { pack: F.heiss, tech: F.blau, buero: F.lila }[w.art], mz = kunde ? [0x5b3a22, 0xd9a441, F.tinte, 0xb5532a][w.id % 4] : { pack: F.tinte, tech: F.gelb, buero: F.weiss }[w.art], haut = [0xf0c09a, 0xc98a5e, 0x8a5a3a, 0xe3ab80][w.id % 4];
+    const k = netz(form([[zyl(.2, .55, 14, .16), f, 0, .72], [kugel(.17), haut, 0, 1.17], ...(kunde ? [[new T.SphereGeometry(.185, 16, 10, 0, 6.29, 0, 1.45), mz, 0, 1.2, -.02]] : [[zyl(.18, .09, 14), mz, 0, 1.28], [box(.2, .03, .16), mz, 0, 1.25, .2]]), [box(.09, .09, .4), f, -.2, .82, .16], [box(.09, .09, .4), f, .2, .82, .16]]));
+    const bein = form([[box(.12, .42, .13), F.tinte, 0, -.2, 0]]), l = netz(bein), r = netz(bein); l.position.set(-.09, .44, 0); r.position.set(.09, .44, 0);
+    const p = netz(w.art === 'pack' ? form([[box(.44, .34, .36), 0xd9aa74], [box(.09, .345, .365), F.gelb]]) : w.art === 'tech' ? form([[box(.34, .2, .18), F.rot], [box(.16, .05, .05), F.tinte, 0, .13, 0]]) : form([[box(.3, .38, .03), F.holz, 0, 0, 0, -.9], [box(.25, .32, .02), F.weiss, 0, .02, 0, -.9]]));
+    p.visible = !kunde; p.position.set(0, .92, .4);
+    g.add(k, l, r, p); sz.add(g);
+    return { g, l, r, p };
+  }
+
+  // ---- Kamera
+  const K = { eng: 0, az: .72, el: .72, d: 20, zoom: 1, ziel: new T.Vector3(), schub: new T.Vector3(), rand: { r: 0, u: 0 } };
+  // Hochformat: genau so weit weg, dass der ganze Boden in die Breite passt
+  let passKey = '', passD = 40;
+  function passend(asp) {
+    const key = [asp.toFixed(2), K.az.toFixed(2), K.el.toFixed(2), W.radius.toFixed(1)].join(); if (key === passKey) return passD;
+    const r = W.r, f = Math.tan(cam.fov * Math.PI / 360), ca = Math.cos(K.az), sa = Math.sin(K.az), ce = Math.cos(K.el), se = Math.sin(K.el); let d = 5;
+    for (const x of [r.x0, r.x1]) for (const z of [r.z0, r.z1]) {
+      const px = x - W.mitte.x, pz = z - W.mitte.z, quer = Math.abs(px * ca - pz * sa), nah = (px * sa + pz * ca) * ce, hoch = Math.abs((px * sa + pz * ca) * se);
+      d = Math.max(d, nah + quer / (f * asp) * .97, nah + hoch / (f * .62));
+    }
+    passKey = key; return passD = d;
+  }
+  W.ansicht = hoch => { K.az = hoch && W.r && W.r.x1 - W.r.x0 > 15 ? 1.12 : .72; K.el = hoch ? .84 : .72; K.schub.set(0, 0, 0); K.zoom = 1; };
+  function kameraStellen() {
+    const asp = ren.domElement.clientWidth / Math.max(1, ren.domElement.clientHeight);
+    K.d = (asp < 1 ? passend(asp) : (W.radius + 1.2) * 2.8) / K.zoom;
+    const z = K.ziel.copy(W.mitte).add(K.schub);
+    cam.position.set(z.x + Math.sin(K.az) * Math.cos(K.el) * K.d, z.y + Math.sin(K.el) * K.d, z.z + Math.cos(K.az) * Math.cos(K.el) * K.d);
+    cam.lookAt(z);
+  }
+  function eingabe(el, beiKlick, beiWisch) {
+    const z = new Map(); let weg = 0, alt = 0, winkel = null, halten = 0, wischt = false;
+    const klemm = (v, a, b) => Math.min(b, Math.max(a, v));
+    const zoom = f => { K.zoom = klemm(K.zoom * f, .7, 4); };
+    const schieb = (dx, dy) => {
+      const m = K.d / el.clientHeight * .75, c = Math.cos(K.az), s = Math.sin(K.az), r = W.radius;
+      K.schub.x = klemm(K.schub.x - (dx * c + dy * s) * m, -r, r); K.schub.z = klemm(K.schub.z - (dy * c - dx * s) * m, -r, r);
+    };
+    el.addEventListener('pointerdown', e => { try { el.setPointerCapture(e.pointerId); } catch {} if (!z.size) { weg = 0; wischt = false; } z.set(e.pointerId, [e.clientX, e.clientY]); alt = 0; winkel = null;
+      clearTimeout(halten);
+      // Drucker gedrückt halten, dann über andere streichen: sammelt alles unter dem Finger ein
+      if (z.size === 1) { const t = treffer(e); if (t && t.d != null) halten = setTimeout(() => { if (weg < 7 && z.size === 1) { wischt = true; beiWisch(t.d, true); } }, 320); }
+    });
+    el.addEventListener('pointermove', e => {
+      const p = z.get(e.pointerId); if (!p) { if (e.pointerType === 'touch') return; const t = treffer(e); el.style.cursor = t ? 'pointer' : 'grab'; return; }
+      const dx = e.clientX - p[0], dy = e.clientY - p[1]; weg += Math.abs(dx) + Math.abs(dy); p[0] = e.clientX; p[1] = e.clientY;
+      if (wischt) { const t = treffer(e); if (t && t.d != null) beiWisch(t.d); return; }
+      if (weg < 7) return;
+      if (z.size === 2) { const [a, b] = [...z.values()], l = Math.hypot(a[0] - b[0], a[1] - b[1]); if (alt) zoom(l / alt); alt = l; const w = Math.atan2(b[1] - a[1], b[0] - a[0]); if (winkel != null) { const dw = Math.atan2(Math.sin(w - winkel), Math.cos(w - winkel)); K.az = klemm(K.az + dw, .08, 1.45); } winkel = w; schieb(dx / 2, dy / 2); }
+      else if (e.buttons & 2 || e.shiftKey) { K.az = klemm(K.az - dx * .006, .08, 1.45); K.el = klemm(K.el + dy * .005, .3, 1.35); }
+      else schieb(dx, dy);
+    });
+    const los = e => { clearTimeout(halten); alt = 0; winkel = null; if (!z.delete(e.pointerId)) return; if (e.type === 'pointerup' && !wischt && weg < 7 && !z.size && e.button === 0) beiKlick(treffer(e)); };
+    el.addEventListener('pointerup', los); el.addEventListener('pointercancel', los);
+    el.addEventListener('contextmenu', e => e.preventDefault());
+    el.addEventListener('wheel', e => { e.preventDefault(); zoom(Math.exp(-e.deltaY * .0012)); }, { passive: false });
+  }
+  W.drehe = a => { K.az = Math.min(1.45, Math.max(.08, K.az + a)); };
+  W.zoome = f => { K.zoom = Math.min(4, Math.max(.7, K.zoom * f)); };
+  const strahl = new T.Raycaster(), maus = new T.Vector2();
+  function treffer(e) {
+    const b = ren.domElement.getBoundingClientRect(); maus.set((e.clientX - b.left) / b.width * 2 - 1, 1 - (e.clientY - b.top) / b.height * 2);
+    strahl.setFromCamera(maus, cam);
+    const t = strahl.intersectObjects([...(drohne && drohne.visible ? [drohne.userData.klick] : []), ...[...kunden.values()].map(k => k.klick), ...[...drucker.values()].map(k => k.klick), ...felder.filter(f => f.visible).map(f => f.userData.klick)], false)[0];
+    return t ? t.object.userData : null;
+  }
+  const v3 = new T.Vector3();
+  W.aufSchirm = (x, y, z) => { v3.set(x, y, z).project(cam); const c = ren.domElement; return { x: (v3.x + 1) / 2 * c.clientWidth, y: (1 - v3.y) / 2 * c.clientHeight }; };
+  W.waehle = (id, platz) => { gewaehlt = id != null ? { d: id } : platz != null ? { platz } : null; };
+
+  // ---- Umzug: der neue Raum wird Schicht für Schicht gedruckt
+  const schnitt = new T.Plane(new T.Vector3(0, -1, 0), 100); let bau = null;
+  W.umzug = () => { K.schub.set(0, 0, 0); K.zoom = 1; if (!ruhig) bau = { t: 0 }; };
+  // ---- Rakete zum Schluss
+  let rakete = null;
+  W.feiere = () => {
+    if (rakete) return;
+    const g = netz(form([[zyl(.9, 5, 24), F.weiss, 0, 3.6], [new T.ConeGeometry(.9, 2, 24), F.heiss, 0, 7.1], [zyl(.92, .5, 24), F.heiss, 0, 2.2], [kugel(.35), 0x9fd4ee, 0, 5, .72], ...[0, 1, 2].map(i => { const a = i * 2.094; return [box(1, 1.5, .12), F.tinte, Math.cos(a) * 1.1, 1.6, Math.sin(a) * 1.1, 0, -a]; })]));
+    const fl = new T.Mesh(new T.ConeGeometry(.6, 2.4, 16), glut); fl.rotation.x = Math.PI; g.add(fl);
+    g.position.set(W.r.x1 + 2, 0, W.r.z0 + 2); sz.add(g); rakete = { g, fl, t: 0 };
+  };
+
+  // ---- Bilder für den Laden, aus denselben Modellen
+  W.bilder = () => {
+    const aus = {}, arbeit = [], s2 = new T.Scene(), c = new T.PerspectiveCamera(28, 1, .1, 50), ziel = new T.WebGLRenderTarget(160, 160, { samples: 4 });
+    s2.add(new T.HemisphereLight(0xffffff, 0xb8a890, 1.6)); const l = new T.DirectionalLight(0xffffff, 2.2); l.position.set(3, 5, 4); s2.add(l);
+    const cv = document.createElement('canvas'); cv.width = cv.height = 160; const x = cv.getContext('2d'), buf = new Uint8Array(160 * 160 * 4);
+    ziel.texture.colorSpace = T.SRGBColorSpace;
+    const knips = (o, h, d) => {
+      s2.add(o); c.position.set(d * .6, h + d * .42, d * .8); c.lookAt(0, h, 0);
+      ren.setRenderTarget(ziel); ren.setClearColor(0, 0); ren.clear(); ren.render(s2, c); ren.readRenderTargetPixels(ziel, 0, 0, 160, 160, buf); ren.setRenderTarget(null); s2.remove(o);
+      const im = x.createImageData(160, 160);
+      for (let y = 0; y < 160; y++) for (let i = 0; i < 640; i += 4) {
+        const q = (159 - y) * 640 + i, z = y * 640 + i, a = buf[q + 3];
+        for (let n = 0; n < 3; n++) { const v = a ? Math.min(1, buf[q + n] / a) : 0; im.data[z + n] = 255 * v; }
+        im.data[z + 3] = a;
+      }
+      x.putImageData(im, 0, 0); return cv.toDataURL();
+    };
+    const spaeter = f => arbeit.push(f);
+    for (const a in MODELL) spaeter(() => { const k = baueDrucker({ art: a, id: 0, produkt: Object.keys(Sim.PRODUKTE).find(p => Sim.PRODUKTE[p].tech === Sim.DRUCKER[a].tech), st: 1 }); k.ebene.constant = 99; k.wirr.visible = false; if (k.ober) { k.kopf.position.set(.1, .95, .15); beuge(k, .1, 1.31, .15); k.punkt.visible = false; } else if (k.kopf) { k.kopf.position.set(.15, 1.6, 0); k.balken.position.y = 1.75; } if (k.strahl) k.strahl.visible = k.punkt.visible = false; aus[a] = knips(k.g, 1.28, 6.7); });
+    for (const p in produktForm) spaeter(() => { aus[p] = knips(netz(produktForm[p]), .24, 1.75); });
+    const passend = (g, name) => spaeter(() => { const b = new T.Box3().setFromObject(g), m = b.getCenter(new T.Vector3()), gr = b.getSize(new T.Vector3()); g.position.sub(new T.Vector3(m.x, 0, m.z)); aus[name] = knips(g, m.y, Math.max(gr.x, gr.y, gr.z) * 2.5); });
+    for (const id in Sim.FIGUREN) { const m = netz(dieFigur(id)), g = new T.Group(); m.rotation.y = .1; g.add(m); passend(g, 'f_' + id); }
+    passend(netz(form([[new T.SphereGeometry(.4, 24, 12, 0, 6.29, 0, 1.57), F.rosa, 0, .42], [new T.SphereGeometry(.4, 24, 12, 0, 6.29, 1.57, 1.57), F.weiss, 0, .4], [zyl(.415, .06, 28), F.lila, 0, .41], [kugel(.07), F.gelb, 0, .41, .4]])), 'kapsel');
+    for (const id in Sim.DEKO) passend(dekoTeil(id), id);
+    const blitz = new T.Shape([[.1, 1], [-.3, .4], [-.02, .4], [-.15, 0], [.32, .62], [.04, .62], [.3, 1]].map(p => new T.Vector2(...p)));
+    passend(netz(form([[new T.ExtrudeGeometry(blitz, { depth: .16, bevelEnabled: true, bevelSize: .03, bevelThickness: .03, bevelSegments: 1 }), F.gelb]])), 'b_tempo');
+    { const m = netz(form([[dreh([[.1, 0], [.14, .3], [.42, .75], [.38, .75], [.1, .32], [0, .3]]), F.heiss, 0, .5, 0, Math.PI / 2 - .2], [zyl(.13, .3, 16), F.weiss, 0, .47, -.14, Math.PI / 2 - .2], [zyl(.07, .5, 12), F.gelb, 0, .62, .42, Math.PI / 2 - .2], [box(.1, .4, .12), F.tinte, 0, .2, -.05, .2]])); m.rotation.y = -.25; const g = new T.Group(); g.add(m); passend(g, 'b_preis'); }
+    passend(netz(form([[zyl(.42, .04, 28), F.weiss, 0, .02], [dreh([[0, .04], [.16, .04], [.27, .4], [.24, .4], [.2, .3], [0, .3]]), F.weiss], [zyl(.215, .02, 24), 0x6b3e22, 0, .31], [ring(.09, .03), F.weiss, .29, .24, 0]])), 'b_team');
+    { const g = netz(form([[kasten(.8, .6, .8), F.rosa, 0, .3], [kasten(.88, .16, .88), F.heiss, 0, .66], [box(.16, .77, .89), F.gelb, 0, .37], [ring(.13, .045), F.gelb, -.13, .86, 0, 0, 0, .3], [ring(.13, .045), F.gelb, .13, .86, 0, 0, 0, -.3]])); passend(g, 'geschenk'); }
+    { const g = baueDrohne(); g.visible = true; sz.remove(g); passend(g, 'drohneflug'); }
+    schwanz = kugelnetz = null;
+    for (const a in Sim.TEAM) spaeter(() => { const m = baueMensch({ art: a, id: a === 'pack' ? 0 : 1 }); sz.remove(m.g); aus[a] = knips(m.g, .72, 3.5); });
+    // Pro Bild nur wenige Millisekunden, damit das Spiel sofort startet
+    return { aus, weiter() { const ende = performance.now() + 7; while (arbeit.length && performance.now() < ende) arbeit.shift()(); return arbeit.length; } };
+  };
+
+  // ---- Grafikstufen: 0 schön bis 3 sparsam. Automatisch wird anhand der Bildzeit heruntergeschaltet.
+  const STUFEN = [{ px: 1.75, sch: 2048, takt: 1 }, { px: 1.5, sch: 1024, takt: 2 }, { px: 1.15, sch: 1024, takt: 5 }, { px: 1, sch: 0, takt: 0 }];
+  const G = { wahl: 'auto', stufe: 0, zeit: 0, bilder: 0, vorher: 0, fest: false, warte: 4 };
+  const grob = matchMedia('(pointer: coarse)').matches; let b0 = 0, h0 = 0, bildNr = 0;
+  function setzeStufe(n) {
+    G.stufe = n; const q = STUFEN[n]; ren.setPixelRatio(Math.min(devicePixelRatio, q.px)); if (b0) ren.setSize(b0, h0, false);
+    sonne.castShadow = q.sch > 0;
+    if (q.sch && sonne.shadow.mapSize.x !== q.sch) { sonne.shadow.mapSize.set(q.sch, q.sch); if (sonne.shadow.map) { sonne.shadow.map.dispose(); sonne.shadow.map = null; } }
+    ren.shadowMap.needsUpdate = true;
+  }
+  W.grafik = wahl => { G.wahl = wahl; Object.assign(G, { fest: wahl !== 'auto', zeit: 0, bilder: 0, vorher: 0, warte: 4 }); setzeStufe(wahl === 'schoen' ? 0 : wahl === 'sparsam' ? 3 : grob ? 1 : 0); };
+  W.stufe = () => G.stufe;
+  W.miss = dt => {
+    if (G.fest || dt > .5) return; if ((G.warte -= dt) > 0) return;
+    G.zeit += dt; if (++G.bilder < 60) return;
+    const ms = G.zeit / G.bilder * 1000; G.zeit = G.bilder = 0;
+    // Bringt eine Stufe nichts, bremst nicht die Grafik (etwa Stromsparmodus mit 30 Bildern): zurück und so lassen
+    if (G.vorher && ms > G.vorher * .93) { setzeStufe(G.stufe - 1); G.fest = true; return; }
+    G.vorher = 0;
+    if (ms > 23 && G.stufe < 3) { G.vorher = ms; setzeStufe(G.stufe + 1); G.warte = 1; }
+  };
+  // ---- Start und Bild
+  W.start = (cv, beiKlick, beiWisch) => {
+    ren = new T.WebGLRenderer({ canvas: cv, antialias: true }); ren.setPixelRatio(Math.min(devicePixelRatio, 1.75));
+    ren.shadowMap.enabled = true; ren.shadowMap.type = T.PCFSoftShadowMap; ren.localClippingEnabled = true;
+    sz = new T.Scene(); sz.background = new T.Color(F.band); cam = new T.PerspectiveCamera(30, 1, .5, 300);
+    himmel = new T.HemisphereLight(0xe8f4ff, 0xd8b98a, 1.5); sonne = new T.DirectionalLight(0xfff0d8, 2.6); sonne.castShadow = true; sonne.shadow.mapSize.set(2048, 2048); sonne.shadow.bias = -.0006; sonne.shadow.normalBias = .03;
+    lampe = new T.PointLight(0xffc27a, 0, 60, 1); sz.add(himmel, sonne, lampe);
+    wahlRing = netz(form([[box(2.1, .04, .1), F.heiss, 0, .06, -1], [box(2.1, .04, .1), F.heiss, 0, .06, 1], [box(.1, .04, 2.1), F.heiss, -1, .06, 0], [box(.1, .04, 2.1), F.heiss, 1, .06, 0]]), matte, false); sz.add(wahlRing);
+    portal = netz(form([[box(1, .3, .3), F.grau]])); boden = netz(form([[box(1.2, 1, 1), F.tinte, 0, 1, 0], [box(.7, .6, .05), F.heiss, 0, 1, .52], [new T.ConeGeometry(.35, .6, 16), F.gold, 0, .25, 0, Math.PI]])); portal.visible = boden.visible = false; sz.add(portal, boden);
+    eingabe(cv, beiKlick, beiWisch); ren.shadowMap.autoUpdate = false;
+  };
+  W.masse = (b, h) => { b0 = b; h0 = h; ren.setSize(b, h, false); cam.aspect = b / h; cam.updateProjectionMatrix(); };
+  W.versatz = (rechts, unten) => { K.rand.r = rechts; K.rand.u = unten; };
+  let ortGebaut = -1, vR = 0, vU = 0;
+  const cA = new T.Color(F.band), cB = new T.Color(F.bandNacht);
+
+  // Zwei gleich lange Glieder von der Schulter zum Schweißkopf, Ellbogen zeigt nach oben
+  const vA = new T.Vector3(), vB = new T.Vector3(), vE = new T.Vector3(), vD = new T.Vector3(), oben = new T.Vector3(0, 1, 0);
+  function beuge(k, x, y, z) {
+    vA.set(0, 1.3, -.68); vB.set(x, y, z); vD.copy(vB).sub(vA); const l = Math.min(1.88, vD.length()); vD.normalize();
+    vE.copy(oben).addScaledVector(vD, -vD.y).normalize().multiplyScalar(Math.sqrt(.95 * .95 - l * l / 4)).addScaledVector(vD, l / 2).add(vA);
+    for (const [g, a, b] of [[k.ober, vA, vE], [k.unter, vE, vB]]) { g.position.copy(a).add(b).multiplyScalar(.5); g.quaternion.setFromUnitVectors(oben, vD.copy(b).sub(a).normalize()); }
+  }
+  W.bild = (s, dt, laeuft) => {
+    uhr += dt; const zeit = ruhig ? 0 : uhr, stufe = Sim.stufe('slicer');
+    if (ortGebaut !== s.ort) { baueRaum(s.ort); ortGebaut = s.ort; }
+    // Tageslicht
+    const tz = (s.t % Sim.TAG) / Sim.TAG, nacht = Math.max(0, Math.min(1, (tz - .68) / .1)) * (1 - Math.max(0, Math.min(1, (tz - .92) / .08)));
+    sz.background.copy(cA).lerp(cB, nacht); himmel.intensity = 1.5 - nacht * .95; sonne.intensity = 2.6 - nacht * 2.1; lampe.intensity = nacht * W.radius * 2.6;
+
+    // Drucker
+    const da = new Set();
+    for (const d of s.drucker) {
+      let k = drucker.get(d.id);
+      if (k && k.art !== d.art) { sz.remove(k.g); k = null; }
+      if (!k) { k = baueDrucker(d); drucker.set(d.id, k); sz.add(k.g); }
+      da.add(d.id);
+      const p = Sim.platzPos(d.platz, s.ort), M = k.M; k.g.position.set(p.x, .02, p.z);
+      const auf = ruhig ? 1 : Math.min(1, (uhr - k.neu) / .45); k.g.scale.y = auf < 1 ? Math.max(.01, 1 - Math.pow(1 - auf, 3)) : 1;
+      if (k.st !== d.st) {
+        if (k.extra) { k.g.remove(k.extra); k.extra.traverse(o => { if (o.isMesh && o.geometry !== krone) o.geometry.dispose(); }); }
+        k.extra = ausbau(M, d.st); k.g.add(k.extra); k.st = d.st; k.krone = k.extra.getObjectByName('krone');
+      }
+      if (k.krone) k.krone.rotation.y = zeit;
+      const fb = s.farben[d.produkt] || ''; if (k.produkt !== d.produkt + fb) { k.produkt = d.produkt + fb; k.teil.geometry = inFarbe(d.produkt, fb); }
+      const h = .6 * M.gross, voll = !d.laeuft && d.aus > 0, y = voll ? h : d.fort * h, arbeitet = d.laeuft && !d.fehl && laeuft;
+      k.teil.visible = (d.laeuft || voll); k.wirr.visible = d.fehl;
+      if (arbeitet) k.phase = (k.phase || 0) + dt * 3.2 * Math.min(2.6, Math.sqrt(Sim.DRUCKER[d.art].tempo) * (1 + stufe * .05));
+      const f = (k.phase || d.id) , sx = Math.sin(f * 2.3) * .22 * M.gross, sz2 = Math.sin(f * 1.1) * .16;
+      k.lampe.material = d.fehl ? lampen.fehl : arbeitet ? lampen.an : lampen.aus;
+      if (M.arm) {
+        const px = sx * .8, py = M.bett + y + .04, pz = .15 + sz2 * .8;
+        k.kopf.position.set(px, py, pz); k.bett.position.z = .15; k.teil.rotation.y = f * .3;
+        beuge(k, px, py + .36, pz); k.punkt.visible = arbeitet; k.punkt.position.set(px, py - .02, pz); k.punkt.scale.setScalar(.7 + .7 * Math.abs(Math.sin(f * 23)));
+      } else if (k.kopf) {
+        k.kopf.position.set(sx, M.bett + y + .07, d.art === 'mini' ? .1 : sz2 + .02); k.balken.position.set(0, M.bett + y + .3, d.art === 'mini' ? -.02 : sz2 - .08);
+        k.bett.position.z = d.art === 'mini' ? .1 + sz2 * .6 : 0;
+      }
+      if (k.platte) { // Harz: hängt kopfüber und wird aus dem Bad gezogen
+        k.platte.position.y = M.bett + .12 + y; k.teil.rotation.x = Math.PI; k.teil.position.y = y + .08; k.ebene.normal.set(0, 1, 0); k.ebene.constant = -(M.bett + .02);
+      } else k.ebene.constant = (M.bett + y) * k.g.scale.y + .02;
+      if (k.strahl) { const an = arbeitet; k.strahl.visible = k.punkt.visible = an; const l = 1.8 - M.bett - y; k.strahl.scale.y = l; k.strahl.position.set(sx, M.bett + y + l / 2, sz2); k.punkt.position.set(sx, M.bett + y, sz2); k.punkt.scale.setScalar(.8 + .4 * Math.abs(Math.sin(f * 17))); }
+      const m = d.fehl ? 'fehl' : d.aus ? 'aus' : d.leer ? 'leer' : '';
+      for (const n in k.marke) { const o = k.marke[n]; o.visible = n === m; if (n === m) { o.position.y = 3.05 + Math.sin(zeit * 3 + d.id) * .07; o.rotation.y = zeit * 1.2; o.scale.setScalar(n === 'aus' ? .75 + .75 * Math.min(1, d.aus / Sim.ablage()) : 1.25); } }
+    }
+    for (const [id, k] of drucker) if (!da.has(id)) { sz.remove(k.g); k.mat.dispose(); drucker.delete(id); }
+    const belegt = new Set(s.drucker.map(d => d.platz)); felder.forEach((f, i) => { f.visible = !belegt.has(i); });
+    // Auswahl
+    const gd = gewaehlt && gewaehlt.d != null && s.drucker.find(d => d.id === gewaehlt.d), pl = gd ? gd.platz : gewaehlt && gewaehlt.platz;
+    wahlRing.visible = pl != null && pl < Sim.plaetze(); if (wahlRing.visible) { const p = Sim.platzPos(pl, s.ort); wahlRing.position.set(p.x, 0, p.z); }
+
+    // Team
+    const wer = new Set();
+    s.team.forEach((w, i) => {
+      let k = team.get(w.id); if (!k) team.set(w.id, k = baueMensch(w)); wer.add(w.id);
+      const geht = w.weg.length > 0, v = (i % 3 - 1) * .18; k.g.position.set(w.x + v + (w.art === 'buero' ? .35 : 0), .02 + (geht ? Math.abs(Math.sin(uhr * 11)) * .04 : 0), w.z + (geht ? v : 0) - (w.art === 'buero' ? .9 : 0));
+      let da2 = (w.dir || 0) - k.g.rotation.y; da2 = Math.atan2(Math.sin(da2), Math.cos(da2)); k.g.rotation.y += da2 * Math.min(1, dt * 12);
+      const b = geht && laeuft ? Math.sin(uhr * 11 + i) * .7 : 0; k.l.rotation.x = b; k.r.rotation.x = -b; k.p.visible = w.art !== 'pack' || Object.keys(w.last).length > 0;
+    });
+    for (const [id, k] of team) if (!wer.has(id)) { sz.remove(k.g); team.delete(id); }
+
+    // Einrichtung und Drohne
+    const dk = s.ort + Object.keys(s.deko).join() + '|' + Object.keys(s.figuren).join(); if (dk !== dekoKey) { dekoKey = dk; stelleDeko(s); }
+    if (kugelnetz) kugelnetz.rotation.y = zeit * .4; if (schwanz) schwanz.rotation.z = Math.sin(zeit * 2) * .5;
+    drohne = drohne || baueDrohne(); drohne.visible = !!s.drohne;
+    if (s.drohne) {
+      const u = 28 - s.drohne.rest, a = u * .42, hoch = Math.max(0, 1.2 - u) * 6 + Math.max(0, 1.2 - s.drohne.rest) * 6;
+      drohne.position.set(W.mitte.x + Math.cos(a) * W.radius * .42, 4 + hoch + Math.sin(uhr * 2) * .12, W.mitte.z + Math.sin(a) * W.radius * .38);
+      drohne.rotation.y = -a; drohne.userData.rotor.forEach(m => { m.rotation.y = ruhig ? 0 : uhr * 34; });
+    }
+    W.drohnenOrt = () => drohne.position;
+    bewegeKonfetti(dt); bewegeKunden(s, dt, zeit); zeigeMesse(!!s.messe);
+
+    // Bauportal
+    portal.visible = boden.visible = !!bau;
+    if (bau) {
+      bau.t += dt / 3.4; const q = Math.min(1, bau.t), y = -.2 + q * (W.hoehe + .5), z = W.mitte.z + Math.sin(bau.t * 40) * W.gross.gt * .36;
+      schnitt.constant = y; portal.scale.x = W.gross.gw + 1; portal.position.set(W.gross.gx, y + 1.35, z); boden.position.set(W.gross.gx + Math.sin(bau.t * 63) * W.gross.gw * .42, y, z);
+      raum.traverse(o => { if (o.isMesh && o.material === matte) o.material = bauMat; });
+      if (q >= 1) { bau = null; raum.traverse(o => { if (o.isMesh && o.material === bauMat) o.material = matte; }); }
+    }
+    if (rakete) { rakete.t += dt; const t = Math.max(0, rakete.t - 1.5); rakete.g.position.y = t * t * 2.2; rakete.fl.visible = t > 0; rakete.fl.scale.y = 1 + Math.sin(uhr * 40) * .2; if (t > 9) { sz.remove(rakete.g); rakete = null; } }
+
+    // Ausschnitt so verschieben, dass offene Tafeln die Werkstatt nicht verdecken
+    vR += (K.rand.r - vR) * Math.min(1, dt * 8); vU += (K.rand.u - vU) * Math.min(1, dt * 8);
+    const b = ren.domElement.clientWidth, h = ren.domElement.clientHeight; cam.setViewOffset(b, h, vR / 2, vU / 2, b, h);
+    const tk = STUFEN[G.stufe].takt; if (tk && (bau || bildNr++ % tk === 0)) ren.shadowMap.needsUpdate = true;
+    kameraStellen(); ren.render(sz, cam);
+  };
+  const bauMat = schichten(new T.MeshStandardMaterial({ vertexColors: true, roughness: .72, side: T.DoubleSide }), 14); bauMat.clippingPlanes = [schnitt];
+  W.info = () => ({ aufrufe: ren.info.render.calls, dreiecke: ren.info.render.triangles });
+  window.Welt = W;
+})();

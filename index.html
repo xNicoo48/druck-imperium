@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Druck-Imperium</title>
+<meta name="claude:search" content="Ein 3D-Tycoon-Spiel im Browser auf Deutsch: Du baust aus einer Garage mit einem 3D-Drucker ein Druck-Imperium auf. Drucker kaufen und ausbauen, Aufträge und Aufgaben erfüllen, forschen, Team einstellen, Werkstatt einrichten, Drohnen fangen, Erfolge und Patente sammeln, Filialen eröffnen. Bunte Diorama-Werkstatt auf einer goldenen Druckplatte. Idle-Game, Wirtschaftssimulation, Aufbauspiel.">
+<meta name="description" content="Bau aus einer Garage mit einem 3D-Drucker ein Druck-Imperium auf. Kostenloses 3D-Tycoon-Spiel im Browser.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="welt" tabindex="0" aria-label="Deine Werkstatt. Pfeiltasten wählen Drucker, Eingabetaste sammelt ein oder repariert."></canvas>
+
+<header>
+  <div id="kasse"><strong id="geld">320 €</strong><span id="promin"></span></div>
+  <div class="wert"><b id="ruf">0</b><span>Ruf</span></div>
+  <div class="wert"><b id="tag">1</b><span>Tag</span><i class="bahn"><i id="tagbahn"></i></i></div>
+  <div id="tempo" role="group" aria-label="Spieltempo">
+    <button data-tempo="0" aria-label="Pause"><svg viewBox="0 0 20 20"><path d="M5 3h4v14H5zM11 3h4v14h-4z"/></svg></button>
+    <button id="takt" data-akt="takt" aria-label="Tempo wechseln">1×</button><button data-tempo="1">1×</button><button data-tempo="2">2×</button><button data-tempo="3">3×</button>
+  </div>
+</header>
+
+<aside id="links">
+  <section id="ziel" aria-live="polite"></section>
+  <div id="leiste">
+  <div id="schnell"></div>
+  <div id="aktiv"></div>
+  <section id="laufend"></section>
+  <button id="stoffe" data-tafel="material" aria-label="Material öffnen"></button>
+  </div>
+</aside>
+
+<div id="flug" aria-hidden="true"></div>
+<div id="hinweise" role="status"></div>
+<section id="tafel" hidden></section>
+
+<nav id="dock">
+  <button data-tafel="laden"><svg viewBox="0 0 24 24"><path d="M3 3h18v4H3zM4 8h3v9H4zM17 8h3v9h-3zM3 18h18v3H3zM10 8h4v3l-2 3-2-3z"/></svg>Shop</button>
+  <button data-tafel="auftraege"><svg viewBox="0 0 24 24"><path d="M3 7l9-5 9 5-9 5zM3 9l8 4.5v8.5l-8-4.5zM21 9l-8 4.5v8.5l8-4.5z"/></svg>Aufträge<em id="anzahl" hidden></em></button>
+  <button data-tafel="forschung"><svg viewBox="0 0 24 24"><path d="M8 2h8v2h-1v5l6 11q1 2-1 2H4q-2 0-1-2l6-11V4H8z"/></svg>Forschung</button>
+  <button data-tafel="material"><svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="M12 2a10 10 0 100 20 10 10 0 000-20zm0 3a7 7 0 110 14 7 7 0 010-14zm0 2a5 5 0 100 10 5 5 0 000-10zm0 3a2 2 0 110 4 2 2 0 010-4z"/></svg>Material</button>
+  <button data-tafel="team"><svg viewBox="0 0 24 24"><path d="M12 2a5 5 0 110 10 5 5 0 010-10zM3 22q0-9 9-9t9 9z"/></svg>Team</button>
+  <button data-tafel="betrieb"><svg viewBox="0 0 24 24"><path d="M2 22V10l6 4v-4l6 4V3h7v19z"/></svg>Betrieb</button>
+</nav>
+
+<dialog id="dialog"></dialog>
+<p id="laden-text">Werkstatt wird aufgebaut …</p>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.159.0/build/three.min.js"></script>
+<script src="sim.js"></script>
+<script src="scene.js"></script>
+<script src="ui.js"></script>
+</body>
+</html>

@@ -1,1 +1,24 @@
-# druck-imperium
+# Druck-Imperium
+
+3D-Tycoon-Spiel im Browser: Bau aus einer Garage mit einem Drucker ein 3D-Druck-Imperium auf.
+
+**Spielen:** https://xnicoo48.github.io/druck-imperium/
+
+Läuft am Computer und am Handy. Der Spielstand liegt nur in deinem Browser.
+
+## Aufbau
+
+Kein Build nötig: `index.html` öffnen (Three.js und Schrift kommen aus dem Netz).
+
+- `sim.js`: Spielregeln und alle Zahlen (Preise, Drucker, Produkte, Forschung), ohne Grafik
+- `scene.js`: 3D-Welt mit Three.js
+- `ui.js`, `style.css`: Oberfläche, Eingaben, Speichern
+- `test/bot.js`: spielt das Spiel samt Neugründung automatisch durch und lädt einen alten Spielstand (`test/altstand*.json`), `node test/bot.js 2`
+
+Spielstände: neue Felder in `Sim.neu()` anlegen, IDs und die Reihenfolge der `ZIELE` nicht ändern.
+
+## Handy
+
+- Hochformat (bis 760 px Breite) und Querformat (bis 500 px Höhe) haben eigene Layouts am Ende von `style.css`.
+- Gesten in `scene.js` (`eingabe`): ein Finger verschiebt, zwei Finger zoomen und drehen, Drucker halten und streichen sammelt ein.
+- Grafikstufen in `scene.js` (`STUFEN`, `W.miss`): Bei „automatisch“ sinkt die Stufe, wenn ein Bild im Schnitt länger als 23 ms braucht. Bringt eine Stufe nichts, geht es zurück.
