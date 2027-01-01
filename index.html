@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Druck-Imperium</title>
-<meta name="claude:search" content="Ein 3D-Tycoon-Spiel im Browser auf Deutsch: Du baust aus einer Garage mit einem 3D-Drucker ein Druck-Imperium auf. Filamente wie PLA, PETG, TPU, ASA, PC, PA-CF und PEEK, offene, geschlossene und beheizte Drucker, Druckprofile, Aufträge, Forschung, Team, Sammelfiguren, Erfolge, Patente, Filialen. Läuft am Handy und am Computer. Idle-Game, Wirtschaftssimulation, Aufbauspiel.">
+<meta name="claude:search" content="Ein 3D-Tycoon-Spiel im Browser auf Deutsch: Du baust aus einer Garage mit einem 3D-Drucker ein Druck-Imperium auf. Filamente wie PLA, PETG, TPU, ASA, PC, PA-CF und PEEK, offene, geschlossene und beheizte Drucker, Druckprofile, Roboterarm und Förderband, Aufträge, Forschung, Team, Sammelfiguren, Erfolge, Patente, Filialen. Läuft am Handy und am Computer. Idle-Game, Wirtschaftssimulation, Aufbauspiel.">
 <meta name="description" content="Bau aus einer Garage mit einem 3D-Drucker ein Druck-Imperium auf. Kostenloses 3D-Tycoon-Spiel im Browser.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800&display=swap">
@@ -50,9 +50,11 @@
 <p id="laden-text">Werkstatt wird aufgebaut …</p>
 
 <div id="zeiger" aria-hidden="true" hidden><svg viewBox="0 0 40 48"><path d="M14 3h12v20h11L20 45 3 23h11z"/></svg></div>
+<script type="importmap">{ "imports": { "three": "./code/three-global.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.159.0/examples/jsm/" } }</script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.159.0/build/three.min.js"></script>
 <script src="sim.js"></script>
 <script src="scene.js"></script>
 <script src="ui.js"></script>
+<script type="module" src="maschinen.js"></script>
 </body>
 </html>

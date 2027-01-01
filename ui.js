@@ -67,6 +67,7 @@
     else if (art === 'erfolg') { hinweis(`Erfolg „${d.e.n}“: alle Preise dauerhaft +1 %`, 'gut'); klang.gross(); Welt.konfetti(); }
     else if (art === 'meister') { hinweis(`${P(d.p)}: Meisterstufe ${d.st}, Preis +4 %`, 'gut'); klang.gross(); }
     else if (art === 'ausgebaut') { const o = S.platzPos(d.d.platz); Welt.konfetti(o.x, 1.6, o.z, 26); }
+    else if (art === 'armGebaut') { const o = S.platzPos(d.g.platz); Welt.konfetti(o.x, 1.6, o.z, 26); if (!S.nachbarn(d.g).length) hinweis('Hier hat der Greifarm keinen Nachbarn. Versetz ihn neben einen Drucker.'); }
     else if (art === 'deko') { hinweis(`${S.DEKO[d.id].n} aufgestellt: ${S.DEKO[d.id].info}`, 'gut'); Welt.konfetti(); }
     else if (art === 'booster') { hinweis(`${S.BOOSTER[d.id].n} läuft`, 'gut'); klang.gross(); }
     else if (art === 'drohne') { hinweis('Eine Lieferdrohne ist da. Fang sie, bevor sie wegfliegt!'); piep(700, .1); piep(700, .1, 'triangle', .06, .16); }
@@ -113,10 +114,11 @@
           <div class="zeile">${bild('kapsel')}<div><h4>${s.kapseln} ${s.kapseln === 1 ? 'Kapsel' : 'Kapseln'}</h4><p>${S.SELTEN.map(x => `${x.n} ${Math.round(x.chance * 100)} %`).join(', ')}</p></div><div class="knoepfe" style="flex-direction:column">${knopf('kapsel', 'Öffnen', s.kapseln > 0)}<button class="k" data-akt="kapselkauf">Kaufen<br><span data-live="qk">${eur(S.kapselPreis())}</span></button></div></div>
           <h3>${z} von ${Object.keys(S.FIGUREN).length} Figuren, ${s.splitter} Splitter</h3><p class="leise">Doppelte werden zu Splittern. Damit baust du fehlende Figuren gezielt.</p>` + [...new Set(Object.values(S.FIGUREN).map(f => f.set))].map(r => `<h3>${r}</h3><div class="album">${Object.entries(S.FIGUREN).filter(([, f]) => f.set === r).map(([id, f]) => { const da = s.figuren[id], k = S.SELTEN[f.s].kosten; return `<div class="${da ? '' : 'fehlt'}">${bild('f_' + id)}<b>${f.n}</b><small>${S.SELTEN[f.s].n}${da > 1 ? `, ${da}×` : ''}</small>${da ? '' : `<button class="k ${s.splitter >= k ? 'h' : ''}" data-akt="figur:${id}" aria-label="${f.n} für ${k} Splitter bauen">${k} Splitter</button>`}</div>`; }).join('')}</div>`).join('');
       }
-      const frei = S.plaetze() - s.drucker.length, folge = Object.entries(S.DRUCKER).sort((a, b) => a[1].preis - b[1].preis);
-      return kopf + `<p class="leise">${frei ? `${frei} von ${S.plaetze()} Stellplätzen frei.` : 'Alle Stellplätze sind belegt. Bau Drucker aus, oder zieh unter „Betrieb“ um.'}</p>` + folge.map(([a, d]) => {
+      const armFrei = S.stufe('greif'), arm = `<div class="zeile ${armFrei ? '' : 'gesperrt'}">${bild('greifarm')}<div><h4>Greifarm mit Förderband</h4><p>${armFrei ? S.ARM.info : `Erst „Greifarm“ erforschen, ab ${S.FORSCHUNG.find(x => x.id === 'greif').ruf} Ruf.`}</p><p>Braucht einen Stellplatz. Nachbardrucker werden <b>${Math.round(S.ARM.nachbar * 100)} % schneller</b>.</p></div>${armFrei ? knopf('armkauf', eur(S.armPreis()), s.geld >= S.armPreis() && S.belegt().size < S.plaetze(), `aria-label="Greifarm kaufen für ${eur(S.armPreis())}"`) : `<button class="k" data-tafel="forschung">Forschung</button>`}</div>`;
+      const frei = S.plaetze() - S.belegt().size, folge = Object.entries(S.DRUCKER).sort((a, b) => a[1].preis - b[1].preis);
+      return kopf + `<p class="leise">${frei ? `${frei} von ${S.plaetze()} Stellplätzen frei.` : 'Alle Stellplätze sind belegt. Bau Drucker aus, oder zieh unter „Betrieb“ um.'}</p>` + folge.map(([a, d], i) => {
         const f = S.druckerFrei(a), fo = S.FORSCHUNG.find(x => x.drucker === a);
-        return `<div class="zeile ${f ? '' : 'gesperrt'}">${bild(a)}<div><h4>${d.n}</h4><p>${f ? d.info : `Erst „${fo.n}“ erforschen, ab ${fo.ruf} Ruf.`}</p><p><b>${zahl(d.tempo, 1)}× Tempo</b>, ${d.tech === 'pla' ? `${d.mms} mm/s` : S.TECH[d.tech].n}</p>${d.tech === 'pla' ? `<p>Bauraum: <b>${S.BAURAUM[d.raum]}</b>${d.max > d.raum ? ', nachrüstbar' : ''}</p>` : ''}${serie(s, a)}</div>${f ? knopf('drucker:' + a, eur(d.preis), s.geld >= d.preis && frei, `aria-label="${d.n} kaufen für ${eur(d.preis)}"`) : `<button class="k" data-tafel="forschung">Forschung</button>`}</div>`;
+        return (i === 2 ? arm : '') + `<div class="zeile ${f ? '' : 'gesperrt'}">${bild(a)}<div><h4>${d.n}</h4><p>${f ? d.info : `Erst „${fo.n}“ erforschen, ab ${fo.ruf} Ruf.`}</p><p><b>${zahl(d.tempo, 1)}× Tempo</b>, ${d.tech === 'pla' ? `${d.mms} mm/s` : S.TECH[d.tech].n}</p>${d.tech === 'pla' ? `<p>Bauraum: <b>${S.BAURAUM[d.raum]}</b>${d.max > d.raum ? ', nachrüstbar' : ''}</p>` : ''}${serie(s, a)}</div>${f ? knopf('drucker:' + a, eur(d.preis), s.geld >= d.preis && frei, `aria-label="${d.n} kaufen für ${eur(d.preis)}"`) : `<button class="k" data-tafel="forschung">Forschung</button>`}</div>`;
       }).join('');
     },
     auftraege(s) {
@@ -130,7 +132,7 @@
     forschung(s) {
       const z = f => {
         const l = S.stufe(f.id), max = f.max || 1, fertig = l >= max, p = S.forschPreis(f), ruf = s.ruf >= (f.ruf || 0);
-        return `<div class="zeile ${f.max ? 'text' : ''}">${f.max ? '' : bild(f.drucker || (f.filament ? 's_' + f.filament : f.produkt))}<div><h4>${f.n}</h4><p>${f.info}</p>${f.max > 1 ? stufen(l, max) : ''}</div>${fertig ? '<b class="plus">Fertig</b>' : knopf('forsche:' + f.id, ruf ? eur(p) : `ab ${f.ruf} Ruf`, ruf && s.geld >= p, `aria-label="${f.n} erforschen"`)}</div>`;
+        return `<div class="zeile ${f.max ? 'text' : ''}">${f.max ? '' : bild(f.bild || f.drucker || (f.filament ? 's_' + f.filament : f.produkt))}<div><h4>${f.n}</h4><p>${f.info}</p>${f.max > 1 ? stufen(l, max) : ''}</div>${fertig ? '<b class="plus">Fertig</b>' : knopf('forsche:' + f.id, ruf ? eur(p) : `ab ${f.ruf} Ruf`, ruf && s.geld >= p, `aria-label="${f.n} erforschen"`)}</div>`;
       };
       const neu = S.FORSCHUNG.filter(f => !f.max).sort((a, b) => a.ruf - b.ruf || a.preis - b.preis), offen = neu.filter(f => !S.stufe(f.id)), fertig = neu.length - offen.length;
       return `<h3>Neue Drucker und Produkte</h3>${offen.slice(0, 4).map(z).join('')}${offen.length > 4 ? `<p class="leise">${offen.length - 4} weitere folgen danach.</p>` : ''}${fertig ? `<p class="leise">${offen.length ? fertig + ' bereits erforscht.' : 'Alles erforscht.'}</p>` : ''}<h3>Verbesserungen</h3>${S.FORSCHUNG.filter(f => f.max).map(z).join('')}`;
@@ -174,6 +176,16 @@
         <h3>Bisher</h3><dl class="liste"><dt>Verkaufte Teile</dt><dd data-live="l1">${zahl(s.stat.teile)}</dd><dt>Erfüllte Aufträge</dt><dd data-live="l2">${zahl(s.stat.auftraege)}</dd><dt>Fehldrucke</dt><dd data-live="l3">${zahl(s.stat.fehl)}</dd><dt>Umsatz</dt><dd data-live="l4">${eur(s.stat.umsatz)}</dd></dl>
         <h3>Steuerung</h3><p class="leise">${finger ? 'Ein Finger verschiebt. Zwei Finger zoomen und drehen. Halte einen Drucker gedrückt und streiche über die anderen, um alle Teile einzusammeln.</p><p class="leise" hidden>' : ''}Ziehen verschiebt, Mausrad oder zwei Finger zoomen, rechte Maustaste dreht. Gedrückt halten und über Drucker streichen sammelt alles ein. Tasten: Pfeile wählen Drucker, Eingabe sammelt ein, Leertaste pausiert, 1 bis 3 ändern das Tempo, F fängt die Drohne, Q und E drehen, Plus und Minus zoomen.</p>
         <div class="block"><button class="k" data-akt="grafik">Grafik: ${GRAFIK[grafik]}</button><button class="k" data-akt="ton">${ton ? 'Ton ausschalten' : 'Ton einschalten'}</button><button class="k" data-akt="neu">Neues Spiel beginnen</button><span class="leise">Der Spielstand wird automatisch in diesem Browser gespeichert.</span></div>`;
+    },
+    arm(s) {
+      const g = s.arme.find(g => g.id === armWahl); if (!g) return null;
+      const n = S.nachbarn(g), v = S.armTempo(g), d = g.zu && s.drucker.find(d => d.id === g.zu), auf = g.band.reduce((a, b) => a + b.n, 0);
+      const status = !n.length ? 'Links und rechts steht kein Drucker. Versetz den Arm oder kauf einen Drucker daneben.' : g.phase === 'hin' && d ? `Greift zu ${S.DRUCKER[d.art].n}.` : g.phase === 'her' && g.last ? 'Legt Teile aufs Förderband.' : 'Wartet auf fertige Teile.';
+      return `<div class="block"><span data-live="as">${status}</span><span class="leise">Teile auf dem Band: <b data-live="ab">${zahl(auf)}</b>, ausgeliefert: <b data-live="at">${zahl(g.teile)}</b></span></div>
+        <div class="zeile text"><div><h4>Ausbau Stufe ${g.st}</h4><p>${g.st < S.ARM.max ? `Stufe ${g.st + 1}: Arm fährt ${zahl(1 + .5 * g.st, 1)}× statt ${zahl(v, 1)}× so schnell` : 'Voll ausgebaut'}</p>${stufen(g.st, S.ARM.max)}</div>${g.st < S.ARM.max ? knopf('armstufe', eur(S.armStufenPreis(g)), s.geld >= S.armStufenPreis(g), 'aria-label="Greifarm ausbauen"') : ''}</div>
+        <h3>Nachbarn</h3><p class="leise">${n.length ? `Bedient ${n.map(d => S.DRUCKER[d.art].n).join(' und ')}. Beide Seiten zählen, davor und dahinter reicht der Arm nicht hin.` : 'Bedient gerade niemanden.'} Fehldrucke räumt er nicht ab.</p>
+        <h3>Platz tauschen</h3><div class="wahl">${[['-1,0', 'Nach links'], ['1,0', 'Nach rechts'], ['0,-1', 'Nach hinten'], ['0,1', 'Nach vorn']].map(([r, t]) => `<button data-akt="armplatz:${r}">${t}</button>`).join('')}</div><p class="leise">Steht dort ein Drucker, tauschen die beiden ihre Plätze.</p>
+        <div class="block"><button class="k" data-akt="armweg">Greifarm verkaufen für ${eur(S.armErstattung(g))}</button></div>`;
     },
     info(s) {
       const d = s.drucker.find(d => d.id === gewaehlt); if (!d) return null;
@@ -222,7 +234,7 @@
     if (!tafel || (!sofort && (gedrueckt || performance.now() - gescrollt < 300))) return;
     const s = S.stand(), h = INHALT[tafel](s), t = $('tafel');
     if (h == null) return schliesse();
-    const titel = tafel === 'info' ? S.DRUCKER[s.drucker.find(d => d.id === gewaehlt).art].n : TAFELN[tafel];
+    const titel = tafel === 'arm' ? 'Greifarm' : tafel === 'info' ? S.DRUCKER[s.drucker.find(d => d.id === gewaehlt).art].n : TAFELN[tafel];
     const html = `<h2>${titel}<button class="zu" data-akt="zu" aria-label="Schließen"><svg viewBox="0 0 20 20"><path d="M4 4l12 12M16 4L4 16"/></svg></button></h2>${h}`, v = kern(html);
     if (v !== letzteHtml) {
       const f = document.activeElement && t.contains(document.activeElement) && document.activeElement.dataset.akt, y = t.scrollTop;
@@ -232,7 +244,7 @@
   }
   function oeffne(n) {
     tafel = n; letzteHtml = ''; $('tafel').hidden = false; $('tafel').scrollTop = 0; document.body.classList.add('offen');
-    if (n !== 'info' && n !== 'laden') { gewaehlt = null; Welt.waehle(); }
+    if (n !== 'info' && n !== 'laden' && n !== 'arm') { gewaehlt = null; Welt.waehle(); }
     zeichne(true); knoepfe(); platz();
   }
   function schliesse() { tafel = null; gewaehlt = null; platzWahl = null; Welt.waehle(); $('tafel').hidden = true; $('tafel').classList.remove('gross-auf'); document.body.classList.remove('offen'); knoepfe(); platz(); }
@@ -247,7 +259,8 @@
   }
 
   // ---- Aktionen
-  let platzWahl = null;
+  let platzWahl = null, armWahl = null;
+  function waehleArm(id) { const g = S.stand().arme.find(g => g.id === id); if (!g) return; gewaehlt = null; platzWahl = null; armWahl = id; oeffne('arm'); Welt.waehle(null, g.platz); }
   const melde = r => { if (r === true) { klang.kauf(); return true; } if (typeof r === 'string') { hinweis(r, 'schlecht'); klang.nein(); } return false; };
   function tue(akt) {
     const [a, x, y] = akt.split(':'), s0 = S.stand(), d = S.stand().drucker.find(d => d.id === gewaehlt);
@@ -283,6 +296,10 @@
     else if (a === 'alle') { const n = S.wieDieser(gewaehlt), v = s0.drucker.filter(z => z.art === d.art).length - 1; klang.kauf(); hinweis(n < v ? `Auf ${n} von ${v} Druckern übertragen. Die anderen brauchen erst eine Nachrüstung.` : `Alle ${v + 1} ${S.DRUCKER[d.art].n} drucken jetzt ${S.PRODUKTE[d.produkt].n}${d.fil ? ' aus ' + S.FILAMENTE[d.fil].n : ''}`, 'gut'); }
     else if (a === 'filament') melde(S.setzeFilament(gewaehlt, x));
     else if (a === 'profil') melde(S.setzeProfil(gewaehlt, +x));
+    else if (a === 'armkauf') { if (melde(S.kaufeArm(platzWahl))) { platzWahl = null; waehleArm(s0.arme[s0.arme.length - 1].id); } }
+    else if (a === 'armstufe') melde(S.verbessereArm(armWahl));
+    else if (a === 'armplatz') { if (melde(S.versetzeArm(armWahl, ...x.split(',').map(Number)))) Welt.waehle(null, s0.arme.find(g => g.id === armWahl).platz); }
+    else if (a === 'armweg') { if (melde(S.verkaufeArm(armWahl))) schliesse(); }
     else if (a === 'umbau') melde(S.ruesteNach(gewaehlt, x));
     else if (a === 'umbaualle') {
       let n = 0, grund = true; for (const z of s0.drucker.filter(z => z.art === d.art && S.umbauDa(z, x) === false)) { grund = S.ruesteNach(z.id, x); if (grund !== true) break; n++; }
@@ -312,6 +329,7 @@
     if (!t) { if (tafel) schliesse(); return; }
     if (t.drohne) { S.fangeDrohne(); kopf(); return; }
     if (t.kunde) { reiter.auftraege = 'kunden'; oeffne('auftraege'); return; }
+    if (t.arm != null) { waehleArm(t.arm); return; }
     if (t.platz != null) { reiter.laden = 'drucker'; oeffne('laden'); platzWahl = t.platz; Welt.waehle(null, t.platz); return; }
     // Am Handy öffnet ein Tipp auf einen fertigen Drucker keine Tafel, damit man zügig einsammeln kann
     const erledigt = bediene(t.d);
@@ -335,8 +353,8 @@
     else if (k === 'q' || k === 'e') Welt.drehe(k === 'q' ? -.15 : .15);
     else if (k === '+' || k === '-') Welt.zoome(k === '+' ? 1.15 : .87);
     else if (k === 'ArrowRight' || k === 'ArrowLeft') {
-      const l = [...s.drucker].sort((a, b) => a.platz - b.platz), i = l.findIndex(d => d.id === gewaehlt), r = k === 'ArrowRight' ? 1 : -1;
-      e.preventDefault(); gewaehlt = l[i < 0 ? 0 : (i + r + l.length) % l.length].id; Welt.waehle(gewaehlt); oeffne('info');
+      const l = [...s.drucker, ...s.arme].sort((a, b) => a.platz - b.platz), i = l.findIndex(d => d.id === (tafel === 'arm' ? armWahl : gewaehlt)), r = k === 'ArrowRight' ? 1 : -1;
+      e.preventDefault(); const n = l[i < 0 ? 0 : (i + r + l.length) % l.length]; if (n.band) return waehleArm(n.id); gewaehlt = n.id; Welt.waehle(gewaehlt); oeffne('info');
     } else if (k === 'Enter' && !aufKnopf && gewaehlt != null) { bediene(gewaehlt); zeichne(true); }
   });
 

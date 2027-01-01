@@ -175,8 +175,34 @@
     if (t.length) g.add(netz(form(t)));
     return g;
   }
-  function baueDrucker(d) {
-    const M = MODELL[d.art], g = new T.Group(), k = { g, M, art: d.art, neu: uhr };
+  // Animierte Modelle aus maschinen.js: s = Maßstab, y = Höhe der Standfläche, M überschreibt Werte aus MODELL
+  const KIT = {
+    mini: { s: 1.6, y: .76, M: { form: form([...tisch(F.holz), [box(1.3, .05, 1.1), F.holz, 0, .2, 0], [kasten(.4, .3, .3), 0xd9aa74, .35, .38, 0]]), bettForm: null, balken: 0, geh: [1.46, 1.62, 1.26, 1.57] } },
+    harz: { s: 1.6, y: .66, M: { form: form([[kasten(1.24, .6, 1.24), F.weiss, 0, .36, 0], ...fuesse(.48, .48), ...[-.3, .3].flatMap(x => [[kasten(.54, .44, .04, .02), F.lila, x, .36, .62], [box(.16, .03, .04), F.weiss, x, .5, .65]])]), h: .6, t: .6, huelle: null } },
+  };
+  const KITGROSS = .62;   // Größe der Produkte auf diesen Maschinen
+  const MA = () => window.Maschinen && window.Maschinen.version ? window.Maschinen : null;
+  const masse = {};
+  function masseVon(p) { if (!masse[p]) { const g = produktForm[p]; g.computeBoundingBox(); masse[p] = g.boundingBox.getSize(new T.Vector3()); } return masse[p]; }
+  function kitStart(k, d) {
+    const s = KIT[d.art].s, q = masseVon(d.produkt), f = KITGROSS / s, zeit = Sim.PRODUKTE[d.produkt].zeit / Sim.tempo(d);
+    k.teil.scale.setScalar(f); k.teil.position.set(0, 0, 0); k.teil.rotation.set(0, Math.PI / 2, 0);
+    k.kit.start({ name: d.produkt, mesh: k.teil, h: q.y * f, rx: q.z * f * .4, rz: q.x * f * .4, runden: Math.max(2, Math.min(40, zeit * (ruhig ? .1 : .8))), stufen: Math.round(Math.max(5, Math.min(40, zeit * .8))) });
+  }
+  // Bewegt Krümel Mini und Harzwerk. Fortschritt, Fehldruck und fertige Teile kommen aus sim.js
+  function kitBild(k, d, dt) {
+    const m = k.kit, K = KIT[d.art], voll = k.haelt || (!d.laeuft && d.aus > 0), fort = voll ? 1 : d.fort;
+    if (!voll && !d.laeuft) { m.clear(); k.alt = 2; } else if (!voll && d.fort < k.alt - .0005) kitStart(k, d); else if (voll && !m.item) { kitStart(k, d); }
+    k.alt = voll ? (k.haelt ? 2 : 1) : d.laeuft ? d.fort : 2;
+    k.rest = (k.rest || 0) + dt;
+    // Bei vielen Maschinen jede nur jedes zweite Bild bewegen
+    if (k.rest > 0 && ((bildNr + d.id) % k.takt === 0)) { m.folge(fort, d.fehl, k.rest); k.rest = 0; }
+    k.teil.visible = !!m.item; const y = k.g.position.y + (K.y + m.bettHoehe * K.s) * k.g.scale.y;
+    if (d.art === 'harz') { k.teil.visible = k.teil.visible && !d.fehl; k.wirr.visible = d.fehl; k.ebene.normal.set(0, 1, 0); k.ebene.constant = -y; }
+    else { k.wirr.visible = false; k.ebene.constant = m.state === 'park' || m.state === 'ready' ? 99 : y + m.progress * masseVon(d.produkt).y * KITGROSS * k.g.scale.y + .004; }
+  }
+  function baueDrucker(d, fein) {
+    const kit = MA() && KIT[d.art], M = kit ? { ...MODELL[d.art], ...kit.M } : MODELL[d.art], g = new T.Group(), k = { g, M, art: d.art, neu: uhr };
     g.add(netz(M.form));
     k.mat = schichten(new T.MeshStandardMaterial({ vertexColors: true, roughness: .6, side: T.DoubleSide }), 26);
     k.ebene = new T.Plane(new T.Vector3(0, -1, 0), 0); k.mat.clippingPlanes = [k.ebene]; k.mat.clipShadows = true;
@@ -196,8 +222,58 @@
     if (M.huelle && M.huelle[1] === glas) { k.platte = netz(form([[box(.6, .07, .5), F.grau], [box(.1, .25, .1), F.grau, 0, .15, 0]])); g.add(k.platte); }
     if (M.strahl) { k.strahl = new T.Mesh(zyl(.012, 1, 6), M.strahl); k.punkt = new T.Mesh(kugel(.05), M.strahl); g.add(k.strahl, k.punkt); }
     k.marke = {}; for (const [n, f] of [['aus', paket], ['fehl', warn], ['leer', tropfen]]) { const m = netz(f, matte, false); m.position.y = 3; m.visible = false; g.add(m); k.marke[n] = m; }
+    if (kit) {
+      k.kit = MA().drucker(d.art, fein); k.fein = !!fein; k.alt = 2; k.takt = 1; k.sockel = new T.Group(); k.sockel.position.y = kit.y; k.sockel.scale.setScalar(kit.s); k.sockel.rotation.y = -Math.PI / 2; k.sockel.add(k.kit.object); g.add(k.sockel);
+      k.wirr.scale.setScalar(.7); if (d.art === 'harz') k.bett.position.set(0, kit.y + k.kit.bettHoehe * kit.s, .06);
+    }
     k.klick = new T.Mesh(box(2.1, 2.9, 2.2)); k.klick.position.y = 1.45; k.klick.visible = false; k.klick.userData.d = d.id; g.add(k.klick);
     return k;
+  }
+
+  // ---- Greifarm mit Förderband. Die Zeiten stehen in sim.js (ARM), die Bewegung in code/druckerei.js
+  const armGross = 2.118, bandGross = 1.5, ABLAGE = { x: 1.3, y: .9, z: -1 };
+  const armFuss = form([[box(2.3, .03, 2.1), F.tinte, 0, .015, 0], ...[-1, 1].flatMap(q => [[box(2.3, .012, .07), F.gelb, 0, .034, q * 1.01], [box(.07, .012, 2.1), F.gelb, q * 1.11, .034, 0], [box(.1, .86, .1), F.tinte, q * ABLAGE.x, .43, ABLAGE.z], [box(.34, .03, .34), F.tinte, q * ABLAGE.x, .015, ABLAGE.z], [kasten(.44, .05, .44, .015), F.gold, q * ABLAGE.x, ABLAGE.y - .025, ABLAGE.z]])]);
+  // Ersatz, falls die Modelle nicht laden
+  const armErsatz = form([[zyl(.6, .3, 28), F.tinte, 0, .15, -.4], [zyl(.42, .2, 24), F.heiss, 0, .4, -.4], [kasten(.26, 1.2, .26), F.tinte, 0, 1, -.5, -.25], [kasten(.2, 1, .2), F.heiss, 0, 1.6, -.2, 1.3], [box(.3, .12, .12), F.grau, 0, 1.48, .35], [box(2, .1, .4), F.tinte, -.2, .35, .95], [box(1.9, .3, .1), F.grau, -.2, .15, .95], [kasten(.36, .24, .36), F.heiss, 1.02, .14, .95]]);
+  const arme = new Map();
+  function baueArm(a, fein) {
+    const g = new T.Group(), z = { g, fahrt: a.fahrt, fein: !!fein, neu: uhr, ma: MA() }; g.add(netz(armFuss));
+    if (z.ma) {
+      z.arm = z.ma.arm(fein); z.band = z.ma.band(); const A = new T.Group(), B = new T.Group();
+      A.scale.setScalar(armGross); A.position.set(0, .03, -.4); A.rotation.y = -Math.PI / 2; A.add(z.arm.object);
+      B.scale.setScalar(bandGross); B.position.set(-.2, .03, .95); B.add(z.band.object); g.add(A, B);
+    } else g.add(netz(armErsatz));
+    z.klick = new T.Mesh(box(2.1, 2.2, 2.2)); z.klick.position.y = 1.1; z.klick.visible = false; z.klick.userData.arm = a.id; g.add(z.klick);
+    return z;
+  }
+  function weg(z) { sz.remove(z.g); if (z.teil) { sz.remove(z.teil); z.teil = null; } if (z.halter) z.halter.haelt = false; }
+  // Startet die sichtbare Fahrt: fertiges Teil vom offenen Druckbett oder von der Ablage daneben
+  function fahre(s, z, a) {
+    const d = s.drucker.find(d => d.id === a.zu), k = d && drucker.get(d.id); if (!k) return;
+    const seite = Math.sign(Sim.platzPos(d.platz).x - z.g.position.x), bett = k.kit && !d.gh && !d.fehl && (!d.laeuft || d.fort < .25), q = masseVon(d.produkt), f = KITGROSS / armGross, hang = bett && d.art === 'harz';
+    const t = new T.Group(), n = netz(inFarbe(d.produkt, ton(s, d.produkt, d.fil))); n.scale.setScalar(f); t.add(n); t.scale.setScalar(armGross);
+    t.userData = { name: d.produkt, grip: q.y * f * .5, gripRadius: Math.min(.12, Math.max(q.x, q.z) * f * .42) };
+    if (bett) { k.g.updateWorldMatrix(true, false); k.sockel.updateWorldMatrix(true, false); t.position.copy(k.sockel.localToWorld(k.kit.ablageort)); if (hang) t.rotation.x = Math.PI; t.visible = false; k.haelt = true; z.halter = k; }
+    else t.position.set(z.g.position.x + seite * ABLAGE.x, ABLAGE.y + .02, z.g.position.z + ABLAGE.z);
+    sz.add(t); z.teil = t; z.g.updateWorldMatrix(true, true);
+    z.arm.transfer({ item: t, hanging: hang, take() {
+      t.visible = !(a.phase === 'her' && !a.last); z.teil = null;   // jemand war schneller: der Arm kommt leer zurück
+      if (z.halter) { z.halter.haelt = false; z.halter = null; }
+    } }, z.band.dropPoint(), i => { if (i.visible) z.band.put(i); else i.removeFromParent(); });
+  }
+  function bewegeArme(s, dt) {
+    const da = new Set(), ma = MA();
+    for (const a of s.arme) {
+      let z = arme.get(a.id); da.add(a.id); const fein = !!ma && ma.fein && s.arme.length <= 2 && G.stufe < 2;
+      if (z && (!!z.ma !== !!ma || (z.fein !== fein && !(z.arm && z.arm.busy) && !z.band.items.length))) { weg(z); z = null; }
+      if (!z) { z = baueArm(a, fein); arme.set(a.id, z); sz.add(z.g); }
+      const p = Sim.platzPos(a.platz, s.ort);
+      if (z.g.position.x !== p.x || z.g.position.z !== p.z) { if (z.arm && z.arm.busy) { weg(z); z = baueArm(a, fein); arme.set(a.id, z); sz.add(z.g); } z.g.position.set(p.x, 0, p.z); }
+      if (!z.arm || ruhig) { z.fahrt = a.fahrt; continue; }
+      if (z.fahrt !== a.fahrt && !z.arm.busy) { z.fahrt = a.fahrt; if (a.phase === 'hin') fahre(s, z, a); }
+      z.arm.speed = Sim.armTempo(a); if (dt) { z.arm.update(dt); z.band.update(dt); }
+    }
+    for (const [id, z] of arme) if (!da.has(id)) { weg(z); arme.delete(id); }
   }
 
   // ---- Raum
@@ -428,7 +504,7 @@
   function treffer(e) {
     const b = ren.domElement.getBoundingClientRect(); maus.set((e.clientX - b.left) / b.width * 2 - 1, 1 - (e.clientY - b.top) / b.height * 2);
     strahl.setFromCamera(maus, cam);
-    const t = strahl.intersectObjects([...(drohne && drohne.visible ? [drohne.userData.klick] : []), ...[...kunden.values()].map(k => k.klick), ...[...drucker.values()].map(k => k.klick), ...felder.filter(f => f.visible).map(f => f.userData.klick)], false)[0];
+    const t = strahl.intersectObjects([...(drohne && drohne.visible ? [drohne.userData.klick] : []), ...[...kunden.values()].map(k => k.klick), ...[...drucker.values()].map(k => k.klick), ...[...arme.values()].map(z => z.klick), ...felder.filter(f => f.visible).map(f => f.userData.klick)], false)[0];
     return t ? t.object.userData : null;
   }
   const v3 = new T.Vector3();
@@ -466,6 +542,10 @@
     };
     const spaeter = f => arbeit.push(f);
     for (const a in MODELL) spaeter(() => { const k = baueDrucker({ art: a, id: 0, produkt: Object.keys(Sim.PRODUKTE).find(p => Sim.PRODUKTE[p].tech === Sim.DRUCKER[a].tech), st: 1 }); k.ebene.constant = 99; k.wirr.visible = false; if (k.ober) { k.kopf.position.set(.1, .95, .15); beuge(k, .1, 1.31, .15); k.punkt.visible = false; } else if (k.kopf) { k.kopf.position.set(.15, 1.6, 0); k.balken.position.y = 1.75; } if (k.strahl) k.strahl.visible = k.punkt.visible = false; aus[a] = knips(k.g, 1.28, 6.7); });
+    const armBild = () => { const z = baueArm({ id: 0, fahrt: 0 }); aus.greifarm = knips(z.g, .85, 6); };
+    spaeter(armBild);
+    // Sobald die Modelle da sind, neu fotografieren
+    W.nachbild = () => { for (const a in KIT) { const d = { art: a, id: 0, produkt: a === 'mini' ? 'topf' : 'figur', st: 1, fil: a === 'mini' ? 'pla' : null, profil: 1, platz: -9, aus: 1, fort: 1 }, k = baueDrucker(d); for (const n in k.marke) k.marke[n].visible = false; k.haelt = true; for (let i = 0; i < 90; i++) { bildNr = 0; k.takt = 1; kitBild(k, d, .05); } k.ebene.constant = 99; aus[a] = knips(k.g, 1.28, 6.7); } armBild(); };
     for (const p in produktForm) spaeter(() => { aus[p] = knips(netz(produktForm[p]), .24, 1.75); });
     const passend = (g, name) => spaeter(() => { const b = new T.Box3().setFromObject(g), m = b.getCenter(new T.Vector3()), gr = b.getSize(new T.Vector3()); g.position.sub(new T.Vector3(m.x, 0, m.z)); aus[name] = knips(g, m.y, Math.max(gr.x, gr.y, gr.z) * 2.5); });
     for (const m in Sim.FILAMENTE) { const f = Sim.FILAMENTE[m].farbe, g = new T.Group(), n = netz(form([[zyl(.37, .4, 32), f, 0, .42, 0, 0, 0, Math.PI / 2], ...[-.22, .22].flatMap(x => [[zyl(.42, .05, 32), F.hell, x, .42, 0, 0, 0, Math.PI / 2], [zyl(.13, .06, 20), F.weiss, x, .42, 0, 0, 0, Math.PI / 2]]), schlauch([[.05, .1, .3], [.1, .04, .5], [.3, .03, .5], [.38, .03, .3]], f, .025)])); n.rotation.y = -.3; g.add(n); passend(g, 's_' + m); }
@@ -528,19 +608,25 @@
     vE.copy(oben).addScaledVector(vD, -vD.y).normalize().multiplyScalar(Math.sqrt(.95 * .95 - l * l / 4)).addScaledVector(vD, l / 2).add(vA);
     for (const [g, a, b] of [[k.ober, vA, vE], [k.unter, vE, vB]]) { g.position.copy(a).add(b).multiplyScalar(.5); g.quaternion.setFromUnitVectors(oben, vD.copy(b).sub(a).normalize()); }
   }
+  let tAlt = null, maVersion = 0;
   W.bild = (s, dt, laeuft) => {
+    // Spielzeit seit dem letzten Bild: so laufen die Maschinen mit 1×, 2× und 3× und stehen in der Pause
+    const sdt = tAlt == null || s.t < tAlt || s.t - tAlt > 2 ? 0 : s.t - tAlt; tAlt = s.t;
+    const ma = MA(); if (ma && ma.version !== maVersion) { if (!maVersion) { ma.umgebung(ren); W.nachbild && W.nachbild(); } maVersion = ma.version; }
+    const kitZahl = s.drucker.filter(d => KIT[d.art]).length, kitFein = !!ma && ma.fein && kitZahl <= 3 && G.stufe < 2;
     uhr += dt; const zeit = ruhig ? 0 : uhr, stufe = Sim.stufe('slicer');
     if (ortGebaut !== s.ort) { baueRaum(s.ort); ortGebaut = s.ort; }
     // Tageslicht
     const tz = (s.t % Sim.TAG) / Sim.TAG, nacht = Math.max(0, Math.min(1, (tz - .68) / .1)) * (1 - Math.max(0, Math.min(1, (tz - .92) / .08)));
-    sz.background.copy(cA).lerp(cB, nacht); himmel.intensity = 1.5 - nacht * .95; sonne.intensity = 2.6 - nacht * 2.1; lampe.intensity = nacht * W.radius * 2.6;
+    sz.background.copy(cA).lerp(cB, nacht); himmel.intensity = 1.5 - nacht * .95; sonne.intensity = 2.6 - nacht * 2.1; lampe.intensity = nacht * W.radius * 2.6; if (ma) ma.licht(1 - nacht * .7);
+    bewegeArme(s, sdt);
 
     // Drucker
     const da = new Set();
     for (const d of s.drucker) {
       let k = drucker.get(d.id);
-      if (k && k.art !== d.art) { sz.remove(k.g); k = null; }
-      if (!k) { k = baueDrucker(d); drucker.set(d.id, k); sz.add(k.g); }
+      if (k && (k.art !== d.art || (KIT[d.art] && ma && (!k.kit || (k.fein !== kitFein && !k.haelt))))) { sz.remove(k.g); k.mat.dispose(); k = null; }
+      if (!k) { const ersatz = drucker.has(d.id); k = baueDrucker(d, kitFein); if (ersatz) k.neu = -9; drucker.set(d.id, k); sz.add(k.g); }
       da.add(d.id);
       const p = Sim.platzPos(d.platz, s.ort), M = k.M; k.g.position.set(p.x, .02, p.z);
       const auf = ruhig ? 1 : Math.min(1, (uhr - k.neu) / .45); k.g.scale.y = auf < 1 ? Math.max(.01, 1 - Math.pow(1 - auf, 3)) : 1;
@@ -551,7 +637,11 @@
       const uk = '' + (d.gh || 0) + (d.hz || 0) + (d.dh || 0);
       if (k.uk !== uk) { if (k.um) { k.g.remove(k.um); k.um.traverse(o => { if (o.isMesh) o.geometry.dispose(); }); } k.um = uk === '000' ? null : umbau(M, d); if (k.um) k.g.add(k.um); k.uk = uk; }
       if (k.krone) k.krone.rotation.y = zeit;
-      const fb = ton(s, d.produkt, d.fil); if (k.produkt !== d.produkt + fb) { k.produkt = d.produkt + fb; k.teil.geometry = inFarbe(d.produkt, fb); }
+      const fb = ton(s, d.produkt, d.fil); if (k.produkt !== d.produkt + fb) { k.produkt = d.produkt + fb; k.teil.geometry = inFarbe(d.produkt, fb); if (k.kit && d.art === 'mini') k.kit.material.color.set(fb ? Sim.FARBEN[fb] ? Sim.FARBEN[fb].f : Sim.FILAMENTE[fb].teil || Sim.FILAMENTE[fb].farbe : PF[d.produkt] || F.heiss); }
+      if (k.kit) { // neben einem Greifarm dreht sich die offene Maschine zu ihm
+        const a = !d.gh && Sim.armVon(d); k.sockel.rotation.y = a ? (a.platz > d.platz ? 0 : Math.PI) : -Math.PI / 2; k.takt = kitZahl > 6 || G.stufe > 1 ? 2 : 1;
+        kitBild(k, d, sdt); k.lampe.material = d.fehl ? lampen.fehl : d.laeuft && laeuft ? lampen.an : lampen.aus; zeigeMarke(k, d, zeit); continue;
+      }
       const h = .6 * M.gross, voll = !d.laeuft && d.aus > 0, y = voll ? h : d.fort * h, arbeitet = d.laeuft && !d.fehl && laeuft;
       k.teil.visible = (d.laeuft || voll); k.wirr.visible = d.fehl;
       if (arbeitet) k.phase = (k.phase || 0) + dt * 3.2 * Math.min(2.6, Math.sqrt(Sim.DRUCKER[d.art].tempo * Sim.PROFILE[d.profil].tempo) * (1 + stufe * .05));
@@ -569,11 +659,14 @@
         k.platte.position.y = M.bett + .12 + y; k.teil.rotation.x = Math.PI; k.teil.position.y = y + .08; k.ebene.normal.set(0, 1, 0); k.ebene.constant = -(M.bett + .02);
       } else k.ebene.constant = (M.bett + y) * k.g.scale.y + .02;
       if (k.strahl) { const an = arbeitet; k.strahl.visible = k.punkt.visible = an; const l = 1.8 - M.bett - y; k.strahl.scale.y = l; k.strahl.position.set(sx, M.bett + y + l / 2, sz2); k.punkt.position.set(sx, M.bett + y, sz2); k.punkt.scale.setScalar(.8 + .4 * Math.abs(Math.sin(f * 17))); }
+      zeigeMarke(k, d, zeit);
+    }
+    function zeigeMarke(k, d, zeit) {
       const m = d.fehl ? 'fehl' : d.aus ? 'aus' : d.leer ? 'leer' : '';
       for (const n in k.marke) { const o = k.marke[n]; o.visible = n === m; if (n === m) { o.position.y = 3.05 + Math.sin(zeit * 3 + d.id) * .07; o.rotation.y = zeit * 1.2; o.scale.setScalar(n === 'aus' ? .75 + .75 * Math.min(1, d.aus / Sim.ablage()) : 1.25); } }
     }
     for (const [id, k] of drucker) if (!da.has(id)) { sz.remove(k.g); k.mat.dispose(); drucker.delete(id); }
-    const belegt = new Set(s.drucker.map(d => d.platz)); felder.forEach((f, i) => { f.visible = !belegt.has(i); });
+    const belegt = Sim.belegt(); felder.forEach((f, i) => { f.visible = !belegt.has(i); });
     // Auswahl
     const gd = gewaehlt && gewaehlt.d != null && s.drucker.find(d => d.id === gewaehlt.d), pl = gd ? gd.platz : gewaehlt && gewaehlt.platz;
     wahlRing.visible = pl != null && pl < Sim.plaetze(); if (wahlRing.visible) { const p = Sim.platzPos(pl, s.ort); wahlRing.position.set(p.x, 0, p.z); }

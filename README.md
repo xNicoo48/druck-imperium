@@ -8,10 +8,13 @@ Läuft am Computer und am Handy. Der Spielstand liegt nur in deinem Browser.
 
 ## Aufbau
 
-Kein Build nötig: `index.html` öffnen (Three.js und Schrift kommen aus dem Netz).
+Kein Build nötig. Lokal über einen kleinen Webserver starten, etwa `python3 -m http.server`, sonst lädt der Browser die 3D-Modelle nicht und das Spiel zeigt einfache Ersatzmodelle. Three.js und Schrift kommen aus dem Netz.
 
 - `sim.js`: Spielregeln und alle Zahlen (Preise, Drucker, Produkte, Forschung), ohne Grafik
 - `scene.js`: 3D-Welt mit Three.js
+- `maschinen.js`: lädt die animierten Maschinen und verbindet sie mit dem Spiel
+- `code/druckerei.js`, `modelle/`: das 3D-Druckerei-Paket, unverändert. Namen der Modelle und Teile nicht ändern, der Code braucht sie.
+- `code/three-global.js`: reicht das geladene Three.js an Module weiter
 - `ui.js`, `style.css`: Oberfläche, Eingaben, Speichern
 - `test/bot.js`: spielt das Spiel samt Neugründung automatisch durch und lädt einen alten Spielstand (`test/altstand*.json`), `node test/bot.js 2`
 
@@ -27,6 +30,12 @@ Neue Spiele starten mit einem kurzen Tutorial (`EINSTIEG` in `ui.js`). Jeder Sch
 - `PROFILE`: Schichthöhe gegen Tempo, Preis und Fehlerrisiko. `UMBAU`: Gehäuse, Bauraumheizung, gehärtete Düse.
 - `S.risiko(d)` liefert das Fehlerrisiko nach Ursache, daraus entsteht der Hinweis beim Fehldruck.
 - Fertige Teile tragen Produkt, Filament und Profil im Schlüssel, etwa `topf:petg:1`.
+
+## Animierte Maschinen
+
+- FDM-Drucker = Krümel Mini, Resin-Drucker = Harzwerk (`KIT` in `scene.js`). `folge()` in `maschinen.js` führt sie zum Druckfortschritt aus `sim.js`, gedruckt wird das gewählte Produkt.
+- Greifarm und Förderband sind eine Station (`ARM`, `greife` in `sim.js`). Sie leert die Drucker links und rechts daneben, verkauft wird am Ende des Bands. Die Zeiten in `ARM` passen zu `transfer()` in `druckerei.js`.
+- Die vollen Modelle laden nur am Computer und nur bei höchstens 3 Druckern dieser Art oder 2 Armen. Sonst gelten die `_leicht`-Dateien.
 
 ## Handy
 

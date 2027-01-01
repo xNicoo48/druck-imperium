@@ -114,6 +114,7 @@
     { id: 'peek',    n: 'PEEK',             preis: 420000,  ruf: 110, info: 'Schaltet Vulkan HT, PEEK und das Pumpenrad frei.', drucker: 'vulkan', filament: 'peek', produkt: 'pumpe' },
     { id: 'trocken', n: 'Filamenttrockner', preis: 800,  mal: 5,   max: 3, info: 'Ein Drittel weniger Feuchtigkeit im Filament. Stufe 3 beseitigt sie ganz.' },
     { id: 'fluss',   n: 'High-Flow-Düsen',  preis: 1200, mal: 3.4, max: 4, info: 'Schnelle Profile machen ein Viertel weniger zusätzliche Fehldrucke.' },
+    { id: 'greif',   n: 'Greifarm',         preis: 1100,    ruf: 5,   info: 'Schaltet Roboterarm und Förderband frei. Sie räumen Nachbardrucker von selbst leer.', bild: 'greifarm' },
     { id: 'slicer',  n: 'Besserer Slicer',  preis: 350,  mal: 2.8, max: 8, info: 'Alle Drucker arbeiten 15 % schneller.' },
     { id: 'puffer',  n: 'Größere Ablage',   preis: 300,  mal: 3.5, max: 4, info: 'Jeder Drucker sammelt 4 Teile mehr, bevor er wartet.' },
     { id: 'kalib',   n: 'Autokalibrierung', preis: 450,  mal: 3.2, max: 5, info: 'Ein Viertel weniger Fehldrucke.' },
@@ -122,6 +123,8 @@
     { id: 'auto',    n: 'Nachschub-Abo',    preis: 1200, mal: 1,   max: 1, info: 'Material wird automatisch nachbestellt.' },
     { id: 'wagen',   n: 'Transportwagen',   preis: 1500, mal: 3,   max: 5, info: 'Packer laufen schneller und tragen 8 Teile mehr.' },
   ];
+  // Greifarm mit Förderband: leert die Drucker links und rechts daneben. Zeiten in Sekunden, passend zur Animation in scene.js
+  const ARM = { n: 'Greifarm', preis: 1600, strom: 8, max: 3, nachbar: .1, hin: 2.25, her: 3.05, heim: 2.3, band: 7.2, info: 'Leert die Drucker links und rechts daneben und schickt die Teile übers Förderband in den Versand.' };
   const TEAM = {
     pack: { n: 'Packer',    preis: 500, mal: 1.55, lohn: 45, info: 'Holt fertige Teile ab und bringt sie zum Versand.' },
     tech: { n: 'Techniker', preis: 900, mal: 1.7,  lohn: 70, info: 'Behebt Fehldrucke.' },
@@ -226,6 +229,7 @@
     { id: 'p1', n: 'Feinschliff',        info: 'Verkaufe 200 Teile im Profil Fein', max: 200, wert: s => s.leben.fein },
     { id: 'p2', n: 'Bleifuß',            info: 'Verkaufe 1.000 Teile im Profil Vollgas', max: 1000, wert: s => s.leben.vollgas },
     { id: 'b1', n: 'Bastler',            info: 'Rüste 5 Drucker nach',            max: 5,     wert: s => s.leben.umbau },
+    { id: 'g1', n: 'Hand in Hand',       info: 'Liefere 500 Teile per Greifarm', max: 500,   wert: s => s.leben.arm },
     { id: 'x1', n: 'Messegold',          info: 'Hol Gold auf der Maker-Messe',  max: 1,     wert: s => s.leben.gold },
   ];
 
@@ -268,7 +272,7 @@
       f: {}, lager: jeStoff(m => m === 'pla' ? 2 : 0), kurs: jeStoff(() => 1),
       nachfrage: {}, trend: null, drucker: [neuerDrucker('mini', 4, 1)], team: [], angebote: [], auftraege: [], bisAngebot: 25,
       stat: { teile: 0, umsatz: 0, auftraege: 0, fehl: 0 }, kasse: [], zuletzt: Date.now(),
-      leben: { teile: 0, auftraege: 0, gross: 0, umsatz: 0, hand: 0, fix: 0, drohnen: 0, aufgaben: 0, silber: 0, gold: 0, fein: 0, vollgas: 0, umbau: 0 }, filamente: {},
+      leben: { teile: 0, auftraege: 0, gross: 0, umsatz: 0, hand: 0, fix: 0, drohnen: 0, aufgaben: 0, silber: 0, gold: 0, fein: 0, vollgas: 0, umbau: 0, arm: 0 }, arme: [], filamente: {},
       verkauft: {}, erfolge: {}, deko: {}, booster: { tempo: 1, preis: 0, team: 0 }, aktiv: {}, aufgaben: [], drohne: null, bisDrohne: 75,
       geschenk: { tag: '', n: 0 }, pat: {}, patente: 0, neu: 0,
       farben: {}, probe: {}, entdeckt: {}, vorlieben: {}, figuren: {}, splitter: 0, kapseln: 1, sterne: {}, messe: null,
@@ -312,7 +316,7 @@
   S.meister = p => { const n = s.verkauft[p] || 0; let i = 0; while (i < MEISTER.length && n >= MEISTER[i]) i++; return i; };
   S.erfolgBonus = () => zaehl(s.erfolge) / 100;
   S.ablage = () => 4 + 4 * lv('puffer');
-  S.tempo = d => DRUCKER[d.art].tempo * (1 + .15 * (d.st - 1)) * (1 + .15 * lv('slicer')) * (1 + bonus('tempo')) * (1 + .05 * S.serie(d.art)) * (1 + .1 * pat('tempo')) * (s.aktiv.tempo ? 2 : 1) * PROFILE[d.profil].tempo * (d.fil ? FILAMENTE[d.fil].tempo : 1);
+  S.tempo = d => DRUCKER[d.art].tempo * (1 + .15 * (d.st - 1)) * (1 + .15 * lv('slicer')) * (1 + bonus('tempo')) * (1 + .05 * S.serie(d.art)) * (1 + .1 * pat('tempo')) * (s.aktiv.tempo ? 2 : 1) * (S.armVon(d) ? 1 + ARM.nachbar : 1) * PROFILE[d.profil].tempo * (d.fil ? FILAMENTE[d.fil].tempo : 1);
   // ---- Filament, Bauraum, Profil
   S.stoff = d => d.fil || DRUCKER[d.art].tech;
   S.bauraum = d => Math.max(DRUCKER[d.art].raum || 0, d.hz ? 2 : d.gh ? 1 : 0);
@@ -346,6 +350,15 @@
   // null: nicht möglich oder ab Werk dabei
   S.umbauDa = (d, u) => { const D = DRUCKER[d.art]; if (D.tech !== 'pla') return null; if (u === 'duese') return D.hart ? null : !!d.dh; const z = u === 'gehaeuse' ? 1 : 2; return D.raum >= z || D.max < z ? null : !!(z === 1 ? d.gh : d.hz); };
   S.strom = d => DRUCKER[d.art].strom * (d.hz ? 1.5 : 1);
+  // ---- Greifarme
+  const nebenan = (a, b) => { const sp = ORTE[s.ort].sp; return Math.abs(a - b) === 1 && Math.floor(a / sp) === Math.floor(b / sp); };
+  S.nachbarn = g => s.drucker.filter(d => nebenan(d.platz, g.platz));
+  S.armVon = d => s.arme.find(g => nebenan(d.platz, g.platz));
+  S.armTempo = g => 1 + .5 * (g.st - 1);
+  S.armPreis = () => Math.round(ARM.preis * Math.pow(1.5, s.arme.length) / 10) * 10;
+  S.armStufenPreis = g => g.st >= ARM.max ? 0 : 3000 * Math.pow(5, g.st - 1);
+  S.armErstattung = g => Math.round((ARM.preis + (g.st > 1 ? 3000 : 0) + (g.st > 2 ? 15000 : 0)) / 2);
+  S.belegt = () => new Set([...s.drucker, ...s.arme].map(x => x.platz));
   S.plaetze = () => ORTE[s.ort].sp * ORTE[s.ort].re;
   S.lagerMax = () => ORTE[s.ort].lager;
   S.produktFrei = p => p === 'anhaenger' || FORSCHUNG.some(f => f.produkt === p && lv(f.id));
@@ -357,7 +370,7 @@
   S.teamPreis = a => Math.round(TEAM[a].preis * Math.pow(TEAM[a].mal, s.team.filter(w => w.art === a).length) / 10) * 10;
   S.lohn = a => TEAM[a].lohn * [1, 1.6, 4, 12][s.ort];
   S.tageskosten = () => {
-    const strom = s.drucker.reduce((a, d) => a + S.strom(d), 0), lohn = s.team.reduce((a, w) => a + S.lohn(w.art), 0);
+    const strom = s.drucker.reduce((a, d) => a + S.strom(d), s.arme.length * ARM.strom), lohn = s.team.reduce((a, w) => a + S.lohn(w.art), 0);
     return { miete: ORTE[s.ort].miete, strom, lohn, summe: ORTE[s.ort].miete + strom + lohn };
   };
   S.proMinute = () => {
@@ -427,7 +440,7 @@
   S.kaufeDrucker = (art, platz) => {
     const p = DRUCKER[art];
     if (!S.druckerFrei(art)) return 'Diesen Drucker musst du erst erforschen.';
-    const belegt = new Set(s.drucker.map(d => d.platz));
+    const belegt = S.belegt();
     if (platz == null || belegt.has(platz)) { platz = 0; while (belegt.has(platz)) platz++; }
     if (platz >= S.plaetze()) return 'Alle Stellplätze sind belegt. Zieh um oder verkaufe einen Drucker.';
     const g = kostet(p.preis); if (g !== true) return g;
@@ -439,6 +452,60 @@
     melde('gebaut', { d });
     return true;
   };
+  S.kaufeArm = platz => {
+    if (!lv('greif')) return 'Den Greifarm musst du erst erforschen.';
+    const belegt = S.belegt(), frei = [...Array(S.plaetze()).keys()].filter(i => !belegt.has(i));
+    if (!frei.length) return 'Alle Stellplätze sind belegt. Zieh um oder verkaufe einen Drucker.';
+    // Ohne Wunsch kommt er dorthin, wo er die meisten Drucker erreicht, die noch keinen Arm haben
+    if (platz == null || belegt.has(platz)) { const wert = i => s.drucker.filter(d => nebenan(d.platz, i) && !S.armVon(d)).length; platz = frei.sort((a, b) => wert(b) - wert(a) || a - b)[0]; }
+    const p = S.armPreis(), g = kostet(p); if (g !== true) return g;
+    s.geld -= p;
+    const arm = { id: s.naechsteId++, platz, st: 1, phase: null, t: 0, zu: null, last: null, band: [], fahrt: 0, teile: 0 };
+    s.arme.push(arm); melde('armGebaut', { g: arm });
+    return true;
+  };
+  S.verbessereArm = id => {
+    const g = s.arme.find(g => g.id === id); if (!g) return 'Den Greifarm gibt es nicht mehr.';
+    if (g.st >= ARM.max) return 'Dieser Greifarm ist voll ausgebaut.';
+    const p = S.armStufenPreis(g), k = kostet(p); if (k !== true) return k;
+    s.geld -= p; g.st++;
+    return true;
+  };
+  S.verkaufeArm = id => {
+    const g = s.arme.find(g => g.id === id); if (!g) return 'Den Greifarm gibt es nicht mehr.';
+    if (g.last) liefereArm(g, ...g.last);
+    for (const b of g.band) liefereArm(g, b.was, b.n);
+    s.geld += S.armErstattung(g); s.arme.splice(s.arme.indexOf(g), 1);
+    return true;
+  };
+  // Tauscht den Platz mit dem, was daneben steht. dx und dz sind -1, 0 oder 1
+  S.versetzeArm = (id, dx, dz) => {
+    const g = s.arme.find(g => g.id === id); if (!g) return 'Den Greifarm gibt es nicht mehr.';
+    const o = ORTE[s.ort], c = g.platz % o.sp + dx, r = Math.floor(g.platz / o.sp) + dz;
+    if (c < 0 || c >= o.sp || r < 0 || r >= o.re) return 'Dort ist die Halle zu Ende.';
+    const ziel = r * o.sp + c, da = [...s.drucker, ...s.arme].find(x => x.platz === ziel);
+    if (da) da.platz = g.platz;
+    g.platz = ziel;
+    return true;
+  };
+  const liefereArm = (g, was, n) => { const p = S.platzPos(g.platz); s.leben.arm += n; g.teile += n; verkaufe(was, n, { x: p.x + 1, z: p.z + .95 }); };
+  function greife(g, dt) {
+    for (const b of g.band) b.rest -= dt;
+    while (g.band.length && g.band[0].rest <= 0) { const b = g.band.shift(); liefereArm(g, b.was, b.n); }
+    if (g.phase && (g.t -= dt * S.armTempo(g)) > 0) return;
+    if (g.phase === 'hin') {
+      const d = S.nachbarn(g).find(d => d.id === g.zu);
+      if (d && d.aus) { g.last = [stapel(d), d.aus]; d.aus = 0; }
+      g.phase = 'her'; g.t += ARM.her; return;
+    }
+    if (g.phase === 'her') {
+      if (g.last) g.band.push({ was: g.last[0], n: g.last[1], rest: ARM.band });
+      g.last = null; g.zu = null; g.phase = 'heim'; g.t += ARM.heim; return;
+    }
+    g.phase = null;
+    const d = S.nachbarn(g).filter(d => d.aus && !s.arme.some(x => x !== g && x.zu === d.id)).sort((a, b) => b.aus - a.aus)[0];
+    if (d) { g.zu = d.id; g.phase = 'hin'; g.t = ARM.hin; g.fahrt++; }
+  }
   S.erstattung = d => { let b = DRUCKER[d.art].preis; for (let i = 1; i < d.st; i++) b += S.stufenPreis({ art: d.art, st: i }); for (const u in UMBAU) if (S.umbauDa(d, u)) b += S.umbauPreis(d, u); return Math.round(b / 2); };
   // Wählt ein Filament, das zum Produkt und zum Drucker passt, möglichst ohne Warping
   function ordne(d) {
@@ -641,6 +708,8 @@
     if (s.ruf < o.ruf) return `Dafür brauchst du ${o.ruf} Ruf. Ruf bekommst du für Aufträge.`;
     const g = kostet(o.preis); if (g !== true) return g;
     s.geld -= o.preis; s.ort++;
+    // Reihe und Spalte bleiben gleich, damit Greifarme ihre Nachbarn behalten
+    const spAlt = ORTE[s.ort - 1].sp; for (const x of [...s.drucker, ...s.arme]) x.platz = Math.floor(x.platz / spAlt) * o.sp + x.platz % spAlt;
     const r = S.raum();
     s.team.forEach((w, i) => { w.x = r.dock.x; w.z = r.dock.z - i * .5; w.weg = []; w.ziel = null; });
     melde('umzug', {});
@@ -712,7 +781,7 @@
         if (n > 0) { d.aus -= n; w.last[stapel(d)] = (w.last[stapel(d)] || 0) + n; w.t = .35; w.dir = Math.PI; }
         w.ziel = null; return;
       }
-      const naechster = traegt(w) < max && s.drucker.filter(d => d.aus && !vergeben.has(d.id)).sort((a, b) => b.aus - a.aus)[0];
+      const naechster = traegt(w) < max && s.drucker.filter(d => d.aus && !vergeben.has(d.id) && (d.aus >= S.ablage() || !S.armVon(d))).sort((a, b) => b.aus - a.aus)[0];
       if (naechster) { zu(w, naechster); return; }
       if (traegt(w)) { const k = S.raum().dock; w.ziel = 'dock'; geh(w, k.x, k.z); }
       else w.ziel = null;
@@ -756,6 +825,7 @@
       if (d.fehlBei && d.fort >= d.fehlBei) { d.fehl = true; d.grund = ursache(d); s.stat.fehl++; melde('fehldruck', { d }); }
       else if (d.fort >= 1) { d.fort = 1; d.laeuft = false; d.aus++; melde('fertig', { d }); }
     }
+    for (const g of s.arme) greife(g, dt);
     for (const w of s.team) arbeite(w, dt);
     for (const p in s.nachfrage) s.nachfrage[p] += (1 - s.nachfrage[p]) * ERHOLUNG * dt;
     if (s.filialen) einnahme(S.filialProS() * dt);
@@ -813,12 +883,12 @@
   // Gutschrift für die Zeit, in der das Spiel zu war: anfangs höchstens zwei Stunden und 40 % des Tempos
   S.offline = sek => {
     sek = Math.min(7200 * (1 + pat('offline')), sek);
-    if (sek < 60 || !s.team.length) return 0;
+    if (sek < 60 || !(s.team.length + s.arme.length)) return 0;
     const b = Math.max(0, S.proMinute() / 60 - S.tageskosten().summe / TAG) * sek * (.4 + .12 * pat('offline'));
     s.geld += b; return b;
   };
 
-  Object.assign(S, { TECH, STOFF, FILAMENTE, BAURAUM, PROFILE, UMBAU, GRUND, PRODUKTE, DRUCKER, ORTE, FORSCHUNG, TEAM, FILIALEN, ZIELE, DEKO, BOOSTER, PATENTE, MEISTER, ERFOLGE, FARBEN, PROBE, SERIE, FIGUREN, SELTEN, STERNE, MESSE, TAG, proFiliale: filialProS });
+  Object.assign(S, { TECH, STOFF, FILAMENTE, BAURAUM, PROFILE, UMBAU, GRUND, PRODUKTE, DRUCKER, ORTE, FORSCHUNG, ARM, TEAM, FILIALEN, ZIELE, DEKO, BOOSTER, PATENTE, MEISTER, ERFOLGE, FARBEN, PROBE, SERIE, FIGUREN, SELTEN, STERNE, MESSE, TAG, proFiliale: filialProS });
   root.Sim = S;
   if (typeof module !== 'undefined') module.exports = S;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -13,7 +13,8 @@ for (let l = 0; l < laeufe; l++) {
     let s = S.stand();
     assert(Number.isFinite(s.geld) && s.geld >= -1e-6, 'Geld ' + s.geld);
     for (const m in s.lager) assert(s.lager[m] >= -1e-9 && s.lager[m] <= S.lagerMax() + 1e-6, 'Lager');
-    assert(new Set(s.drucker.map(d => d.platz)).size === s.drucker.length && s.drucker.every(d => d.platz < S.plaetze()));
+    assert(S.belegt().size === s.drucker.length + s.arme.length && [...S.belegt()].every(p => p >= 0 && p < S.plaetze()), 'Stellplätze');
+    assert(s.arme.every(g => g.band.every(b => b.n > 0) && g.band.length < 9 && (!g.zu || g.phase)), 'Greifarm');
     if (s.drohne && i % 40 === 0) S.fangeDrohne();
     for (const b in s.booster) if (s.booster[b] && !s.aktiv[b]) S.zuende(b);
     if (i % 6) continue;                       // Mensch handelt alle 3 s
@@ -37,6 +38,8 @@ for (let l = 0; l < laeufe; l++) {
       else if (!f) S.setzeFarbe(p, alle[0]);
     }
     if (s.ort && !s.team.some(w => w.art === 'buero')) S.stelleEin('buero');
+    if (s.drucker.length > 2 && s.arme.length < 1 + s.ort && S.armPreis() < s.geld * .3 && S.plaetze() > s.drucker.length + s.arme.length) S.kaufeArm();
+    for (const g of s.arme) { if (S.armStufenPreis(g) && S.armStufenPreis(g) < s.geld * .1) S.verbessereArm(g.id); if (!S.nachbarn(g).length && i % 60 === 0) S.versetzeArm(g.id, i % 120 ? 1 : -1, 0); }
     const packer = s.team.filter(w => w.art === 'pack').length, tech = s.team.length - packer;
     if (packer < s.drucker.length / 4 && s.drucker.length > 2) S.stelleEin('pack');
     if (tech < s.drucker.length / 14 && s.drucker.length > 5) S.stelleEin('tech');
@@ -44,7 +47,7 @@ for (let l = 0; l < laeufe; l++) {
     for (const a of beste) if (S.DRUCKER[a].preis < s.geld * .7) {
       if (S.kaufeDrucker(a) === true) break;
       const alt = s.drucker.filter(d => S.DRUCKER[d.art].preis < S.DRUCKER[a].preis / 2).sort((x, y) => S.DRUCKER[x.art].preis - S.DRUCKER[y.art].preis)[0];
-      if (alt && s.drucker.length >= S.plaetze()) S.verkaufeDrucker(alt.id);
+      if (alt && s.drucker.length + s.arme.length >= S.plaetze()) S.verkaufeDrucker(alt.id);
       break;
     }
     if (i % 60 === 0) for (const d of s.drucker) {
@@ -64,7 +67,7 @@ for (let l = 0; l < laeufe; l++) {
     }
   }
   const s = S.stand();
-  console.log('  Erfolge', Object.keys(s.erfolge).length + '/' + S.ERFOLGE.length, 'Aufgaben', s.leben.aufgaben, 'Drohnen', s.leben.drohnen, 'Patente', S.patentGewinn(), 'Sterne', Object.keys(s.sterne).length, 'Figuren', Object.keys(s.figuren).length, 'Lieblingsfarben', S.liebling(), 'Messe', s.leben.silber + '/' + s.leben.gold);
+  console.log('  Erfolge', Object.keys(s.erfolge).length + '/' + S.ERFOLGE.length, 'Aufgaben', s.leben.aufgaben, 'Drohnen', s.leben.drohnen, 'Patente', S.patentGewinn(), 'Sterne', Object.keys(s.sterne).length, 'Figuren', Object.keys(s.figuren).length, 'Lieblingsfarben', S.liebling(), 'Arme', s.arme.length + ': ' + s.leben.arm + ' Teile', 'Messe', s.leben.silber + '/' + s.leben.gold);
   console.log('  Filamente', JSON.stringify(s.filamente), 'Meistgenutzt', Object.entries(nutzt).sort((a, b) => b[1] - a[1]).slice(0, 9).map(x => x.join(' ')).join(', '));
   const kopie = JSON.parse(JSON.stringify(s)); S.lade(kopie); S.schritt(1);   // Speichern und Laden
   console.log(`Lauf ${l + 1}: ${marken.join(', ')} | gewonnen ${s.gewonnen} | Aufträge ${s.stat.auftraege} | Ruf ${s.ruf} | €/min ${Math.round(S.proMinute())} | Ziel ${s.ziel}/${S.ZIELE.length}`, JSON.stringify(ev));
