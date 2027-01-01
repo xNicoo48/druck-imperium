@@ -278,8 +278,7 @@
       <h3>Qualität</h3><p>Feine Schichten bringen mehr pro Teil, grobe gehen schneller. Die Zahl „pro Minute“ zeigt dir, was sich gerade mehr lohnt.</p>
       <h3>Meisterstufen</h3><p>Je öfter du ein Produkt verkaufst, desto besser wird es bezahlt: 4 % mehr je Stufe.</p>`,
     fehler: () => `<p>Geht ein Druck schief, tippst du auf den Drucker. Du kannst ihn selbst reparieren oder abräumen.</p>` + Object.values(S.GRUND).map(g => `<h3>${g.n}</h3><p>${g.tipp}</p>`).join(''),
-    helfer: () => `<h3>Alles einsammeln</h3><p>Haben mehrere Drucker fertige Teile, erscheint unten ein Knopf, der alle auf einmal leert.</p>
-      <h3>Team</h3><p>Packer sammeln Teile ein und bringen sie zum Versand. Techniker reparieren und warten die Drucker. Ein Disponent nimmt passende Aufträge für dich an.</p>
+    helfer: () => `<h3>Team</h3><p>Packer sammeln Teile ein und bringen sie zum Versand. Techniker reparieren und warten die Drucker. Ein Disponent nimmt passende Aufträge für dich an.</p>
       <h3>Greifarme</h3><p>Ein Greifarm leert nur die Drucker direkt links und rechts neben sich. Stell ihn also zwischen zwei Drucker.</p>
       <h3>Förderbänder</h3><p>Sie bringen die Teile von den Greifarmen zum Versand und ins Lager. Das Team muss dann weniger laufen.</p><div class="aktion"><button class="k" data-tafel="team">Zum Team</button></div>`,
     wachsen: () => `<h3>Ruf</h3><p>Ruf bekommst du für Aufträge und Projekte. Du gibst ihn nicht aus, er schaltet Forschung und größere Räume frei.</p>
@@ -700,7 +699,6 @@
     else if (a === 'tipps') tipps = !tipps;
     else if (a === 'tippweg') tippWeg(x);
     else if (a === 'nachschlagen') { schliesseMenue(); oeffne('buch'); }
-    else if (a === 'alles') { const l = s0.drucker.filter(d => d.aus && !d.fehl); let n = 0; for (const d of l) { n += d.aus; S.sammle(d.id, true); } if (n) { klang.geld(); hinweis(`${zahl(n)} Teile eingesammelt`, 'gut'); } allesKnopf(); }
     else if (a === 'app') app.los();
     else if (a === 'look') S.setzeLook(x, y);
     else if (a === 'umstellen') umstellen(!umbau);
@@ -793,13 +791,6 @@
       e.preventDefault(); const n = l[i < 0 ? 0 : (i + r + l.length) % l.length]; if (n.band) return waehleArm(n.id); gewaehlt = n.id; Welt.waehle(gewaehlt); oeffne('info');
     } else if (k === 'Enter' && !aufKnopf && gewaehlt != null) { bediene(gewaehlt); zeichne(true); }
   });
-
-  // Erscheint ab zwei Druckern, die niemand sonst leert, und bleibt, bis alles eingesammelt ist
-  let allesDa = false;
-  function allesKnopf() {
-    const s = S.stand(), packt = s.team.some(w => w.art === 'pack'), l = s.drucker.filter(d => d.aus && !d.fehl && (packt || S.armVon(d) ? d.aus >= S.ablage() : true));
-    allesDa = allesDa ? l.length > 0 : l.length > 1; const an = allesDa && !tafel && !umbau && !menue; $('alles').hidden = !an; document.body.classList.toggle('sammelt', an);
-  }
 
   // ---- Kopfzeile und linke Spalte
   const setze = (id, h) => { const e = $(id); if (e._h !== h) { e._h = h; e.innerHTML = h; } };
@@ -977,7 +968,7 @@
       Welt.bild(S.stand(), dt, !pause || !!menue);
       if (ansicht || ortZuletzt !== S.stand().ort) { ansicht = false; ortZuletzt = S.stand().ort; Welt.ansicht(warHoch); }
       if (!nachschub) Welt.miss((jetzt - roh) / 1000); roh = jetzt;
-      if ((seitKopf += dt) > .15) { seitKopf = 0; if (menue) zeichneMenue(); else { if (S.stand().stat.teile >= 20) S.pruefeWoche(wochenNr()); einstieg(); kopf(); zeichne(); } allesKnopf(); }
+      if ((seitKopf += dt) > .15) { seitKopf = 0; if (menue) zeichneMenue(); else { if (S.stand().stat.teile >= 20) S.pruefeWoche(wochenNr()); einstieg(); kopf(); zeichne(); } }
       zeige();
       if (ak) Klang.takt(ak, { werk: werk && !pause, musik: musik && !document.hidden, drucker: S.stand().still > 0 ? 0 : S.stand().drucker.filter(d => d.laeuft && !d.fehl).length, tempo, nacht: (S.stand().t % S.TAG) / S.TAG > .7 });
       if ((seitSpeichern += dt) > 5) { seitSpeichern = 0; speichere(); if (performance.now() > onlineAb) sichereOnline(); }
