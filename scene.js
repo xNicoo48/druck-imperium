@@ -616,6 +616,7 @@
       if (!k) {
         k = baueMensch({ art: 'kunde', id: a.id }); k.z = r.z1 + 3;
         k.wunsch = netz(inFarbe(a.p, ton(a.f, a.m))); k.wunsch.position.y = 1.62; k.g.add(k.wunsch);
+        const ko = a.wunsch && a.wunsch.g && Umwelt.kostuem(a.wunsch.g); if (ko) { k.g.add(ko); k.wunsch.position.y = 2; }
         if (a.gross || a.wunsch) { const m = netz(stern); m.position.set(.32, 2.2, 0); k.g.add(m); }
         k.klick = new T.Mesh(box(1, 2.4, 1)); k.klick.position.y = 1.2; k.klick.visible = false; k.klick.userData.kunde = a.id; k.g.add(k.klick); kunden.set(a.id, k);
       }
@@ -636,12 +637,13 @@
   const hof = [], HOF = 7, karton = form([[kasten(.46, .36, .42), 0xd9aa74, 0, .18], [box(.1, .365, .425), F.gelb, 0, .18]]); let post = null, postPause = 4, lose = 0;
   const hofPlatz = i => [W.r.x1 + 2.75, -.32, W.r.dock.z - .9 - i * .56];
   // wer: Nummer der Person, die abholt. Ohne wer kommt die Post
-  W.abholung = wer => {
+  W.abholung = (wer, gast) => {
     if (!W.r || document.hidden || hof.length >= HOF) return;
-    const frei = [...Array(HOF).keys()].find(i => !hof.some(p => p.platz === i)), m = netz(karton); m.position.set(...hofPlatz(frei)); sz.add(m); hof.push({ m, wer, platz: frei, t: 0, art: 'wartet' });
+    const frei = [...Array(HOF).keys()].find(i => !hof.some(p => p.platz === i)), m = netz(karton); m.position.set(...hofPlatz(frei)); sz.add(m); hof.push({ m, wer, gast, platz: frei, t: 0, art: 'wartet' });
   };
   // Der normale Verkauf geht auch mit der Post: etwa jedes zehnte Teil macht einen Karton voll
   W.versand = n => { lose = Math.min(20, lose + n); if (lose >= 10 && hof.filter(p => p.wer == null).length < 4) { lose -= 10; W.abholung(); } };
+  W.freu = () => Umwelt.freu();
   W.hof = () => ({ kunden: hof.filter(p => p.wer != null).length, post: hof.filter(p => p.wer == null).length, wagen: post && post.art });
   function bewegeHof(dt) {
     const r = W.r, schritt = (k, zx, zz) => { const dx = zx - k.x, dz = zz - k.z, d = Math.hypot(dx, dz), v = Math.min(d, dt * 1.5); if (d < .04) return true; k.x += dx / d * v; k.z += dz / d * v; k.g.position.set(k.x, -.32 + Math.abs(Math.sin(uhr * 10)) * .04, k.z); k.g.rotation.y = Math.atan2(dx, dz); k.l.rotation.x = Math.sin(uhr * 10) * .7; k.r.rotation.x = -k.l.rotation.x; return false; };
@@ -649,7 +651,7 @@
       p.t += dt; p.m.scale.setScalar(p.art === 'wartet' ? Math.min(1, .2 + p.t * 3) : 1);
       if (p.wer == null) continue;
       const x = r.x1 + 2.25, [px, , pz] = hofPlatz(p.platz);
-      if (p.art === 'wartet' && p.t > 1.5) { p.k = baueMensch({ art: 'kunde', id: p.wer }); Object.assign(p.k, { x, z: r.z1 + 3 }); p.art = 'her'; }
+      if (p.art === 'wartet' && p.t > 1.5) { p.k = baueMensch({ art: 'kunde', id: p.wer }); const ko = p.gast && Umwelt.kostuem(p.gast); if (ko) p.k.g.add(ko); Object.assign(p.k, { x, z: r.z1 + 3 }); p.art = 'her'; }
       if (p.art === 'her' && schritt(p.k, x, pz)) p.art = 'hin';
       if (p.art === 'hin' && schritt(p.k, px - .42, pz)) { p.art = 'nimmt'; p.t = 0; sz.remove(p.m); p.m.position.set(0, .78, .38); p.k.g.add(p.m); p.k.l.rotation.x = p.k.r.rotation.x = 0; }
       if (p.art === 'nimmt') { p.k.g.position.y = -.32 + Math.abs(Math.sin(p.t * 7)) * .16; p.k.g.rotation.y = .7; if (p.t > .95) p.art = 'raus'; }   // ein kleiner Freudenhüpfer
@@ -774,7 +776,7 @@
   function kameraStellen(dt) {
     if (menue) { menue.t += dt; K.az = .78 + (ruhig ? 0 : Math.sin(menue.t * .14) * .36); K.el = .62; K.zoom = ren.domElement.clientWidth > 760 ? .84 : 1; K.schub.set(0, 0, 0); }
     const asp = ren.domElement.clientWidth / Math.max(1, ren.domElement.clientHeight);
-    K.d = (asp < 1 ? passend(asp) : (W.radius + 1.2) * (W.r.links < W.r.x0 ? 3.05 : 2.8)) / K.zoom;
+    K.d = (asp < 1 ? passend(asp) : (W.radius + 1.2) * (W.r.links < W.r.x0 ? 3.25 : 3.15)) / K.zoom;
     const z = K.ziel.copy(W.mitte).add(K.schub);
     cam.position.set(z.x + Math.sin(K.az) * Math.cos(K.el) * K.d, z.y + Math.sin(K.el) * K.d, z.z + Math.cos(K.az) * Math.cos(K.el) * K.d);
     cam.lookAt(z);
@@ -833,7 +835,7 @@
   function treffer(e) {
     const b = ren.domElement.getBoundingClientRect(); maus.set((e.clientX - b.left) / b.width * 2 - 1, 1 - (e.clientY - b.top) / b.height * 2);
     strahl.setFromCamera(maus, cam);
-    const t = strahl.intersectObjects([...(regalKlick ? [regalKlick] : []), ...zimmerKlick, ...(drohne && drohne.visible ? [drohne.userData.klick] : []), ...[...kunden.values()].map(k => k.klick), ...[...drucker.values()].map(k => k.klick), ...[...arme.values()].map(z => z.klick), ...felder.filter(f => f.visible).map(f => f.userData.klick)], false)[0];
+    const t = strahl.intersectObjects([...(regalKlick ? [regalKlick] : []), ...zimmerKlick, ...Umwelt.klicks, ...(Umwelt.tierKlick ? [Umwelt.tierKlick] : []), ...(drohne && drohne.visible ? [drohne.userData.klick] : []), ...[...kunden.values()].map(k => k.klick), ...[...drucker.values()].map(k => k.klick), ...[...arme.values()].map(z => z.klick), ...felder.filter(f => f.visible).map(f => f.userData.klick)], false)[0];
     return t ? t.object.userData : null;
   }
   const v3 = new T.Vector3();
@@ -888,6 +890,7 @@
     { const m = netz(form([[dreh([[.1, 0], [.14, .3], [.42, .75], [.38, .75], [.1, .32], [0, .3]]), F.heiss, 0, .5, 0, Math.PI / 2 - .2], [zyl(.13, .3, 16), F.weiss, 0, .47, -.14, Math.PI / 2 - .2], [zyl(.07, .5, 12), F.gelb, 0, .62, .42, Math.PI / 2 - .2], [box(.1, .4, .12), F.tinte, 0, .2, -.05, .2]])); m.rotation.y = -.25; const g = new T.Group(); g.add(m); passend(g, 'b_preis'); }
     passend(netz(form([[zyl(.42, .04, 28), F.weiss, 0, .02], [dreh([[0, .04], [.16, .04], [.27, .4], [.24, .4], [.2, .3], [0, .3]]), F.weiss], [zyl(.215, .02, 24), 0x6b3e22, 0, .31], [ring(.09, .03), F.weiss, .29, .24, 0]])), 'b_team');
     { const g = netz(form([[kasten(.8, .6, .8), F.rosa, 0, .3], [kasten(.88, .16, .88), F.heiss, 0, .66], [box(.16, .77, .89), F.gelb, 0, .37], [ring(.13, .045), F.gelb, -.13, .86, 0, 0, 0, .3], [ring(.13, .045), F.gelb, .13, .86, 0, 0, 0, -.3]])); passend(g, 'geschenk'); }
+    passend(netz(form([[box(.8, .5, .8), F.tuerkis, 0, .25], [box(.88, .14, .88), F.weiss, 0, .56], [box(.16, .66, .9), F.rot, 0, .32], [box(.9, .66, .16), F.rot, 0, .32], [ring(.13, .045), F.rot, -.13, .76, 0, 0, 0, .3], [ring(.13, .045), F.rot, .13, .76, 0, 0, 0, -.3]])), 'paeckchen');
     { const g = baueDrohne(); g.visible = true; sz.remove(g); passend(g, 'drohneflug'); }
     schwanz = kugelnetz = null;
     for (const a in Sim.TEAM) spaeter(() => { const m = baueMensch({ art: a, id: a === 'pack' ? 0 : 1 }); sz.remove(m.g); aus[a] = knips(m.g, .72, 3.5); });
@@ -916,6 +919,12 @@
       [[zyl(.42, .5, 20), 0xa08f7c, 1.55, .25, -.35], [zyl(.34, .02, 20), 0x4aa3d8, 1.55, .5, -.35]], [...fenster(-1.3), ...fenster(1.3)], [[kugel(.34), 0xe9e4d2, 1.5, 1.35, -.95], ...[-1.9, -1.3, -.7, -.1, .5, .95].map((x, i) => [kugel(.035), F.gelb, x, 1.6 - i % 3 * .22, -.93])],
     ];
     const umriss = new T.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: .3, roughness: 1, depthWrite: false }), liegend = ['anhaenger', 'knopf', 'zahnrad'];
+    const buehnenBild = g => {
+      s2.add(g); ren.setRenderTarget(zielB); ren.setClearColor(0, 0); ren.clear(); ren.render(s2, cb); ren.readRenderTargetPixels(zielB, 0, 0, BX, BY, bufB); ren.setRenderTarget(null); s2.remove(g);
+      const x = cvB.getContext('2d'), im = x.createImageData(BX, BY);
+      for (let y = 0; y < BY; y++) for (let k = 0; k < BX * 4; k += 4) { const q = (BY - 1 - y) * BX * 4 + k, z = y * BX * 4 + k, a = bufB[q + 3]; for (let c = 0; c < 3; c++) im.data[z + c] = a ? Math.min(255, bufB[q + c] / a * 255) : 0; im.data[z + 3] = a; }
+      x.putImageData(im, 0, 0); return cvB.toDataURL();
+    };
     const projekt = (i, toene) => {
       const P = Sim.PROJEKTE[i], key = i + JSON.stringify(toene); if (szenen[i] && szenen[i].key === key) return szenen[i].src;
       const g = new T.Group(), ort = { wand: [], tisch: [], boden: [] }, raum = form([[box(4.5, .12, 2), 0xd9a06a, 0, -.06], [box(4.5, 1.95, .1), P.wand, 0, .92, -1], [box(4.5, .1, .04), F.weiss, 0, .05, -.94], ...(P.tisch ? [[box(3.9, .07, .72), 0xf2e2c8, 0, .56, -.42], ...[-1.8, 1.8].map(x => [box(.09, .53, .6), 0xb98a5c, x, .265, -.42])] : []), ...(KULISSE[i] || [])]);
@@ -927,12 +936,20 @@
         else if (o === 'tisch') m.position.set(x * .96, .6, -.42 + (n > 6 ? (k % 2 ? .17 : -.14) : 0)); else m.position.set(x, 0, .5 + (k % 2 ? .12 : 0));
         m.scale.setScalar(1.12); g.add(m);
       });
-      s2.add(g); ren.setRenderTarget(zielB); ren.setClearColor(0, 0); ren.clear(); ren.render(s2, cb); ren.readRenderTargetPixels(zielB, 0, 0, BX, BY, bufB); ren.setRenderTarget(null); s2.remove(g); raum.dispose();
-      const x = cvB.getContext('2d'), im = x.createImageData(BX, BY);
-      for (let y = 0; y < BY; y++) for (let k = 0; k < BX * 4; k += 4) { const q = (BY - 1 - y) * BX * 4 + k, z = y * BX * 4 + k, a = bufB[q + 3]; for (let c = 0; c < 3; c++) im.data[z + c] = a ? Math.min(255, bufB[q + c] / a * 255) : 0; im.data[z + 3] = a; }
-      x.putImageData(im, 0, 0); szenen[i] = { key, src: cvB.toDataURL() }; return szenen[i].src;
+      const src = buehnenBild(g); raum.dispose(); szenen[i] = { key, src }; return szenen[i].src;
     };
-    return { aus, teil, projekt, weiter() { const ende = performance.now() + 7; while (arbeit.length && performance.now() < ende) arbeit.shift()(); return arbeit.length; } };
+    // Dankesfoto: das Haus des Kunden, davor die gelieferten Teile und wer sich freut
+    const fotos = new Map();
+    const foto = b => {
+      const key = [b.id, b.k, b.p, b.f, b.m, b.n].join(); if (fotos.has(key)) return fotos.get(key);
+      const g = new T.Group(), haus = Umwelt.haus(b.k), n = Math.min(5, b.n), m = baueMensch({ art: 'kunde', id: b.id }), ko = b.g && Umwelt.kostuem(b.g); sz.remove(m.g); if (ko) m.g.add(ko);
+      haus.position.set(.55, 0, -2.1); haus.scale.setScalar(.72); m.g.position.set(-1.45, .02, -.1); m.g.rotation.y = .35; m.g.scale.setScalar(1.05); m.l.rotation.x = .1;
+      g.add(netz(form([[box(9, .1, 5), b.g === 'astro' ? 0xb8bfc9 : 0x8cc265, 0, -.05, -1], [box(9, 6, .1), b.g === 'astro' ? 0x1b2547 : 0xa9dcf5, 0, 2, -3.6], [box(2.5, .09, .8), F.holz, .65, .42, .15], [box(.1, .4, .6), F.holz, -.4, .2, .15], [box(.1, .4, .6), F.holz, 1.7, .2, .15]])), haus, m.g, Umwelt.baum(-2.5, -1.9, 'sommer', .9), Umwelt.baum(2.75, -1.7, 'sommer', .8));
+      for (let i = 0; i < n; i++) { const t = netz(inFarbe(b.p, ton(b.f, b.m))); t.position.set(.65 + (n > 1 ? (i / (n - 1) - .5) * Math.min(2, n * .55) : 0), .47, .15); t.scale.setScalar(n > 3 ? .85 : 1.1); g.add(t); }
+      const src = buehnenBild(g); fotos.set(key, src); if (fotos.size > 45) fotos.delete(fotos.keys().next().value); return src;
+    };
+    const tiere = {}, tierBild = t => { const k = [t.koerper, t.kette, t.augen].join(); return tiere[k] = tiere[k] || knips(Umwelt.baueTier(t).g, .55, 2.7); };
+    return { aus, teil, projekt, foto, tierBild, weiter() { const ende = performance.now() + 7; while (arbeit.length && performance.now() < ende) arbeit.shift()(); return arbeit.length; } };
   };
 
   // ---- Grafikstufen: 0 schön bis 3 sparsam. Automatisch wird anhand der Bildzeit heruntergeschaltet.
@@ -962,7 +979,7 @@
     ren.shadowMap.enabled = true; ren.shadowMap.type = T.PCFSoftShadowMap; ren.localClippingEnabled = true;
     sz = new T.Scene(); sz.background = new T.Color(F.band); cam = new T.PerspectiveCamera(30, 1, .5, 300);
     himmel = new T.HemisphereLight(0xfff3e4, 0xd8b98a, 1.5); sonne = new T.DirectionalLight(0xffe4bd, 2.6); sonne.castShadow = true; sonne.shadow.mapSize.set(2048, 2048); sonne.shadow.bias = -.0006; sonne.shadow.normalBias = .03;
-    lampe = new T.PointLight(0xffc27a, 0, 60, 1); sz.add(himmel, sonne, lampe);
+    lampe = new T.PointLight(0xffc27a, 0, 60, 1); sz.add(himmel, sonne, lampe); Umwelt.start(sz);
     wahlRing = netz(form([[box(2.1, .04, .1), F.heiss, 0, .06, -1], [box(2.1, .04, .1), F.heiss, 0, .06, 1], [box(.1, .04, 2.1), F.heiss, -1, .06, 0], [box(.1, .04, 2.1), F.heiss, 1, .06, 0]]), matte, false); sz.add(wahlRing);
     portal = netz(form([[box(1, .3, .3), F.grau]])); boden = netz(form([[box(1.2, 1, 1), F.tinte, 0, 1, 0], [box(.7, .6, .05), F.heiss, 0, 1, .52], [new T.ConeGeometry(.35, .6, 16), F.gold, 0, .25, 0, Math.PI]])); portal.visible = boden.visible = false; sz.add(portal, boden);
     eingabe(cv, beiKlick, beiWisch); ren.shadowMap.autoUpdate = false;
@@ -970,7 +987,7 @@
   W.masse = (b, h) => { b0 = b; h0 = h; ren.setSize(b, h, false); cam.aspect = b / h; cam.updateProjectionMatrix(); };
   W.versatz = (rechts, unten) => { K.rand.r = rechts; K.rand.u = unten; };
   let ortGebaut = -1, vR = 0, vU = 0;
-  const cA = new T.Color(F.band), cB = new T.Color(F.bandNacht);
+  const cA = new T.Color(F.band), cB = new T.Color(0x0e2747), cGrau = new T.Color(0x6f8fa8), cAbend = new T.Color(0xd9785a), cSonne = new T.Color(0xffe4bd), cGlut = new T.Color(0xff9a55), cHimmel = new T.Color(0xfff3e4), cMond = new T.Color(0x9db8ff);
 
   // Zwei gleich lange Glieder von der Schulter zum Schweißkopf, Ellbogen zeigt nach oben
   const vA = new T.Vector3(), vB = new T.Vector3(), vE = new T.Vector3(), vD = new T.Vector3(), oben = new T.Vector3(0, 1, 0);
@@ -990,7 +1007,9 @@
     if ((regalUhr -= dt) <= 0) { regalUhr = .5; baueRegal(s); }
     // Tageslicht
     const tz = (s.t % Sim.TAG) / Sim.TAG, nacht = Math.max(0, Math.min(1, (tz - .68) / .1)) * (1 - Math.max(0, Math.min(1, (tz - .92) / .08)));
-    sz.background.copy(cA).lerp(cB, nacht); himmel.intensity = 1.5 - nacht * .95; sonne.intensity = 2.6 - nacht * 2.1; lampe.intensity = nacht * W.radius * 2.6; if (ma) ma.licht(1 - nacht * .7);
+    // Morgens und abends wird es kurz warm, bei trübem Wetter grauer
+    const grau = Umwelt.grau * (1 - nacht), abend = Math.max(0, 1 - Math.abs(tz - .7) / .09, 1 - Math.abs(tz - .97) / .06) * (1 - grau * .7);
+    sz.background.copy(cA).lerp(cGrau, grau * .75).lerp(cB, nacht).lerp(cAbend, abend * .6); sonne.color.copy(cSonne).lerp(cGlut, abend * .8); himmel.color.copy(cHimmel).lerp(cMond, nacht * .8); himmel.intensity = 1.5 - nacht * .95; sonne.intensity = (2.6 - nacht * 2.3) * (1 - grau * .5); lampe.intensity = nacht * W.radius * 2.6; if (ma) ma.licht(1 - nacht * .7);
     bewegeArme(s, sdt); bewegeStrecke(s); xyFern = K.zoom < 1.8 && s.drucker.filter(d => XY[d.art]).length > 8;
 
     // Drucker
@@ -1066,7 +1085,7 @@
       drohne.rotation.y = -a; drohne.userData.rotor.forEach(m => { m.rotation.y = ruhig ? 0 : uhr * 34; });
     }
     W.drohnenOrt = () => drohne.position;
-    bewegeKonfetti(dt); bewegeKunden(s, dt, zeit); bewegeHof(dt); zeigeMesse(!!s.messe);
+    bewegeKonfetti(dt); bewegeKunden(s, dt, zeit); bewegeHof(dt); zeigeMesse(!!s.messe || !!Sim.fest()); Umwelt.bild(s, dt, uhr, nacht, W.r, W.gross, G.stufe, laeuft, cam.aspect < 1);
 
     // Bauportal
     portal.visible = boden.visible = !!bau;
@@ -1086,5 +1105,6 @@
   };
   const bauMat = schichten(new T.MeshStandardMaterial({ vertexColors: true, roughness: .72, side: T.DoubleSide }), 14); bauMat.clippingPlanes = [schnitt];
   W.info = () => ({ aufrufe: ren.info.render.calls, dreiecke: ren.info.render.triangles });
+  W.bau = { T, F, form, netz, box, zyl, ring, kasten, baueMensch: w => { const m = baueMensch(w); sz && sz.remove(m.g); return m; }, leucht, ruhig, SPULEN };
   window.Welt = W;
 })();

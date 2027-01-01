@@ -314,6 +314,13 @@ body { touch-action: manipulation; -webkit-tap-highlight-color: transparent; ove
 #anmelden p { margin: 4px 0; } #anmelden .knoepfe { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; } #anmelden .k { flex: 1 1 auto; }
 .staende h3 { margin: 8px 0 -4px; font-size: 18px; font-weight: 800; } .staende .still { justify-self: start; }
 
+/* Lebendige Welt */
+#rede { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 1; } #rede p { position: absolute; margin: 0; max-width: 220px; width: max-content; padding: 7px 12px 8px; border-radius: 14px; background: #fff; color: var(--tinte); font-size: 14px; line-height: 1.25; } #rede b { display: block; font-size: 13px; color: var(--leise); }
+#rede p::after { content: ''; position: absolute; left: calc(50% + clamp(-90px, var(--spitze, 0px), 90px)); bottom: -6px; width: 12px; height: 12px; background: #fff; transform: translateX(-50%) rotate(45deg); }
+.im-menue #rede { visibility: hidden; }
+.brief { margin: 0 16px 12px; padding-bottom: 12px; border-radius: 20px; overflow: hidden; background: var(--feld); } .brief img { display: block; width: 100%; aspect-ratio: 640 / 300; object-fit: cover; } .brief p { margin: 10px 16px 6px; font-size: 16px; line-height: 1.35; } .brief small { display: block; margin: 0 16px; font-size: 14px; color: var(--leise); }
+.tierbild { display: block; width: 150px; height: 150px; margin: 0 auto 6px; } .feld { width: 100%; min-height: 48px; margin-top: 10px; padding: 0 14px; border: 2px solid var(--tinte); border-radius: 12px; background: #fff; color: var(--tinte); font: inherit; font-size: 17px; }
+
 /* Druckplan */
 #tafel .planwahl { grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); } #tafel .planwahl button { min-width: 0; hyphens: auto; overflow-wrap: anywhere; display: grid; justify-items: center; align-content: start; gap: 2px; padding: 6px 4px 8px; text-align: center; font-size: 13px; line-height: 1.2; } #tafel .planwahl img { width: 52px; height: 52px; margin: 0; }
 .tupfen { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 4px; padding: 8px 16px; } .tupfen button { display: grid; place-items: center; height: 44px; border-radius: 12px; background: none; } .tupfen i { width: 30px; height: 30px; border-radius: 50%; border: 2px solid var(--tinte); background: repeating-linear-gradient(45deg, #fff 0 4px, var(--linie) 4px 8px); } .tupfen [aria-pressed=true] { background: var(--gold); }

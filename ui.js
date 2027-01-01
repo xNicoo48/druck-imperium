@@ -13,11 +13,11 @@
   // Jede Tafel beginnt mit ihrer Übersicht, alles Weitere liegt auf eigenen Seiten mit Zurück-Knopf
   const HAUPT = { laden: 'drucker', auftraege: 'kunden', forschung: 'neu', material: 'lager', team: 'start', betrieb: 'lage', buch: 'start', info: 'start' }, reiter = { ...HAUPT };
   const UNTER = {
-    laden: { raeume: 'Räume', deko: 'Einrichtung', look: 'Wände und Boden', booster: 'Booster', sammlung: 'Sammlung' },
-    auftraege: { projekte: 'Projekte', werke: 'Deine Werke', vertraege: 'Verträge', endlos: 'Endlosaufträge', woche: 'Wochenziele', aufgaben: 'Aufgaben', stamm: 'Stammkunden' },
+    laden: { raeume: 'Räume', deko: 'Einrichtung', look: 'Wände und Boden', booster: 'Booster', sammlung: 'Sammlung', tier: 'Werkstatttier' },
+    auftraege: { projekte: 'Projekte', werke: 'Deine Werke', vertraege: 'Verträge', endlos: 'Endlosaufträge', woche: 'Wochenziele', aufgaben: 'Aufgaben', stamm: 'Stammkunden', post: 'Dankespost' },
     forschung: { besser: 'Verbesserungen', tuefteln: 'Tüfteln' }, material: { teile: 'Fertige Teile', kunde: 'Filamentkunde' }, team: { leute: 'Deine Leute' },
-    betrieb: { zahlen: 'Zahlen', filialen: 'Filialen', markt: 'Markt', erfolge: 'Erfolge', patente: 'Patente', einstellungen: 'Einstellungen' },
-    buch: { auftraege: 'Aufträge und Farben', filament: 'Welches Filament?', sammeln: 'Kapseln und Splitter', lager: 'Lager und Vorrat', preise: 'Was bringt mehr Geld?', fehler: 'Fehldrucke und Wartung', helfer: 'Helfer und Förderbänder', raeume: 'Räume und Gemütlichkeit', wachsen: 'Ruf, Forschung, Umzug' },
+    betrieb: { zahlen: 'Zahlen', filialen: 'Filialen', markt: 'Markt', erfolge: 'Erfolge', patente: 'Patente', kalender: 'Feste und Wetter', einstellungen: 'Einstellungen' },
+    buch: { auftraege: 'Aufträge und Farben', filament: 'Welches Filament?', sammeln: 'Kapseln und Splitter', lager: 'Lager und Vorrat', preise: 'Was bringt mehr Geld?', fehler: 'Fehldrucke und Wartung', helfer: 'Helfer und Förderbänder', raeume: 'Räume und Gemütlichkeit', welt: 'Wetter, Feste und Besuch', wachsen: 'Ruf, Forschung, Umzug' },
   };
   const heute = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
   const AUFGABE = { teile: a => `Verkaufe ${zahl(a.n)}× ${S.PRODUKTE[a.p].n}`, auftrag: a => a.n > 1 ? `Erfülle ${a.n} Aufträge` : 'Erfülle einen Auftrag', hand: a => `Leere ${a.n} Drucker von Hand`, drohne: () => 'Fange eine Lieferdrohne', ausbau: a => a.n > 1 ? `Baue Drucker ${a.n}-mal aus` : 'Baue einen Drucker aus', umsatz: a => `Nimm ${eur(a.n)} ein`, fix: a => `Beseitige ${a.n} Fehldrucke` };
@@ -83,8 +83,8 @@
     if (art === 'verkauf') { if (d.summe) erloes(d.summe, d.ort.x, d.ort.z); else if (selbst) flug(`${d.imAuftrag}× Auftrag`, d.ort.x, d.ort.z); }
     else if (art === 'projekt') { const P = S.PROJEKTE[d.p.i]; klang.gross(); Welt.abholung(d.p.i); setTimeout(() => { if ($('dialog').open) { hinweis(`„${P.n}“ ist fertig: +${eur(d.p.lohn)}`, 'gut'); return; } frage(P.n, `${szene(d.p.i, d.p.teile.map(t => t.ton), 'gross-bild')}${P.wer}: „${P.danke}“<br><br>Du bekommst <b>${eur(d.p.lohn)}</b>, <b>${d.p.ruf} Ruf</b>, <b>${S.PROJEKTSPLITTER} Splitter</b> und <b>eine Kapsel</b>.`, [['Schön'], ['Nächstes Projekt', () => oeffne('auftraege', 'projekte')]]); }, 300); }
     else if (art === 'auftragFertig') {
-      const selbstAb = S.STAMM[d.a.kunde] && !d.a.gross && !d.a.endlos; Welt.abholung(selbstAb ? d.a.id : null); klang.gross();
-      hinweis(`${selbstAb ? `${S.STAMM[d.a.kunde].wer} holt ${d.a.n}× ${P(d.a.p)} ab` : `Die Post bringt ${d.a.n}× ${P(d.a.p)} zu ${d.a.kunde}`}: +${eur(d.a.lohn)}, +${d.a.ruf} Ruf`, 'gut');
+      const gast = d.a.wunsch && d.a.wunsch.g, selbstAb = gast || (S.STAMM[d.a.kunde] && !d.a.gross && !d.a.endlos); Welt.abholung(selbstAb ? d.a.id : null, gast); klang.gross();
+      hinweis(`${selbstAb ? `${gast ? d.a.kunde : S.STAMM[d.a.kunde].wer} holt ${d.a.n}× ${P(d.a.p)} ab` : `Die Post bringt ${d.a.n}× ${P(d.a.p)} zu ${d.a.kunde}`}: +${eur(d.a.lohn)}, +${d.a.ruf} Ruf`, 'gut');
     }
     else if (art === 'auftragWeg') hinweis(`Auftrag für ${d.a.kunde} verpasst: −2 Ruf`, 'schlecht');
     else if (art === 'aufgabe') { hinweis(`Aufgabe erledigt: +${eur(d.a.geld)}${d.a.booster ? ` und ${S.BOOSTER[d.a.booster].n}` : d.a.kapsel ? ' und eine Kapsel' : ''}`, 'gut', true); }
@@ -106,6 +106,10 @@
     else if (art === 'armGebaut') { const o = S.platzPos(d.g.platz); Welt.konfetti(o.x, 1.6, o.z, 26); if (!S.nachbarn(d.g).length) hinweis('Hier hat der Greifarm keinen Nachbarn. Versetz ihn neben einen Drucker.'); }
     else if (art === 'deko') { hinweis(`${S.DEKO[d.id].n} aufgestellt${S.DEKO[d.id].info ? ': ' + S.DEKO[d.id].info : ''}`, 'gut'); Welt.konfetti(); }
     else if (art === 'zimmer') { const o = S.zimmerOrt().find(z => z.id === d.id); hinweis(`${S.ZIMMER[d.id].n} ${d.st > 1 ? 'ausgebaut' : 'gebaut'}: ${S.zimmerInfo(d.id, d.st)}`, 'gut'); Welt.konfetti(o.x, 1.6, o.z, 40); klang.gross(); }
+    else if (art === 'gast') hinweis(`Besonderer Besuch: ${d.a.kunde} wartet vor der Tür`, '', true);
+    else if (art === 'post') hinweis(`${S.STAMM[d.b.k] ? S.STAMM[d.b.k].wer : d.b.k} hat dir ein Foto geschickt`, 'gut', true);
+    else if (art === 'paeckchen') { klang.gross(); Welt.konfetti(); hinweis(`${S.FESTE[d.f.id].n}: Im Päckchen war eine Kapsel`, 'gut'); }
+    else if (art === 'tier') { klang.gross(); Welt.konfetti(); frage('Dein Werkstatttier ist fertig', `${tierBild ? `<img class="tierbild" src="${tierBild(S.stand().tier)}" alt="">` : ''}Alle Teile sitzen, und es blinzelt dich an. Wie soll es heißen?<br>${nameFeld()}`, [['So soll es heißen', nenne]]); }
     else if (art === 'geplant') hinweis(`${d.a.n - d.a.da}× ${P(d.a.p)} eingeplant bei ${S.DRUCKER[d.d.art].n}`, 'gut', true);
     else if (art === 'robo') { const o = S.ladePlatz(d.n - 1); hinweis('Dein Roboter ist startklar', 'gut'); Welt.konfetti(o.x, 1, o.z, 26); klang.gross(); }
     else if (art === 'packm') { const o = S.raum().dock; hinweis(d.st > 1 ? 'Verpackungsmaschine ausgebaut' : 'Die Verpackungsmaschine steht am Versandtisch', 'gut'); Welt.konfetti(o.x + 1.3, 1.6, o.z, 26); klang.gross(); }
@@ -170,7 +174,7 @@
   };
   const kacheln = (t, l) => `<div class="rezept">${l.map(([id, n, wert, zeichen, z]) => `<button data-akt="reiter:${t}:${id}">${zeichen}<span><small>${n}</small>${wert}</span>${z ? `<em>${z}</em>` : ''}</button>`).join('')}</div>`;
   const zeichen = (pfad, f) => `<i class="zeichen" style="--f:${f}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${pfad}"/></svg></i>`;
-  const Z = { splitter: 'M12 3l6 6-6 12L6 9zM6 9h12M12 3l-2 6 2 12 2-12z', haken: 'M5 12l5 5L19 7', kalender: 'M4 6h16v14H4zM4 11h16M8 3v5M16 3v5', liste: 'M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01', herz: 'M12 20C4 14 3 10 5 7c2-3 6-2 7 1 1-3 5-4 7-1 2 3 1 7-7 13z', vertrag: 'M6 3h9l4 4v14H6zM9 12h7M9 16h5', welt: 'M12 3a9 9 0 100 18 9 9 0 000-18zM3 12h18M12 3c-5 5-5 13 0 18M12 3c5 5 5 13 0 18', kuchen: 'M12 3v9l7 5A9 9 0 1112 3zM15 3a8 8 0 016 7h-6z', pokal: 'M7 4h10v6a5 5 0 01-10 0zM7 6H4c0 4 1 5 3 5M17 6h3c0 4-1 5-3 5M12 15v5M8 20h8', patent: 'M12 3l2.600 5.500 6 .8-4.400 4.200 1.100 6L12 16.600 6.700 19.500l1.100-6L3.400 9.300l6-.8z', zahlen: 'M5 20V12M12 20V5M19 20v-9', rahmen: 'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4', regler: 'M4 7h9M17 7h3M15 5v4M4 17h3M11 17h9M9 15v4', hoch: 'M12 20V5M6 11l6-6 6 6', buch: 'M12 6c-3-2-6-2-9-1v14c3-1 6-1 9 1 3-2 6-2 9-1V5c-3-1-6-1-9 1zM12 6v14' };
+  const Z = { brief: 'M3 6h18v12H3zM3 7l9 7 9-7', splitter: 'M12 3l6 6-6 12L6 9zM6 9h12M12 3l-2 6 2 12 2-12z', haken: 'M5 12l5 5L19 7', kalender: 'M4 6h16v14H4zM4 11h16M8 3v5M16 3v5', liste: 'M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01', herz: 'M12 20C4 14 3 10 5 7c2-3 6-2 7 1 1-3 5-4 7-1 2 3 1 7-7 13z', vertrag: 'M6 3h9l4 4v14H6zM9 12h7M9 16h5', welt: 'M12 3a9 9 0 100 18 9 9 0 000-18zM3 12h18M12 3c-5 5-5 13 0 18M12 3c5 5 5 13 0 18', kuchen: 'M12 3v9l7 5A9 9 0 1112 3zM15 3a8 8 0 016 7h-6z', pokal: 'M7 4h10v6a5 5 0 01-10 0zM7 6H4c0 4 1 5 3 5M17 6h3c0 4-1 5-3 5M12 15v5M8 20h8', patent: 'M12 3l2.600 5.500 6 .8-4.400 4.200 1.100 6L12 16.600 6.700 19.500l1.100-6L3.400 9.300l6-.8z', zahlen: 'M5 20V12M12 20V5M19 20v-9', rahmen: 'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4', regler: 'M4 7h9M17 7h3M15 5v4M4 17h3M11 17h9M9 15v4', hoch: 'M12 20V5M6 11l6-6 6 6', buch: 'M12 6c-3-2-6-2-9-1v14c3-1 6-1 9 1 3-2 6-2 9-1V5c-3-1-6-1-9 1zM12 6v14' };
   const STERN = '<svg class="stern" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 1l2.7 6 6.3.7-4.7 4.4 1.3 6.4-5.6-3.200-5.6 3.200 1.3-6.4L1 7.700 7.300 7z"/></svg>';
   const stufen = (l, max) => `<div class="stufen" role="img" aria-label="Stufe ${l} von ${max}">${'<i class="an"></i>'.repeat(l)}${'<i></i>'.repeat(max - l)}</div>`;
   const serie = (s, a) => { const n = s.drucker.filter(d => d.art === a).length, i = S.serie(a), z = S.SERIE[i]; return n ? `<p>${n} im Einsatz${i ? `, Serienbonus +${i * 5}\u00a0%` : ''}${z ? `, nächster bei ${z}` : ''}</p>` : ''; };
@@ -178,6 +182,9 @@
   const schritt3 = (k, v, um, ab) => `<div class="stell"><button class="k" data-akt="einz:${k}:${ab}" aria-label="weniger">−</button><b>${v}</b><button class="k" data-akt="einz:${k}:${um}" aria-label="mehr">+</button></div>`;
   // ---- Drucker: eine kurze Übersicht, jede Auswahl hat ihre eigene Seite
   const SEITEN = { plan: 'Druckplan', produkt: 'Produkt', filament: 'Filament', farbe: 'Farbe', qualitaet: 'Qualität', preis: 'Preis und Vorrat', technik: 'Ausbau und Wartung' };
+  const nameFeld = () => `<input id="tiername" class="feld" maxlength="16" autocomplete="off" aria-label="Name deines Werkstatttiers" value="${esc(S.stand().tier.name)}">`, nenne = () => { const f = $('tiername'); if (f) S.nenneTier(f.value); };
+  const streichle = () => { const r = S.streichle(); if (!r) return; Welt.freu(); klang.kauf(); if (r === 'fund') hinweis(`${esc(S.stand().tier.name)} hat beim Herumfahren einen Splitter gefunden`, 'gut'); };
+  let foto = null, tierBild = null;
   let teilBild = null, projektBild = null, planNeu = { p: '', f: '', n: 10 };
   const proz = x => Math.round(x * 100) + '\u00a0%';
   // Was eine Einstellung in einer echten Minute bringt, Material und Fehldrucke abgezogen
@@ -308,6 +315,12 @@
     raeume: () => `<h3>Gemütlichkeit</h3><p>Einrichtung, Räume und alles vor der Tür machen deine Werkstatt gemütlicher. Je höher die Stufe, desto öfter kommen neue Kunden, und ihre Aufträge bringen 2 % mehr je Stufe.</p><ol>${S.GEMUET.map(([p, n]) => `<li>${n}${p ? `, ab ${p} Punkten` : ''}</li>`).join('')}</ol>
       <h3>Räume</h3><p>In der Garage ist Platz für einen Raum, nach jedem Umzug für einen mehr. Jeder Raum hat drei Ausbaustufen und zieht immer mit um.</p>${Object.values(S.ZIMMER).map(z => `<p><b>${z.n}:</b> ${z.info(Math.round(z.je * 100))} je Stufe</p>`).join('')}
       <div class="aktion zwei"><button class="k h" data-akt="seite:laden:raeume">Zu den Räumen</button><button class="k" data-akt="seite:laden:deko">Zur Einrichtung</button></div>`,
+    welt: () => `<h3>Draußen</h3><p>Jahreszeit und Feste richten sich nach dem echten Kalender. Das Wetter wechselt alle paar Spieltage. Beides ist nur zum Anschauen und kostet dich nichts.</p>
+      <h3>Nachbarschaft</h3><p>Belieferst du Stammkunden zum ersten Mal, zieht ihr Laden in deine Straße. Tippe auf ein Haus, um zu sehen, was dort gern gekauft wird.</p>
+      <h3>Besondere Gäste</h3><p>Nach deinem ersten Wunschauftrag schaut ab und zu jemand Besonderes vorbei. Bei diesen Aufträgen zählt nur das Produkt und die Farbe.</p>
+      <h3>Dankespost</h3><p>Zufriedene Kunden schicken manchmal ein Foto. Du findest sie unter „Aufträge“.</p>
+      <h3>Werkstatttier</h3><p>Druck die Teile für einen kleinen Roboter, dann wohnt er bei dir. Die Farben der Teile werden seine Farben. Streichelst du ihn, hat er einmal am Tag einen Splitter für dich.</p>
+      <div class="aktion zwei"><button class="k h" data-akt="seite:laden:tier">Zum Werkstatttier</button><button class="k" data-akt="seite:betrieb:kalender">Zu den Festen</button></div>`,
     wachsen: () => `<h3>Ruf</h3><p>Ruf bekommst du für Aufträge und Projekte. Du gibst ihn nicht aus, er schaltet Forschung und größere Räume frei.</p>
       <h3>Forschung</h3><p>Hier kommen neue Produkte, Filamente und Drucker her. Erst wenn du etwas erforscht hast, bestellen Kunden es auch.</p>
       <h3>Umzug</h3><p>Ist die Werkstatt voll, ziehst du unter „Betrieb“ um. Drucker und Einrichtung kommen mit.</p>
@@ -317,7 +330,7 @@
   const TIPPS = [
     { id: 'farbe', t: 'Auftrag mit Farbe', buch: 'auftraege', wenn: s => { const a = s.auftraege.find(a => a.f && !a.wunsch); return a && `Bestellt ist ${S.PRODUKTE[a.p].n} in ${S.FARBEN[a.f].n}. Stell am Drucker unter „Farbe“ genau diese Farbe ein, sonst zählt das Teil nicht.`; } },
     { id: 'stoff', t: 'Auftrag mit Filament', buch: 'auftraege', wenn: s => { const a = s.auftraege.find(a => a.m); return a && `Dieser Kunde möchte ${S.FILAMENTE[a.m].n}. Wähl es am Drucker unter „Filament“ aus, dann zählen die Teile.`; } },
-    { id: 'wunsch', t: 'Ein Wunschauftrag', buch: 'auftraege', wenn: s => [...s.auftraege, ...s.angebote].some(a => a.wunsch) && 'Der Kunde sagt nur, was das Teil aushalten soll. Das passende Filament suchst du selbst aus. Als Dank gibt es eine Kapsel.' },
+    { id: 'wunsch', t: 'Ein Wunschauftrag', buch: 'auftraege', wenn: s => [...s.auftraege, ...s.angebote].some(a => a.wunsch && !a.wunsch.g) && 'Der Kunde sagt nur, was das Teil aushalten soll. Das passende Filament suchst du selbst aus. Als Dank gibt es eine Kapsel.' },
     { id: 'kapsel', t: 'Deine erste Kapsel', buch: 'sammeln', wenn: s => s.kapseln > 0 && s.stat.teile >= 10 && 'Darin steckt eine Figur für deine Sammlung. Jede neue macht alle Preise dauerhaft 1 % besser. Öffne sie hier links.' },
     { id: 'splitter', t: 'Du hast Splitter', buch: 'sammeln', wenn: s => s.splitter > 0 && 'Damit verbesserst du deine Werkstatt dauerhaft, unter „Forschung“ beim Tüfteln. Oder du baust dir eine fehlende Figur.' },
     { id: 'filament', t: 'Neues Filament', buch: 'filament', wenn: s => { const m = Object.keys(S.FILAMENTE).find(m => m !== 'pla' && S.filamentFrei(m)); return m && `${S.FILAMENTE[m].n} ist ${S.FILAMENTE[m].plus}. Kauf es im Lager und wähl es am Drucker aus. Das empfohlene Filament ist dort markiert.`; } },
@@ -328,6 +341,10 @@
     { id: 'nachfrage', t: 'Die Nachfrage sinkt', buch: 'preise', wenn: s => { const d = s.drucker.find(d => s.nachfrage[d.produkt] < .6); return d && `Du verkaufst gerade viel ${S.PRODUKTE[d.produkt].n}, darum sinkt der Preis. Druck zwischendurch etwas anderes, dann erholt er sich.`; } },
     { id: 'alt', t: 'Ein Drucker nutzt sich ab', buch: 'fehler', wenn: s => s.drucker.some(d => d.zust < .5) && 'Abgenutzte Drucker machen mehr Fehldrucke. Eine Wartung findest du am Drucker unter „Ausbau und Wartung“.' },
     { id: 'raum', t: 'Platz für einen Raum', buch: 'raeume', wenn: s => S.zimmerPlatz() > 0 && !Object.keys(s.zimmer).length && s.geld >= 2500 && 'Neben der Werkstatt kannst du anbauen: Lagerraum, Pausenraum, Labor oder Verkaufsladen. Du findest sie im Shop unter „Räume“.' },
+    { id: 'fest', t: 'Heute wird gefeiert', buch: 'welt', wenn: s => s.stat.teile >= 10 && S.fest() && `${S.FESTE[S.fest().id].gruss} Schau auf die Wiese vor deiner Werkstatt. Links wartet ein Päckchen auf dich.` },
+    { id: 'post', t: 'Du hast Post', buch: 'welt', wenn: s => s.post.length > 0 && 'Jemand hat dir zum Dank ein Foto geschickt. Du findest es unter „Aufträge“ bei der Dankespost.' },
+    { id: 'gast', t: 'Besonderer Besuch', buch: 'welt', wenn: s => { const a = s.angebote.find(a => a.wunsch && a.wunsch.g); return a && `${a.kunde} steht vor der Tür und möchte etwas Bestimmtes. Filament und Profil sind egal, nur Produkt und Farbe zählen.`; } },
+    { id: 'tier', t: 'Ein Tier für die Werkstatt', buch: 'welt', wenn: s => s.leben.auftraege >= 3 && !s.tier && 'Aus selbst gedruckten Teilen kannst du einen kleinen Roboter bauen, der bei dir wohnt. Du findest ihn im Shop unter „Werkstatttier“.' },
     { id: 'plan', t: 'Dein Druckplan', buch: 'helfer', wenn: () => S.planMax() > 0 && 'Tippe auf einen Drucker und dann auf „Druckplan“. Dort legst du fest, was er nacheinander druckt. Aufträge kannst du auch direkt auf ihrer Karte einplanen.' },
     { id: 'arm', t: 'Dein Greifarm', buch: 'helfer', wenn: s => s.arme.length > 0 && 'Er leert die Drucker direkt links und rechts neben sich. Am meisten bringt er zwischen zwei Druckern.' },
   ];
@@ -393,6 +410,16 @@
         <div class="wahlzeile"><p>Auf Vorrat halten</p>${vorratWahl(s, p)}</div>${n || gemerkt['voll' + p] ? `<div class="knoepfe"><button class="k ${n > 1 ? '' : 'aus'}" data-akt="ausverkauf:${p}:halb">Hälfte verkaufen<br><span data-live="fh${p}">${eur(S.lagerErloes(p, teil))}</span></button><button class="k ${n ? '' : 'aus'}" data-akt="ausverkauf:${p}:alle">Alle verkaufen<br><span data-live="fa${p}">${eur(S.lagerErloes(p, n))}</span></button></div>` : ''}</div>`; }).join('');
   };
   const vertragsTafel = s => `<p class="leise">Firmen wollen jeden Tag eine feste Menge. Schaffst du sie, gibt es Tageslohn und am Ende einen Bonus. ${S.gemuetlich() ? 'Schaffst du sie mal nicht, gibt es einen Teil des Lohns und der Vertrag läuft einfach einen Tag länger.' : 'Verfehlst du sie zweimal, ist der Vertrag weg.'}</p>` + (s.ort < 2 ? '<p class="leise">Firmen melden sich, sobald du in der Halle arbeitest.</p>' : `<h3>${s.vertraege.length} von ${S.vertragMax()} Verträgen</h3>` + (s.vertraege.map(v => `<div class="zeile">${bild(v.p)}<div><h4>${v.firma}</h4><p>${zahl(v.n)}× ${S.PRODUKTE[v.p].n} am Tag, noch ${v.rest} ${v.rest > 1 ? 'Tage' : 'Tag'}</p><p><b>${eur(v.lohn)}</b> am Tag${v.patzer ? ', <span class="minus">einmal verfehlt</span>' : ''}</p>${abgeben(v.id)}</div><b data-live="vz${v.id}">${zahl(v.da)}/${zahl(v.n)}</b>${bahn('vb' + v.id, v.da / v.n * 100)}</div>`).join('') || '<p class="leise">Noch keiner.</p>') + '<h3>Angebote</h3>' + (s.vertragAngebote.map(v => `<div class="zeile">${bild(v.p)}<div><h4>${v.firma}</h4><p>${zahl(v.n)}× ${S.PRODUKTE[v.p].n} am Tag, ${v.tage} Tage lang</p><p><b>${eur(v.lohn)}</b> am Tag, am Ende <b>${eur(v.lohn * v.tage * .3)}</b> und <b>${v.ruf} Ruf</b></p></div>${knopf('vertrag:' + v.id, 'Zusagen', s.vertraege.length < S.vertragMax())}</div>`).join('') || '<p class="leise">Gerade kein Angebot. Bald meldet sich eine Firma.</p>'));
+  const postTafel = s => s.post.length ? s.post.map(b => `<article class="brief">${foto ? `<img src="${foto(b)}" alt="">` : ''}<p>„${S.postText(b)}“</p><small>${S.STAMM[b.k] ? `${S.STAMM[b.k].wer}, ${esc(b.k)}` : esc(b.k)}<br>${b.n}× ${S.PRODUKTE[b.p].n}${b.f ? ` in ${S.FARBEN[b.f].n}` : ''}, Tag ${b.tag}</small></article>`).join('') : '<p class="leise">Hier sammeln sich Fotos von zufriedenen Kunden. Das erste kommt, sobald du jemanden aus deinen Stammkunden belieferst.</p>';
+  const DATUM = new Intl.DateTimeFormat('de-DE', { day: 'numeric', month: 'long' });
+  const kalenderTafel = s => { const k = S.kalender(), f = S.fest();
+    return `<div class="gemuet"><p><b>${S.JAHRESZEIT[S.jahreszeit()]}</b><span>${S.WETTER[S.wetter()]}</span></p><small>${f ? S.FESTE[f.id].gruss : `Als Nächstes: ${S.FESTE[k[0].id].n} ab ${DATUM.format(k[0].von)}.`}</small></div>` + (S.paeckchenDa() ? '<div class="aktion"><button class="k h" data-akt="paeckchen">Festpäckchen öffnen</button></div>' : '') +
+      k.map(x => `<div class="zeile text"><div><h4>${S.FESTE[x.id].n}</h4><p>${DATUM.format(x.von)} bis ${DATUM.format(x.bis)}</p></div>${x.jetzt ? '<b class="plus">Jetzt</b>' : S.festeVon(x.id) ? '<b class="plus">Mitgefeiert</b>' : ''}</div>`).join('') + '<p class="leise">Zu jedem Fest liegt einmal ein Päckchen für dich bereit. Verpasst du eines, kommt das Fest nächstes Jahr wieder.</p>'; };
+  const tierTafel = s => { const t = s.tier;
+    if (!t) return buehne(`<div class="werk">${tierBild ? `<img class="voll-da" src="${tierBild({})}" alt="">` : ''}</div>`, 'Ein kleiner Roboter', 'Druck seine Teile, dann wohnt er in deiner Werkstatt.') + S.TIER.map(([p, n, was]) => `<div class="zeile">${bild(p)}<div><h4>${n}× ${S.PRODUKTE[p].n}</h4><p>${was}</p></div></div>`).join('') + '<p class="leise">Die Farben der Teile werden seine Farben. Du brauchst nur die Teile, kein Geld.</p><div class="aktion"><button class="k h" data-akt="tierbau">Mit dem Bauen anfangen</button></div>';
+    if (t.teile) return buehne(`<div class="werk">${tierBild ? `<img class="voll-da" src="${tierBild({ koerper: t.teile[2].f, augen: t.teile[1].f, kette: t.teile[0].f })}" alt="">` : ''}</div>`, 'Im Bau', 'Passende Teile werden von selbst eingebaut, sobald kein Auftrag sie braucht.') + t.teile.map((x, i) => `<div class="zeile">${bild(x.p)}<div><h4>${S.PRODUKTE[x.p].n}</h4><p>${S.TIER[i][2]}${x.f ? `, ${tupf(x.f)}` : ''}</p></div>${x.da >= x.n ? '<b class="plus">Fertig</b>' : `<b>${x.da}/${x.n}</b>`}</div>`).join('');
+    const wahl = (was, n) => `<h3>${n}</h3><div class="tupfen" role="group" aria-label="${n}">${[['', { n: 'Wie gebaut', f: was === 'koerper' ? '#ffc53d' : '#1c2b3f' }], ...Object.entries(S.FARBEN)].map(([f, x]) => `<button data-akt="tierfarbe:${was}:${f}" aria-pressed="${(t[was] || '') === f}" aria-label="${x.n}" title="${x.n}"><i style="background:${x.f}"></i></button>`).join('')}</div>`;
+    return buehne(`<div class="werk">${tierBild ? `<img class="voll-da" src="${tierBild(t)}" alt="">` : ''}</div>`, esc(t.name), t.lieb ? `Du hast es schon ${zahl(t.lieb)}-mal gestreichelt.` : 'Es freut sich, wenn du es streichelst.') + '<div class="aktion zwei"><button class="k h" data-akt="streicheln">Streicheln</button><button class="k" data-akt="tiername">Anderer Name</button></div>' + wahl('koerper', 'Gehäuse') + wahl('kette', 'Ketten') + '<p class="leise">In der Werkstatt kannst du es auch direkt antippen. Nachts schläft es.</p>'; };
   const stammTafel = s => '<p class="leise">Wer oft gut bedient wird, zahlt mehr.' + (S.gemuetlich() ? '' : ' Geplatzte Aufträge kosten Treue.') + '</p>' + Object.entries(S.STAMM).map(([k, c]) => { const t = S.treue(k), n = s.stamm[k] || 0, z = S.TREUE[t]; return `<div class="zeile">${gesicht(c.wer)}<div><h4>${c.wer}, ${k}</h4><p>„${c.satz}“</p><p>Mag ${c.mag.filter(S.produktFrei).map(p => S.PRODUKTE[p].n).join(', ') || 'Dinge, die du noch nicht druckst'}</p>${stufen(t, 5)}</div><b>${t ? `+${t * 5} %` : ''}${z ? `<small class="leise">${n}/${z}</small>` : ''}</b></div>`; }).join('');
   const marktTafel = s => {
     const ich = S.anteil(), summe = s.ich + s.rivalen.reduce((a, r) => a + r.kraft, 0) || 1, pz = x => Math.round(x * 100);
@@ -412,6 +439,7 @@
       if (seite === 'look') return lookTafel(s);
       if (seite === 'deko') return gemuetTafel(s) + `<div class="aktion"><button class="k" data-akt="umstellen">Einrichtung umstellen</button></div>` + [['Für drinnen', d => !d.aussen && !d.art], ['Mit Bonus', d => d.art], ['Für draußen', d => d.aussen]].map(([t, f], i) => `<h3>${t}</h3>` + fest('deko' + i, Object.entries(S.DEKO).filter(x => f(x[1])).sort((a, b) => !!s.deko[a[0]] - !!s.deko[b[0]]), x => x[0]).map(([id, d]) =>
         `<div class="zeile">${bild(id)}<div><h4>${d.n}</h4>${d.info ? `<p>${d.info}</p>` : ''}<p>+${d.g} Gemütlichkeit</p></div>${s.deko[id] ? '<b class="plus">Steht</b>' : knopf('deko:' + id, eur(d.preis), s.geld >= d.preis, `aria-label="${d.n} kaufen für ${eur(d.preis)}"`)}</div>`).join('')).join('');
+      if (seite === 'tier') return tierTafel(s);
       if (seite === 'booster') return `<p class="leise">Booster findest du auch in Aufgaben, Drohnen und Tagesgeschenken.</p>` + Object.entries(S.BOOSTER).map(([id, b]) =>
         `<div class="zeile">${bild('b_' + id)}<div><h4>${b.n}</h4><p>${b.info}, ${b.dauer} s lang</p><p><b>${s.booster[id]} auf Lager</b></p></div><div class="knoepfe" style="flex-direction:column">${s.booster[id] ? knopf('zuende:' + id, 'Einsetzen', true) : ''}<button class="k" data-akt="booster:${id}">Kaufen<br><span data-live="q">${eur(S.boosterPreis())}</span></button></div></div>`).join('');
       if (seite === 'sammlung') {
@@ -424,7 +452,7 @@
       const folge = Object.entries(S.DRUCKER).sort((a, b) => a[1].preis - b[1].preis), da = folge.filter(([a]) => S.druckerFrei(a)), zu = folge.filter(([a]) => !S.druckerFrei(a));
       const karte = ([a, d]) => `<div class="zeile">${bild(a)}<div><h4>${d.n}</h4><p>${d.info}</p><p><b>${zahl(d.tempo, 1)}× Tempo</b>${d.platte > 1 ? `, ${d.platte} Teile auf einmal` : ''}${d.tech === 'pla' ? `, ${S.BAURAUM[d.raum]}` : `, ${S.TECH[d.tech].n}`}</p><p>Je Ausbaustufe +${Math.round(d.stufe * 100)} %</p>${serie(s, a)}</div>${knopf('drucker:' + a, eur(d.preis), s.geld >= d.preis && frei, `aria-label="${d.n} kaufen für ${eur(d.preis)}"`)}</div>`;
       return buehne(`<div class="grundriss" style="--n:${O.sp}" aria-hidden="true">${Array.from({ length: S.plaetze() }, (_, i) => `<i class="${voll.has(i) ? 'an' : ''}"></i>`).join('')}</div>`, frei ? `${frei} ${frei > 1 ? 'Plätze' : 'Platz'} frei` : 'Alles belegt', frei ? `${O.n} mit ${S.plaetze()} Stellplätzen` : 'Bau Drucker aus, oder zieh unter „Betrieb“ um.') +
-        kacheln('laden', [['raeume', 'Räume', S.zimmerPlatz() > 0 ? 'Platz frei' : `${Object.keys(s.zimmer).length} gebaut`, bild('z_laden')], ['deko', 'Einrichtung', S.GEMUET[S.gemuet()][1], bild('sofa')], ['look', 'Wände und Boden', 'Gestalten', bild('uhr')], ['booster', 'Booster', `${Object.values(s.booster).reduce((a, b) => a + b, 0)} auf Lager`, bild('b_tempo')], ['sammlung', 'Sammlung', `${Object.keys(s.figuren).length} Figuren`, bild('kapsel'), s.kapseln]]) +
+        kacheln('laden', [['raeume', 'Räume', S.zimmerPlatz() > 0 ? 'Platz frei' : `${Object.keys(s.zimmer).length} gebaut`, bild('z_laden')], ['deko', 'Einrichtung', S.GEMUET[S.gemuet()][1], bild('sofa')], ['look', 'Wände und Boden', 'Gestalten', bild('uhr')], ['booster', 'Booster', `${Object.values(s.booster).reduce((a, b) => a + b, 0)} auf Lager`, bild('b_tempo')], ['sammlung', 'Sammlung', `${Object.keys(s.figuren).length} Figuren`, bild('kapsel'), s.kapseln], ['tier', 'Werkstatttier', S.tierDa() ? esc(s.tier.name) : s.tier ? 'Im Bau' : 'Selbst drucken', tierBild ? `<img src="${tierBild(S.tierDa() ? s.tier : {})}" alt="">` : bild('robo')]]) +
         `<h3>Drucker</h3>${da.map(karte).join('')}
         ${armFrei || S.stufe('packm') || S.stufe('robo') ? '<h3>Helfer</h3>' : ''}${armFrei ? `<div class="zeile">${bild('greifarm')}<div><h4>Greifarm</h4><p>${S.ARM.info}</p><p>Nachbardrucker werden <b>${Math.round(S.ARM.nachbar * 100)} % schneller</b>.</p></div>${knopf('armkauf', eur(S.armPreis()), s.geld >= S.armPreis() && frei, `aria-label="Greifarm kaufen für ${eur(S.armPreis())}"`)}</div>` : ''}
         ${S.stufe('robo') ? `<div class="zeile">${bild('robo')}<div><h4>Fahrender Roboter</h4><p>Holt Teile an Druckern ab und lädt sich selbst auf. Braucht keinen Arbeitsplatz und keinen Lohn.</p><p><b>${s.bots.length} von ${S.roboMax()}</b> im Einsatz</p></div>${s.bots.length >= S.roboMax() ? '<b class="plus">Alle da</b>' : knopf('robo', eur(S.roboPreis()), s.geld >= S.roboPreis(), `aria-label="Roboter kaufen für ${eur(S.roboPreis())}"`)}</div>` : ''}
@@ -439,17 +467,18 @@
       if (seite === 'endlos') return endlosTafel(s);
       if (seite === 'woche') return wochenTafel(s);
       if (seite === 'stamm') return stammTafel(s);
+      if (seite === 'post') return postTafel(s);
       if (seite === 'aufgaben') return `<p class="leise">Die Belohnung kommt von selbst, danach folgt eine neue Aufgabe.</p>` + (s.aufgaben.map(a =>
         `<div class="zeile text"><div><h4>${AUFGABE[a.art](a)}</h4><p><b>${eur(a.geld)}</b> und <b>${a.ruf} Ruf</b>${a.booster ? `, dazu <b>${S.BOOSTER[a.booster].n}</b>` : a.kapsel ? ', dazu <b>eine Kapsel</b>' : ''}</p></div><b data-live="z${a.id}">${zahl(Math.min(a.da, a.n))}/${zahl(a.n)}</b>${bahn('w' + a.id, Math.min(100, a.da / a.n * 100))}</div>`).join('') || '<p class="leise">Verkaufe zuerst 5 Teile, dann geht es hier los.</p>');
       const z = (a, neu) => {
-        const wer = S.STAMM[a.kunde] ? `${S.STAMM[a.kunde].wer}, ${esc(a.kunde)}` : esc(a.kunde), marke = a.wunsch ? 'Wunschauftrag' : a.gross ? 'Großauftrag' : a.endlos ? `Endlos, Stufe ${a.endlos}` : '', frist = !(S.gemuetlich() || a.wunsch) || a.endlos;
-        return `<div class="zeile auftrag">${bild(a.p)}<div><h4>${a.n}× ${S.PRODUKTE[a.p].n}${a.m ? ` aus ${S.FILAMENTE[a.m].n}` : ''}${a.f ? ` in ${tupf(a.f)}` : ''}</h4><p>${marke ? `<b class="gross">${marke}</b> ` : ''}${wer}${a.wofuer ? `, ${a.wofuer}` : ''}</p>${a.wunsch ? `<p class="wunsch">„${S.WUENSCHE[a.wunsch.i].t}“<br><b>${S.WUENSCHE[a.wunsch.i].tipp}</b></p>` : ''}<p class="lohn"><b>${eur(a.lohn)}</b>, <b>${a.ruf} Ruf</b>${a.wunsch ? ' und <b>eine Kapsel</b>' : ''}${frist ? neu ? `, ${zeit(a.frist)} Zeit, gilt noch <span data-live="b${a.id}">${zeit(a.bis)}</span>` : `, noch <span data-live="r${a.id}">${zeit(a.rest)}</span>` : ''}</p>${neu ? imLager(a, a.n) || (s.drucker.some(d => d.produkt === a.p) ? '' : '<p>Kannst du schon drucken, gerade tut es keiner</p>') : passend(a)}</div>
+        const wer = S.STAMM[a.kunde] ? `${S.STAMM[a.kunde].wer}, ${esc(a.kunde)}` : esc(a.kunde) + (a.wunsch && S.GAESTE[a.wunsch.g] ? ' ' + S.GAESTE[a.wunsch.g].wer : ''), marke = a.wunsch ? a.wunsch.g ? 'Besonderer Gast' : 'Wunschauftrag' : a.gross ? 'Großauftrag' : a.endlos ? `Endlos, Stufe ${a.endlos}` : '', frist = !(S.gemuetlich() || a.wunsch) || a.endlos;
+        return `<div class="zeile auftrag">${bild(a.p)}<div><h4>${a.n}× ${S.PRODUKTE[a.p].n}${a.m ? ` aus ${S.FILAMENTE[a.m].n}` : ''}${a.f ? ` in ${tupf(a.f)}` : ''}</h4><p>${marke ? `<b class="gross">${marke}</b> ` : ''}${wer}${a.wofuer ? `, ${a.wofuer}` : ''}</p>${a.wunsch ? `<p class="wunsch">„${S.wunschText(a).t}“<br><b>${S.wunschText(a).tipp}</b></p>` : ''}<p class="lohn"><b>${eur(a.lohn)}</b>, <b>${a.ruf} Ruf</b>${a.wunsch ? ' und <b>eine Kapsel</b>' : ''}${frist ? neu ? `, ${zeit(a.frist)} Zeit, gilt noch <span data-live="b${a.id}">${zeit(a.bis)}</span>` : `, noch <span data-live="r${a.id}">${zeit(a.rest)}</span>` : ''}</p>${neu ? imLager(a, a.n) || (s.drucker.some(d => d.produkt === a.p) ? '' : '<p>Kannst du schon drucken, gerade tut es keiner</p>') : passend(a)}</div>
           ${neu ? `<div class="knoepfe">${knopf('nimm:' + a.id, 'Annehmen', a.wunsch ? !s.auftraege.some(a => a.wunsch) : S.normale().length < 3)}<button class="k" data-akt="ab:${a.id}">Ablehnen</button></div>` : `<div class="stand"><b><span data-live="d${a.id}">${a.da}</span> von ${a.n}</b>${bahn('db' + a.id, a.da / a.n * 100)}${S.gemuetlich() && !a.endlos ? `<button class="still" data-akt="gibab:${a.id}">Abgeben</button>` : ''}</div>`}</div>`;
       };
       const treue = Object.keys(S.STAMM).filter(k => S.treue(k)).length, werke = Object.keys(s.werke).length, fertig = s.woche ? s.woche.ziele.filter(z => z.ok).length : 0;
       return projektKarte(s) + (s.auftraege.length ? '<h3>Angenommen</h3>' + s.auftraege.map(a => z(a)).join('') : '') + `<h3>Anfragen</h3>${s.angebote.map(a => z(a, true)).join('') || '<p class="leise">Gerade fragt niemand an. Bald meldet sich jemand.</p>'}` +
         kacheln('auftraege', [['projekte', 'Projekte', s.projekt ? 'Eins läuft' : 'Aussuchen', zeichen(Z.herz, '#e0567a')], ['werke', 'Deine Werke', `${werke} von ${S.PROJEKTE.length}`, zeichen(Z.rahmen, '#2f9c95')], ['aufgaben', 'Aufgaben', `${s.aufgaben.length} laufen`, zeichen(Z.liste, '#2f6fd6')], ['woche', 'Wochenziele', `${fertig} von 3`, zeichen(Z.kalender, '#8a4fd0')],
-          ['stamm', 'Stammkunden', treue ? `${treue} treu` : 'Kennenlernen', zeichen(Z.haken, '#3f9d57')], ...(s.ort > 1 ? [['vertraege', 'Verträge', `${s.vertraege.length} laufen`, zeichen(Z.vertrag, '#b9762a'), s.vertragAngebote.length]] : []), ...(s.ort > 2 ? [['endlos', 'Endlos', `Stufe ${s.endlos}`, zeichen(Z.welt, '#1c2b3f')]] : [])]);
+          ['stamm', 'Stammkunden', treue ? `${treue} treu` : 'Kennenlernen', zeichen(Z.haken, '#3f9d57')], ['post', 'Dankespost', s.post.length ? `${s.post.length} ${s.post.length === 1 ? 'Foto' : 'Fotos'}` : 'Noch leer', zeichen(Z.brief, '#e05a2a'), s.post.filter(b => b.neu).length], ...(s.ort > 1 ? [['vertraege', 'Verträge', `${s.vertraege.length} laufen`, zeichen(Z.vertrag, '#b9762a'), s.vertragAngebote.length]] : []), ...(s.ort > 2 ? [['endlos', 'Endlos', `Stufe ${s.endlos}`, zeichen(Z.welt, '#1c2b3f')]] : [])]);
     },
     forschung(s) {
       const bildVon = f => f.bild || f.drucker || (f.filament && !f.produkt ? 's_' + f.filament : f.produkt), geht = f => s.ruf >= (f.ruf || 0) && s.geld >= S.forschPreis(f);
@@ -513,11 +542,12 @@
       if (seite === 'filialen') return (s.ort < 3 ? '<p class="leise">Sobald du eine Fabrik hast, eröffnest du hier Filialen in aller Welt.</p>' : S.FILIALEN.map((f, i) => i > s.filialen ? '' : `<div class="zeile text"><div><h4>${f.n}</h4><p>Bringt <b>${eur(S.proFiliale(f) * 60 * S.RUHE)}</b> pro Minute</p></div>${i < s.filialen ? '<b class="plus">Eröffnet</b>' : knopf('filiale', eur(f.preis), s.geld >= f.preis)}</div>`).join('')) + (s.gewonnen ? `<div class="zeile text"><div><h4>Expansion ${s.imp + 1}</h4><p>Alle Filialen verdienen dauerhaft ein Viertel mehr.</p></div>${knopf('erweitern', eur(S.impPreis()), s.geld >= S.impPreis())}</div>` : '');
       if (seite === 'zahlen') return `<h3>Ein Tag in der ${S.ORTE[s.ort].n}</h3><dl class="liste"><dt>Einnahmen, etwa</dt><dd data-live="lt">${eur(proTag)}</dd><dt>Miete</dt><dd>−${eur(k.miete)}</dd><dt>Strom</dt><dd>−${eur(k.strom)}</dd><dt>Löhne</dt><dd>−${eur(k.lohn)}</dd></dl>
         <h3>Bisher</h3><dl class="liste"><dt>Verkaufte Teile</dt><dd data-live="l1">${zahl(s.stat.teile)}</dd><dt>Erfüllte Aufträge</dt><dd data-live="l2">${zahl(s.stat.auftraege)}</dd><dt>Fertige Projekte</dt><dd>${zahl(s.leben.projekte)}</dd><dt>Fehldrucke</dt><dd data-live="l3">${zahl(s.stat.fehl)}</dd><dt>Umsatz</dt><dd data-live="l4">${eur(s.stat.umsatz)}</dd></dl>`;
-      if (seite === 'einstellungen') return `<div class="aktion"><button class="k" data-akt="grafik">Grafik: ${GRAFIK[grafik]}</button></div>${[['ton', 'Effekte', ton], ['werk', 'Druckergeräusche', werk], ['musik', 'Musik', musik], ['tipps', 'Tipps', tipps]].map(([a, n, an]) => kippe(a, an, n, '')).join('')}<h3>Steuerung</h3>${STEUERUNG}
+      if (seite === 'kalender') return kalenderTafel(s);
+      if (seite === 'einstellungen') return `<div class="aktion"><button class="k" data-akt="grafik">Grafik: ${GRAFIK[grafik]}</button></div>${[['ton', 'Effekte', ton], ['werk', 'Druckergeräusche', werk], ['musik', 'Musik', musik], ['tipps', 'Tipps', tipps], ['reden', 'Gespräche im Team', reden]].map(([a, n, an]) => kippe(a, an, n, '')).join('')}<h3>Steuerung</h3>${STEUERUNG}
         <div class="aktion">${app.knopf()}<button class="k h" data-akt="menue:staende">Spielstände</button><button class="k" data-akt="neu">Neues Spiel beginnen</button><p class="leise">Der Spielstand wird automatisch in diesem Browser gespeichert.${app.text()}</p></div>`;
       const o = S.ORTE[s.ort + 1], gut = proTag - k.summe, hoch = Math.max(proTag, k.summe, 1), umzug = o && s.ruf >= o.ruf;
       return buehne(`<div class="saeulen" aria-hidden="true"><i style="height:${Math.round(proTag / hoch * 100)}%"></i><i class="kosten" style="height:${Math.round(k.summe / hoch * 100)}%"></i></div>`, `${gut < 0 ? '−' : '+'}${eur(Math.abs(gut))} am Tag`, `${eur(proTag)} kommen etwa rein, ${eur(k.summe)} gehen raus.<small>${S.ORTE[s.ort].n}${s.hart ? ', Schwierigkeit hart' : ''}, Tag ${S.tag()}</small>`, gut < 0 ? 'kaputt' : '') +
-        kacheln('betrieb', [['zahlen', 'Zahlen', `${kurz(s.stat.teile)} Teile`, zeichen(Z.zahlen, '#2f6fd6')], ['erfolge', 'Erfolge', `${fertig} von ${S.ERFOLGE.length}`, zeichen(Z.pokal, '#d99a00')], ['markt', 'Markt', proz(S.anteil()), zeichen(Z.kuchen, '#e05a2a')], ['filialen', 'Filialen', s.ort < 3 ? 'Ab der Fabrik' : `${s.filialen} von ${S.FILIALEN.length}`, zeichen(Z.welt, '#2f9c95')], ['patente', 'Patente', gewinn ? `+${gewinn} möglich` : s.patente, zeichen(Z.patent, '#8a4fd0'), s.patente], ['einstellungen', 'Einstellungen', 'Ton und Grafik', zeichen(Z.regler, '#56657a')]]) + `<div class="aktion"><button class="k" data-akt="seite:buch:start">Nachschlagebuch öffnen</button></div>` +
+        kacheln('betrieb', [['zahlen', 'Zahlen', `${kurz(s.stat.teile)} Teile`, zeichen(Z.zahlen, '#2f6fd6')], ['erfolge', 'Erfolge', `${fertig} von ${S.ERFOLGE.length}`, zeichen(Z.pokal, '#d99a00')], ['markt', 'Markt', proz(S.anteil()), zeichen(Z.kuchen, '#e05a2a')], ['filialen', 'Filialen', s.ort < 3 ? 'Ab der Fabrik' : `${s.filialen} von ${S.FILIALEN.length}`, zeichen(Z.welt, '#2f9c95')], ['patente', 'Patente', gewinn ? `+${gewinn} möglich` : s.patente, zeichen(Z.patent, '#8a4fd0'), s.patente], ['kalender', 'Feste und Wetter', S.fest() ? S.FESTE[S.fest().id].n : S.JAHRESZEIT[S.jahreszeit()], zeichen(Z.kalender, '#e0567a'), S.paeckchenDa() && s.stat.teile >= 5 ? 1 : 0], ['einstellungen', 'Einstellungen', 'Ton und Grafik', zeichen(Z.regler, '#56657a')]]) + `<div class="aktion"><button class="k" data-akt="seite:buch:start">Nachschlagebuch öffnen</button></div>` +
         (o ? `<h3>Umzug</h3><div class="zeile text"><div><h4>${o.n}</h4><p>${o.sp * o.re} Stellplätze, ${o.team} Arbeitsplätze und mehr Kundschaft. ${eur(o.miete)} Miete am Tag.</p></div>${knopf('umzug', umzug ? eur(o.preis) : `ab ${o.ruf} Ruf`, umzug && s.geld >= o.preis)}</div>` : '') +
         `<h3>Sterne</h3><p class="leise">Freiwillig. Jeder bringt eine Kapsel und macht alle Drucker 2 % schneller.</p>` + S.STERNE.map((l, i) => i > s.ort || (i < s.ort && l.every((_, j) => s.sterne[i + '_' + j])) ? '' : l.map((z, j) => { const da = s.sterne[i + '_' + j], w = Math.min(z.max, z.wert(s)); return `<div class="zeile text"><div><h4>${z.t}</h4><p>${S.ORTE[i].n}</p></div>${da ? `<b class="plus">${STERN} Geholt</b>` : `<b data-live="s${i}${j}">${zahl(w)}/${zahl(z.max)}</b>`}</div>`; }).join('')).join('');
     },
@@ -661,7 +691,7 @@
   function handle(akt) {
     const [a, x, y] = akt.split(':'), s0 = S.stand(), d = S.stand().drucker.find(d => d.id === gewaehlt);
     if (a === 'zu') schliesse();
-    else if (a === 'reiter') { reiter[x] = y; gemerkt = {}; letzteHtml = ''; $('tafel').scrollTop = 0; }
+    else if (a === 'reiter') { reiter[x] = y; if (y === 'post') S.liesPost(); gemerkt = {}; letzteHtml = ''; $('tafel').scrollTop = 0; }
     else if (a === 'farbe') { S.setzeFarbe(d.id, x); klang.kauf(); uebersicht(); }
     else if (a === 'farbealle') { S.setzeFarbe(d.id, d.farbe, true); klang.kauf(); }
     else if (a === 'kapsel') { const r = S.oeffneKapsel(); if (r !== true) melde(r); }
@@ -733,6 +763,12 @@
     else if (a === 'werk') werk = !werk;
     else if (a === 'musik') musik = !musik;
     else if (a === 'tipps') tipps = !tipps;
+    else if (a === 'reden') { reden = !reden; redeZu(); }
+    else if (a === 'paeckchen') melde(S.nimmPaeckchen());
+    else if (a === 'tierbau') melde(S.baueTier());
+    else if (a === 'streicheln') streichle();
+    else if (a === 'tiername') frage('Wie soll es heißen?', nameFeld(), [['Speichern', () => { nenne(); zeichne(); }], ['Abbrechen']]);
+    else if (a === 'tierfarbe') S.faerbeTier(x, y || '');
     else if (a === 'tippweg') tippWeg(x);
     else if (a === 'nachschlagen') { schliesseMenue(); oeffne('buch'); }
     else if (a === 'app') app.los();
@@ -807,6 +843,8 @@
     if (t.regal) { oeffne('material', 'teile'); return; }
     if (t.zimmer) { oeffne('laden', 'raeume'); return; }
     if (t.kunde) { oeffne('auftraege'); return; }
+    if (t.tier) { streichle(); return; }
+    if (t.stamm) { oeffne('auftraege', 'stamm'); return; }
     if (t.arm != null) { waehleArm(t.arm); return; }
     if (t.platz != null) { oeffne('laden'); platzWahl = t.platz; Welt.waehle(null, t.platz); return; }
     // Am Handy öffnet ein Tipp auf einen fertigen Drucker keine Tafel, damit man zügig einsammeln kann
@@ -850,13 +888,42 @@
     const z = S.zielJetzt();
     $('ziel').hidden = !z || tutor >= 0; if (z) setze('ziel', `${z.t || `Nimm insgesamt ${eur(z.umsatz)} ein`}${z.geld ? `<small><i>Belohnung: </i>${eur(z.geld)}</small>` : ''}`);
     document.body.classList.toggle('dunkel', s.still > 0);
-    setze('schnell', (s.ereignis ? `<button data-akt="ereignis" class="${S.gemuetlich() ? '' : 'eilt'}"><b class="frage" aria-hidden="true">?</b><span>${S.EREIGNISSE[s.ereignis.id].n}${S.gemuetlich() ? '' : `, noch ${zeit(s.ereignis.rest)}`}</span></button>` : '') + (S.geschenkDa(heute()) && s.stat.teile >= 5 ? `<button data-akt="geschenk">${bild('geschenk')}Tagesgeschenk öffnen</button>` : '') + (s.drohne ? `<button data-akt="drohne">${bild('drohneflug')}Drohne fangen</button>` : '') + (s.kapseln && s.stat.teile >= 10 ? `<button data-akt="kapsel">${bild('kapsel')}${s.kapseln > 1 ? s.kapseln + ' Kapseln' : 'Kapsel'} öffnen</button>` : ''));
+    setze('schnell', (s.ereignis ? `<button data-akt="ereignis" class="${S.gemuetlich() ? '' : 'eilt'}"><b class="frage" aria-hidden="true">?</b><span>${S.EREIGNISSE[s.ereignis.id].n}${S.gemuetlich() ? '' : `, noch ${zeit(s.ereignis.rest)}`}</span></button>` : '') + (S.geschenkDa(heute()) && s.stat.teile >= 5 ? `<button data-akt="geschenk">${bild('geschenk')}Tagesgeschenk öffnen</button>` : '') + (S.paeckchenDa() && s.stat.teile >= 5 ? `<button data-akt="paeckchen">${bild('paeckchen')}Festpäckchen öffnen</button>` : '') + (s.drohne ? `<button data-akt="drohne">${bild('drohneflug')}Drohne fangen</button>` : '') + (s.kapseln && s.stat.teile >= 10 ? `<button data-akt="kapsel">${bild('kapsel')}${s.kapseln > 1 ? s.kapseln + ' Kapseln' : 'Kapsel'} öffnen</button>` : ''));
     const me = s.messe, mw = me && s.stat.umsatz - me.ab, ms = me && (S.MESSE.find(x => mw < x.ab * me.ziel) || S.MESSE[2]);
     setze('aktiv', (me ? `<div><p><b>Maker-Messe</b><span>${zeit(me.rest)}</span></p><p>${mw >= S.MESSE[2].ab * me.ziel ? 'Gold sicher!' : `${ms.n}: ${eur(mw)} von ${eur(ms.ab * me.ziel)}`}</p><i class="bahn"><i style="width:${Math.min(100, mw / (ms.ab * me.ziel) * 100).toFixed(0)}%"></i></i></div>` : '') + Object.entries(s.aktiv).map(([b, x]) => `<span>${S.BOOSTER[b].n} <b>${zeit(x)}</b></span>`).join(''));
     setze('laufend', (s.projekt ? `<div><p><b>${S.PROJEKTE[s.projekt.i].n}</b></p><i class="bahn"><i style="width:${s.projekt.teile.reduce((a, t) => a + t.da, 0) / s.projekt.teile.reduce((a, t) => a + t.n, 0) * 100}%"></i></i></div>` : '') + s.vertraege.map(v => `<div><p><b>${zahl(v.da)}/${zahl(v.n)} ${S.PRODUKTE[v.p].n}</b><span>heute</span></p><i class="bahn"><i style="width:${v.da / v.n * 100}%"></i></i></div>`).join('') + s.auftraege.map(a => `<div><p><b>${a.endlos ? `Stufe ${a.endlos}: ` : ''}${a.da}/${a.n} ${a.f ? `<i class="tupf" style="background:${S.FARBEN[a.f].f}"></i>` : ''}${S.PRODUKTE[a.p].n}${a.f ? ', ' + S.FARBEN[a.f].n : ''}${a.m ? ', ' + S.FILAMENTE[a.m].n : ''}</b>${S.gemuetlich() && !a.endlos ? '' : `<span class="${a.rest < 20 ? 'knapp' : ''}">${zeit(a.rest)}</span>`}</p><i class="bahn"><i style="width:${a.da / a.n * 100}%"></i></i></div>`).join(''));
     setze('stoffe', Object.entries(S.STOFF).filter(([m]) => s.drucker.some(d => S.stoff(d) === m)).map(([m, t]) => { const w = s.lager[m] / S.lagerMax(); return `<span class="${s.lager[m] < S.lagerMax() * .06 ? 'wenig' : ''}">${t.n}<b>${zahl(s.lager[m], 1)} kg</b><i class="bahn"><i style="width:${(w * 100).toFixed(0)}%;background:${t.farbe}"></i></i></span>`; }).join(''));
     const n = s.angebote.length + (!s.projekt && s.stat.teile > 4 && S.projekte().some(x => !x.fehlt.length) ? 1 : 0); $('anzahl').hidden = !n; if (n) setze('anzahl', n);
   }
+
+  // ---- Kleine Gespräche: ab und zu sagt jemand aus dem Team etwas, manchmal antwortet eine zweite Person
+  let reden = true, rede = null, redeAb = 18, zuletztGesagt = [];
+  const SAETZE = [
+    [() => 1, 'Das Summen der Drucker macht richtig zufrieden.'], [() => 1, 'Riecht ihr das? Frisch gedruckt.'], [() => 1, 'Wer hat meine Tasse gesehen?', 'Steht auf dem Versandtisch.'], [() => 1, 'Die erste Schicht ist immer die schönste.', 'Und die letzte die spannendste.'],
+    [() => 1, 'Ich könnte den ganzen Tag zuschauen.', 'Machst du doch schon.'], [() => 1, 'Heute läuft alles wie geschmiert.', 'Weil ich geschmiert habe!'], [() => 1, 'Ich habe von Schlüsselanhängern geträumt.'], [() => 1, 'Kurze Pause?', 'Gleich, nur noch dieses eine Teil.'],
+    [s => s.deko.kaffee, 'Der Kaffee ist heute besonders gut.'], [s => s.deko.katze, 'Die Katze liegt schon wieder auf den Kartons.', 'Sie arbeitet im Versand.'], [s => s.deko.radio, 'Oh, mein Lieblingslied!'], [s => s.deko.aquarium, 'Ein Fisch hat mir zugezwinkert.'],
+    [s => s.zimmer.pause, 'Im Pausenraum gibt es noch Kuchen.', 'Gab es.'], [s => s.arme.length, 'Der Greifarm winkt mir manchmal zu.'], [s => s.bots.length, 'Die Roboter haben immer Vorfahrt.', 'Wer hat das entschieden?'], [s => s.packm, 'Die Maschine klebt schöner als ich.'],
+    [() => S.tierDa(), () => `${esc(S.stand().tier.name)} ist mir eben hinterhergefahren.`, 'Das macht es nur bei Leuten, die es mag.'], [() => S.tierDa(), () => `Schläft ${esc(S.stand().tier.name)} eigentlich im Stehen?`], [s => s.tier && s.tier.teile, 'Ich bin so gespannt auf unseren kleinen Roboter!'],
+    [() => S.wetter() === 'regen', 'Bei dem Regen ist es drinnen am schönsten.'], [() => S.wetter() === 'schnee', 'Es schneit! Bauen wir nachher etwas?', 'Draußen oder am Drucker?'], [() => S.wetter() === 'laub', 'Wer fegt heute das Laub?', 'Der Wind, hoffe ich.'], [() => S.wetter() === 'bluete', 'Überall fliegen Blüten herum.'], [() => S.wetter() === 'klar', 'Schönes Licht heute.'],
+    [s => s.angebote.some(a => a.wunsch && a.wunsch.g), 'Schaut mal, wer da draußen wartet!'], [s => s.post.length, 'Habt ihr das neue Foto gesehen?', 'Das hängen wir auf!'], [s => s.projekt, () => `Ich freue mich schon auf „${S.PROJEKTE[S.stand().projekt.i].n}“.`],
+    [() => S.fest(), () => `${S.FESTE[S.fest().id].n}! Habt ihr die Wiese gesehen?`, 'Ich war schon dreimal draußen.'], [s => (s.t % S.TAG) / S.TAG > .74, 'Abends ist es hier am gemütlichsten.'], [s => s.drucker.some(d => d.farbe), 'So viele Farben! Da bekommt man gute Laune.'],
+  ];
+  function redeZu() { rede = null; redeAb = 25 + Math.random() * 25; $('rede').replaceChildren(); }
+  function plaudere(dt, pause) {
+    const s = S.stand(), weg = pause || tafel || umbau || tutor >= 0 || !reden || s.still > 0;
+    if (weg) { if (rede) redeZu(); return; }
+    if (!rede) {
+      if ((redeAb -= dt) > 0 || !s.team.length) return;
+      const kann = SAETZE.filter(x => x[0](s) && !zuletztGesagt.includes(x) && (!x[2] || s.team.length > 1)); if (!kann.length) { zuletztGesagt = []; return; }
+      const besonders = kann.filter(x => SAETZE.indexOf(x) > 7), l = besonders.length && Math.random() < .65 ? besonders : kann, x = l[Math.random() * l.length | 0], wer = [...s.team].sort(() => Math.random() - .5);
+      zuletztGesagt.push(x); if (zuletztGesagt.length > 10) zuletztGesagt.shift(); rede = { x, wer: [wer[0].id, wer[1] && wer[1].id], i: 0, t: 0 }; blase();
+    }
+    rede.t += dt; if (rede.t > 4.6) { if (rede.i === 0 && rede.x[2]) { rede.i = 1; rede.t = 0; blase(); } else { redeZu(); return; } }
+    const w = s.team.find(w => w.id === rede.wer[rede.i]), b = $('rede').firstChild; if (!w || !b) return redeZu();
+    const p = Welt.aufSchirm(w.x, 1.75, w.z), h = b.offsetWidth / 2 + 8, x = Math.min(innerWidth - h, Math.max(h, p.x)); b.style.transform = `translate(${Math.round(x)}px, ${Math.round(p.y)}px) translate(-50%, -100%)`; b.style.setProperty('--spitze', Math.round(p.x - x) + 'px');
+    b.hidden = p.y < 130 || p.y > innerHeight - 90 || p.x < 0 || p.x > innerWidth;
+  }
+  function blase() { const t = rede.x[1 + rede.i], b = document.createElement('p'), w = S.stand().team.find(w => w.id === rede.wer[rede.i]); b.innerHTML = `<b>${esc(w ? w.name : '')}</b>${typeof t === 'function' ? t() : t}`; $('rede').replaceChildren(b); }
 
   // ---- Speichern
   // ---- Einstieg: fünf kurze Schritte im laufenden Spiel. Jeder endet erst, wenn die Handlung passiert ist.
@@ -893,7 +960,7 @@
     }
     z.hidden = !p; if (p) z.style.transform = `translate(${Math.round(p.x)}px, ${Math.round(p.y)}px)`;
   }
-  const paket = () => { const s = S.stand(); s.zuletzt = offenSeit || Date.now(); return { spiel: s, ton, werk, musik, tipps, grafik, tutor, name }; };
+  const paket = () => { const s = S.stand(); s.zuletzt = offenSeit || Date.now(); return { spiel: s, ton, werk, musik, tipps, reden, grafik, tutor, name }; };
   // KEY hält immer das laufende Spiel. Mit Namen liegt es zusätzlich unter STAND + Name, dort bleibt es beim Wechseln stehen.
   function speichere() { if (neuling) return false; try { const t = JSON.stringify(paket()); localStorage.setItem(KEY, t); if (name) localStorage.setItem(STAND + name, t); return true; } catch { return false; } }
   const taugt = p => !!(p && p.spiel && p.spiel.v === 1 && Array.isArray(p.spiel.drucker) && p.spiel.drucker.length && p.spiel.drucker.every(d => d && S.DRUCKER[d.art] && S.PRODUKTE[d.produkt]) && S.ORTE[p.spiel.ort] && Number.isFinite(p.spiel.geld) && Number.isFinite(p.spiel.t));
@@ -994,11 +1061,11 @@
   let ansicht = false;
   function start(d) {
     const p = d && d.spiel ? d : hole();
-    if (p && p.spiel && p.spiel.v === 1) { S.lade(p.spiel); ton = p.ton !== false; werk = p.werk == null ? ton : p.werk; musik = p.musik == null ? ton : p.musik; tipps = p.tipps !== false; if (GRAFIK[p.grafik]) grafik = p.grafik; if (p.tutor >= 0 && p.tutor < EINSTIEG.length) tutor = p.tutor; name = putze(p.name); } else { S.neu(); tutor = 0; neuling = true; }
+    if (p && p.spiel && p.spiel.v === 1) { S.lade(p.spiel); ton = p.ton !== false; werk = p.werk == null ? ton : p.werk; musik = p.musik == null ? ton : p.musik; tipps = p.tipps !== false; reden = p.reden !== false; if (GRAFIK[p.grafik]) grafik = p.grafik; if (p.tutor >= 0 && p.tutor < EINSTIEG.length) tutor = p.tutor; name = putze(p.name); } else { S.neu(); tutor = 0; neuling = true; }
     letztesPla = S.stand().lager.pla;
     let warHoch = null;
     const groesse = () => { Welt.masse(innerWidth, innerHeight); platz(); const h = innerHeight > innerWidth; if (h !== warHoch) { warHoch = h; ansicht = true; } };
-    try { Welt.start($('welt'), klick, wisch); Welt.grafik(grafik); groesse(); nachschub = Welt.bilder(); bilder = nachschub.aus; teilBild = nachschub.teil; projektBild = nachschub.projekt; }
+    try { Welt.start($('welt'), klick, wisch); Welt.grafik(grafik); groesse(); nachschub = Welt.bilder(); bilder = nachschub.aus; teilBild = nachschub.teil; projektBild = nachschub.projekt; foto = nachschub.foto; tierBild = nachschub.tierBild; }
     catch (e) { console.error(e); $('laden-text').textContent = 'Dein Browser kann kein WebGL. Öffne das Spiel in einem aktuellen Chrome, Firefox oder Safari.'; return; }
     addEventListener('resize', groesse); $('laden-text').remove(); kopf();
     if (!neuling) offenSeit = p.spiel.zuletzt || Date.now();
@@ -1016,7 +1083,7 @@
       if (ansicht || ortZuletzt !== S.stand().ort) { ansicht = false; ortZuletzt = S.stand().ort; Welt.ansicht(warHoch); }
       if (!nachschub) Welt.miss((jetzt - roh) / 1000); roh = jetzt;
       if ((seitKopf += dt) > .15) { seitKopf = 0; if (menue) zeichneMenue(); else { if (S.stand().stat.teile >= 20) S.pruefeWoche(wochenNr()); einstieg(); kopf(); zeichne(); } }
-      zeige();
+      zeige(); plaudere(dt, pause);
       if (ak) Klang.takt(ak, { werk: werk && !pause, musik: musik && !document.hidden, drucker: S.stand().still > 0 ? 0 : S.stand().drucker.filter(d => d.laeuft && !d.fehl).length, tempo, nacht: (S.stand().t % S.TAG) / S.TAG > .7 });
       if ((seitSpeichern += dt) > 5) { seitSpeichern = 0; speichere(); if (performance.now() > onlineAb) sichereOnline(); }
     })(alt);

@@ -23,6 +23,7 @@ for (let l = 0; l < laeufe; l++) {
     for (const m in s.lager) if (!s.f.auto && s.lager[m] < S.lagerMax() * .15 && s.drucker.some(d => S.stoff(d) === m)) S.kaufeMaterial(m, Math.min(S.lagerMax() * .3, s.geld * .5 / S.kgPreis(m)));
     if (s.angebote[0]) S.nimmAn(s.angebote[0].id);
     for (const a of [...s.auftraege]) { a.seit ??= s.t; if (s.t - a.seit > 400 && !a.endlos) S.gibAb(a.id); }   // gemütlich laufen Aufträge nicht ab
+    if (s.stat.teile > 30 && !s.tier) S.baueTier(); S.nimmPaeckchen(); S.streichle();
     if (s.ereignis) S.entscheide(Math.floor(Math.random() * S.EREIGNISSE[s.ereignis.id].wahl.length), true);
     for (const v of s.vertragAngebote) if (S.nimmVertrag(v.id) === true) break;
     for (const w of s.team) if (S.punkte(w) > 0) S.lerneTalent(w.id, S.talenteFuer(w)[0]);

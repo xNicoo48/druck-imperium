@@ -440,7 +440,7 @@
       stamm: {}, vertraege: [], vertragAngebote: [], bisVertrag: 30, rivalen: RIVALEN.map((r, i) => ({ i, kraft: 40 * (i + 1) })), gekauft: 0, ereignis: null, bisEreignis: 200, strecke: [], dekoOrt: {}, look: {}, still: 0, teamPause: 0, feuchtZeit: 0, kampf: null, filamente: {},
       verkauft: {}, erfolge: {}, deko: {}, booster: { tempo: 1, preis: 0, team: 0 }, aktiv: {}, aufgaben: [], drohne: null, bisDrohne: 75,
       geschenk: { tag: '', n: 0 }, pat: {}, patente: 0, neu: 0, fertig: {}, vorrat: {}, selbst: {}, aufheben: 1, regal: 0, mode: null, bisWunsch: 20,
-      farben: {}, probe: {}, entdeckt: {}, vorlieben: {}, figuren: {}, splitter: 0, kapseln: 1, sterne: {}, messe: null, projekt: null, werke: {}, tueftel: {}, zimmer: {},
+      farben: {}, probe: {}, entdeckt: {}, vorlieben: {}, figuren: {}, splitter: 0, kapseln: 1, sterne: {}, messe: null, projekt: null, werke: {}, tueftel: {}, zimmer: {}, post: [], gaeste: {}, feste: {}, tier: null,
     };
     for (const p in PRODUKTE) { s.nachfrage[p] = 1; s.vorlieben[p] = Object.keys(FARBEN).sort(() => Math.random() - .5).slice(0, 3); }
     s.drucker[0].fort = .55;
@@ -565,7 +565,7 @@
   S.zimmerInfo = (id, st) => ZIMMER[id].info(Math.round(ZIMMER[id].je * st * 100));
   // Wo die Räume stehen: von hinten nach vorn in der Reihenfolge, in der sie gebaut wurden
   S.zimmerOrt = () => { const r = S.raum(); return Object.keys(s.zimmer).filter(id => ZIMMER[id]).map((id, i) => ({ id, st: s.zimmer[id], x: r.x0 - ZT / 2, z: r.z0 + ZL * (i + .5) })); };
-  S.gemuetPunkte = () => Object.keys(s.deko).reduce((a, k) => a + (DEKO[k] ? DEKO[k].g : 0), 0) + Object.keys(s.zimmer).reduce((a, k) => a + (ZIMMER[k] ? ZIMMER[k].g * s.zimmer[k] : 0), 0);
+  S.gemuetPunkte = () => Object.keys(s.deko).reduce((a, k) => a + (DEKO[k] ? DEKO[k].g : 0), 0) + Object.keys(s.zimmer).reduce((a, k) => a + (ZIMMER[k] ? ZIMMER[k].g * s.zimmer[k] : 0), 0) + (S.tierDa() ? 3 : 0);
   S.gemuet = () => { const p = S.gemuetPunkte(); return GEMUET.filter(g => p >= g[0]).length - 1; };
   const gemuetNeu = tu => { const v = S.gemuet(); tu(); if (S.gemuet() > v) melde('gemuet', { st: S.gemuet() }); };
   S.baueZimmer = id => {
@@ -645,13 +645,15 @@
         if (a.da >= a.n) {
           s.auftraege.splice(s.auftraege.indexOf(a), 1);
           if (a.endlos) endlosFertig(a);
-          if (a.wunsch) { s.kapseln++; s.leben.wunsch++; }
+          if (a.wunsch) { s.kapseln++; s.leben.wunsch++; if (a.wunsch.g) s.gaeste[a.wunsch.g] = (s.gaeste[a.wunsch.g] || 0) + 1; }
           einnahme(a.lohn); s.ruf += a.ruf; s.stat.auftraege++; s.leben.auftraege++; if (STAMM[a.kunde]) { const t = S.treue(a.kunde); s.stamm[a.kunde] = (s.stamm[a.kunde] || 0) + 1; const t2 = S.treue(a.kunde); if (t2 > t) { s.leben.treu = Math.max(s.leben.treu, t2); melde('treue', { k: a.kunde, t: t2 }); } } if (a.gross) s.leben.gross++; zaehle('auftrag', 1);
-          melde('auftragFertig', { a });
+          melde('auftragFertig', { a }); dankpost(a);
         }
       } else if (s.projekt && (v = s.projekt.teile.find(t => nimmt(t, teil)))) {
         imAuftrag++; v.da++; v.ton.push(zus && zus.includes('b') ? 'bunt' : fa || (m && m !== 'pla' ? m : ''));
         if (s.projekt.teile.every(t => t.da >= t.n)) projektFertig();
+      } else if (s.tier && s.tier.teile && (v = s.tier.teile.find(t => nimmt(t, teil)))) {
+        imAuftrag++; v.da++; v.f = fa || v.f; if (s.tier.teile.every(t => t.da >= t.n)) tierFertig();
       } else if ((v = s.vertraege.find(v => v.p === p && v.da < v.n))) { v.da++; imAuftrag++; }
       else {
         summe += S.stueckpreis(p, m, pr, zus, fa);
@@ -676,7 +678,7 @@
   // Passt ein Teil zu einem Auftrag? t = [Produkt, Filament, Profil, Zusatz, Farbe]
   const passt = (a, [p, m, pr, , f]) => a.p === p && (!a.m || a.m === m) && (!a.f || a.f === f) && (!a.wunsch || ((!a.wunsch.m || a.wunsch.m.includes(m)) && (a.wunsch.pr == null || a.wunsch.pr === +pr)));
   const nimmt = (a, t) => a.da < a.n && passt(a, t), genau = a => (a.wunsch ? 4 : 0) + (a.f ? 2 : 0) + (a.m ? 1 : 0);   // farbige Teile gehen immer zuerst an den, der die Farbe bestellt hat
-  const bedarf = t => [...s.auftraege, ...(s.projekt ? s.projekt.teile : []), ...s.vertraege].reduce((a, x) => a + (nimmt(x, t) ? x.n - x.da : 0), 0);
+  const bedarf = t => [...s.auftraege, ...(s.projekt ? s.projekt.teile : []), ...(s.tier && s.tier.teile || []), ...s.vertraege].reduce((a, x) => a + (nimmt(x, t) ? x.n - x.da : 0), 0);
   // Was am Drucker noch nicht zum Auftrag passt. Leer heißt: alles richtig.
   S.fehltFuer = (d, a) => {
     if (d.produkt !== a.p) return ['produkt'];
@@ -1107,7 +1109,7 @@
   S.gruendeNeu = pleite => {
     const n = pleite ? 0 : S.patentGewinn(); if (n < 1 && !pleite) return 'Eröffne zuerst eine Filiale.';
     const alt = s; S.neu();
-    for (const k of ['leben', 'verkauft', 'erfolge', 'deko', 'booster', 'geschenk', 'pat', 'probe', 'entdeckt', 'vorlieben', 'figuren', 'splitter', 'kapseln', 'filamente', 'hart', 'einst', 'preise', 'woche', 'look', 'hartEcht', 'werke', 'tueftel']) s[k] = alt[k];
+    for (const k of ['leben', 'verkauft', 'erfolge', 'deko', 'booster', 'geschenk', 'pat', 'probe', 'entdeckt', 'vorlieben', 'figuren', 'splitter', 'kapseln', 'filamente', 'hart', 'einst', 'preise', 'woche', 'look', 'hartEcht', 'werke', 'tueftel', 'post', 'gaeste', 'feste', 'tier']) s[k] = alt[k];
     s.patente = alt.patente + n; s.neu = alt.neu + (pleite ? 0 : 1); s.geld = S.startgeld();
     FORSCHUNG.filter(f => !f.max).sort((a, b) => a.ruf - b.ruf).slice(0, 2 * pat('plan')).forEach(f => { s.f[f.id] = 1; });
     melde(pleite ? 'pleite' : 'neugruendung', { n });
@@ -1292,7 +1294,7 @@
     // Lieber wenige Teile, die gut bezahlt werden, als Berge vom Gleichen
     const viel = Math.max(3, rate * rnd(25, 60)), n = Math.round(viel < 8 ? viel : 8 + Math.pow(viel - 8, .62));
     const a = { id: s.naechsteId++, p, n, da: 0, kunde: k, frist: Math.round((n / rate * 2 + 60) / 10) * 10, bis: 100,
-      wofuer: wahl(ANLASS[p]), lohn: Math.round((n + Math.min(n * .5, .15 * (viel - n))) * S.grundpreis(p) * S.wert(p, fm) * rnd(1.5, 2) / 5) * 5, ruf: [3, 5, 8, 12][s.ort] + Math.round(rnd(0, 2)) };
+      wofuer: wahl(S.fest() && Math.random() < .35 ? FESTE[S.fest().id].anlass : ANLASS[p]), lohn: Math.round((n + Math.min(n * .5, .15 * (viel - n))) * S.grundpreis(p) * S.wert(p, fm) * rnd(1.5, 2) / 5) * 5, ruf: [3, 5, 8, 12][s.ort] + Math.round(rnd(0, 2)) };
     if (m) { a.m = m; a.ruf += 1 + s.ort; }
     if (s.stat.auftraege && Math.random() < .4) { a.f = wahl(Object.keys(FARBEN)); a.lohn = Math.round(a.lohn * 1.25 / 5) * 5; a.ruf++; }
     a.ruf = Math.round(a.ruf * (1 + bonus('ruf') + .2 * pat('ruf') + .1 * tf('karte')));
@@ -1326,6 +1328,85 @@
   }
 
   // ---- Wunschaufträge: der Kunde beschreibt nur, wofür er die Teile braucht. Filament, Farbe und Profil sucht man selbst aus.
+  // ---- Lebendige Welt: Jahreszeit und Feste nach echtem Datum, Wetter nach Spieltag. Alles nur schön, nichts davon kostet etwas.
+  let uhrzeit = () => new Date();
+  S.setzeDatum = f => { uhrzeit = f || (() => new Date()); };
+  S.jahreszeit = () => ['winter', 'winter', 'fruehling', 'fruehling', 'fruehling', 'sommer', 'sommer', 'sommer', 'herbst', 'herbst', 'herbst', 'winter'][uhrzeit().getMonth()];
+  const JAHRESZEIT = { fruehling: 'Frühling', sommer: 'Sommer', herbst: 'Herbst', winter: 'Winter' };
+  const ostern = j => { const a = j % 19, b = j / 100 | 0, c = j % 100, h = (19 * a + b - (b / 4 | 0) - ((b - ((b + 8) / 25 | 0) + 1) / 3 | 0) + 15) % 30, l = (32 + 2 * (b % 4) + 2 * (c / 4 | 0) - h - c % 4) % 7, m = (a + 11 * h + 22 * l) / 451 | 0, x = h + l - 7 * m + 114; return new Date(j, (x / 31 | 0) - 1, x % 31 + 1); };
+  // von und bis als [Monat, Tag], beide Tage zählen mit
+  const FESTE = {
+    neujahr:    { n: 'Neujahr', von: [12, 31], bis: [1, 6], gruss: 'Ein frohes neues Jahr! Nachts steigen Raketen auf.', anlass: ['für den Glückstisch', 'als Glücksbringer fürs neue Jahr'] },
+    valentin:   { n: 'Valentinstag', von: [2, 11], bis: [2, 15], gruss: 'Überall hängen Herzen.', anlass: ['für jemand ganz Besonderen', 'als kleine Liebeserklärung'] },
+    ostern:     { n: 'Ostern', gruss: 'Auf der Wiese liegen bunte Eier.', anlass: ['fürs Osternest', 'für die Eiersuche im Hof'] },
+    mai:        { n: 'Maifest', von: [4, 30], bis: [5, 4], gruss: 'Auf der Wiese steht der Maibaum.', anlass: ['für den Maibaum', 'für den Tanz in den Mai'] },
+    sommerfest: { n: 'Sommerfest', von: [6, 20], bis: [6, 30], gruss: 'Die Nachbarschaft feiert mit Zelt und Lampions.', anlass: ['fürs Sommerfest', 'für die Tombola'] },
+    ernte:      { n: 'Herbstfest', von: [9, 28], bis: [10, 7], gruss: 'Strohballen und Kürbisse stehen bereit.', anlass: ['für den Herbstmarkt', 'für die Erntetafel'] },
+    halloween:  { n: 'Halloween', von: [10, 25], bis: [11, 1], gruss: 'Die Kürbisse leuchten im Dunkeln.', anlass: ['für die Gruselparty', 'als Deko für die Haustür'] },
+    weihnacht:  { n: 'Weihnachten', von: [12, 1], bis: [12, 27], gruss: 'Auf der Wiese leuchtet der große Baum.', anlass: ['für den Gabentisch', 'für den Weihnachtsbaum'] },
+  };
+  const festTage = (id, j) => {
+    if (id === 'ostern') { const o = ostern(j); return [new Date(j, o.getMonth(), o.getDate() - 7), new Date(j, o.getMonth(), o.getDate() + 1)]; }
+    const f = FESTE[id]; return [new Date(j - (f.von[0] > f.bis[0] ? 1 : 0), f.von[0] - 1, f.von[1]), new Date(j, f.bis[0] - 1, f.bis[1])];
+  };
+  // Alle Feste in zeitlicher Folge, das laufende oder nächste zuerst. jahr ist das Jahr, in dem das Fest endet
+  S.kalender = () => {
+    const d = uhrzeit(), heute = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+    return Object.keys(FESTE).map(id => { for (let j = heute.getFullYear(); ; j++) { const [von, bis] = festTage(id, j); if (bis >= heute) return { id, von, bis, jahr: j, jetzt: von <= heute }; } }).sort((a, b) => a.von - b.von);
+  };
+  let festMerk = null, festTag = '';
+  S.fest = () => { const d = uhrzeit(), t = d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate(); if (t !== festTag) { festTag = t; festMerk = S.kalender().find(f => f.jetzt) || null; } return festMerk; };
+  S.paeckchenDa = () => { const f = S.fest(); return !!f && !s.feste[f.id + f.jahr]; };
+  S.nimmPaeckchen = () => { if (!S.paeckchenDa()) return 'Dieses Päckchen hast du schon geöffnet.'; const f = S.fest(); s.feste[f.id + f.jahr] = 1; s.kapseln++; melde('paeckchen', { f }); return true; };
+  S.festeVon = id => Object.keys(s.feste).filter(k => k.replace(/\d+$/, '') === id).length;
+  // Das Wetter bleibt zwei Spieltage gleich
+  const WETTER = { klar: 'Sonnig', wolken: 'Bewölkt', regen: 'Regen', schnee: 'Schnee', bluete: 'Blütenwind', laub: 'Laubwind' };
+  const WETTERLAGE = { fruehling: ['klar', 'bluete', 'klar', 'regen', 'wolken'], sommer: ['klar', 'klar', 'wolken', 'klar', 'regen'], herbst: ['laub', 'klar', 'regen', 'laub', 'wolken'], winter: ['schnee', 'klar', 'schnee', 'wolken', 'schnee'] };
+  S.wetter = () => { if (s.feuchtZeit > 0) return 'regen'; const b = Math.floor(s.t / TAG / 2), h = Math.abs(Math.sin(b * 12.9898 + 4.1) * 43758.5453) % 1; return WETTERLAGE[S.jahreszeit()][Math.floor(h * 5)]; };
+
+  // ---- Besondere Gäste: kommen statt eines normalen Wunschauftrags und bitten um etwas Bestimmtes
+  const GAESTE = {
+    astro:    { n: 'Nova Sternberg', wer: 'aus der Raumstation', t: 'Da oben schwebt ständig etwas davon. Hast du Ersatz für mich?', dank: 'Grüße aus der Umlaufbahn! Hier oben dreht sich alles um deine Teile, sogar wörtlich.' },
+    koch:     { n: 'Bela Pfeffer', wer: 'aus der Sterneküche', t: 'Mein Menü braucht ein Extra, das niemand sonst hat.', dank: 'Alle haben gefragt, wo ich das herhabe. Das Dessert blieb dafür fast liegen.' },
+    musik:    { n: 'Lou Saitenklang', wer: 'spielt auf der Straße', t: 'Ich spiele heute vor deiner Tür. Druckst du mir etwas für die Bühne?', dank: 'Das nächste Lied handelt von deiner Werkstatt. Es hat drei Strophen.' },
+    erfinder: { n: 'Professor Quirl', wer: 'aus dem Erfinderclub', t: 'Meine Maschine ist fast fertig! Es fehlt nur noch eine Kleinigkeit.', dank: 'Sie läuft! Was sie genau macht, finde ich auch noch heraus.' },
+    oma:      { n: 'Oma Hilde', wer: 'von gegenüber', t: 'Ihr Lieben, macht ihr mir etwas Schönes für die ganze Familie?', dank: 'Die Enkel haben sich so gefreut. Nächstes Mal bringe ich Kuchen mit.' },
+    kapitaen: { n: 'Käpt’n Tau', wer: 'vom Hafen', t: 'Mein Schiff legt morgen ab, und an Bord fehlt noch etwas.', dank: 'Ahoi! Es hat Sturm, Salz und eine neugierige Möwe überstanden.' },
+    zauber:   { n: 'Mirabella Hut', wer: 'zaubert im Varieté', t: 'Ich brauche etwas, das ich verschwinden lassen kann.', dank: 'Der Trick hat geklappt. Jetzt müsste ich nur wissen, wo alles geblieben ist.' },
+    detektiv: { n: 'Kim Lupe', wer: 'ermittelt in der Nachbarschaft', t: 'Ein Fall, eine Spur, und mir fehlt ein Beweisstück zum Vergleichen.', dank: 'Fall gelöst! Es war die Katze. Dein Beweisstück steht jetzt im Regal.' },
+  };
+  S.wunschText = a => a.wunsch.g && GAESTE[a.wunsch.g] ? { t: GAESTE[a.wunsch.g].t, tipp: 'Filament und Profil sind egal, nur die Farbe zählt.' } : WUENSCHE[a.wunsch.i];
+
+  // ---- Dankespost: Briefe mit Foto. Gespeichert wird nur, worum es geht, der Text steht hier.
+  const DANK = {
+    'Café Lötkolben': ['Seit gestern fragen alle Gäste, wo es das zu kaufen gibt.', 'Der Kaffee schmeckt gleich doppelt so gut. Komm vorbei, der nächste geht aufs Haus.'],
+    'Spieleladen Würfelglück': ['Unsere Runde ging bis halb drei. Deine Teile haben jede Schlacht überlebt.', 'Gewonnen habe ich nicht, aber ich hatte die schönsten Sachen am Tisch.'],
+    'Stadtgärtnerei': ['Bei uns blüht alles, und deine Teile stehen mittendrin.', 'Die Tomaten wachsen seitdem schneller. Zufall ist das bestimmt nicht.'],
+    'Fahrradladen Kette': ['Hält. Mehr kann ich gar nicht sagen. Doch: Danke!', 'Habe die erste Probefahrt gemacht. Nichts klappert, alles gut.'],
+    'Modellbauclub': ['Nachgemessen: auf den Zehntelmillimeter genau. Der ganze Club ist begeistert.', 'Auf der Ausstellung gab es dafür den zweiten Platz. Den ersten bekam ein Zeppelin.'],
+    'Theater am Kanal': ['Die Premiere war ausverkauft, und in der ersten Reihe hat jemand geweint. Vor Freude!', 'Aus der letzten Reihe sieht es aus wie echt. Aus der ersten auch.'],
+    'Praxis Dr. Zahn': ['Passt auf Anhieb. Im Wartezimmer hängt jetzt ein Foto von euch.', 'Sogar die Kinder lächeln. Das will hier etwas heißen.'],
+    'Zirkus Fantasto': ['Manege frei! Das Publikum hat geklatscht, bis das Zelt wackelte.', 'Der Löwe hat sich verliebt. Wir brauchen bald Nachschub.'],
+  }, DANK_ALLE = ['Alles ist gut angekommen. Das Foto musste einfach sein.', 'Danke für die schöne Arbeit. Es steht schon auf dem besten Platz.'];
+  S.postText = b => b.g && GAESTE[b.g] ? GAESTE[b.g].dank : (DANK[b.k] || DANK_ALLE)[b.i] || DANK_ALLE[0];
+  function dankpost(a) {
+    const g = a.wunsch && a.wunsch.g, stamm = !!STAMM[a.kunde], erst = stamm && !s.post.some(b => b.k === a.kunde);
+    if (a.endlos || !(g || erst || Math.random() < (stamm ? .2 : .06))) return;
+    const l = DANK[a.kunde] || DANK_ALLE, b = { id: s.naechsteId++, k: a.kunde, g: g || '', p: a.p, n: a.n, f: a.f || '', m: a.m || '', i: erst ? 0 : Math.floor(Math.random() * l.length), tag: S.tag(), neu: 1 };
+    s.post.unshift(b); if (s.post.length > 40) s.post.pop(); melde('post', { b });
+  }
+  S.liesPost = () => { for (const b of s.post) b.neu = 0; };
+
+  // ---- Werkstatttier: ein kleiner Roboter aus selbst gedruckten Teilen. Die Farben der Teile werden seine Farben.
+  const TIER = [['anhaenger', 6, 'Ketten und Gelenke'], ['knopf', 4, 'Augen und Knöpfe'], ['haken', 2, 'Gehäuse']];
+  S.tierDa = () => !!(s.tier && !s.tier.teile);
+  S.baueTier = () => { if (s.tier) return 'Dein Werkstatttier gibt es schon.'; s.tier = { teile: TIER.map(([p, n]) => ({ p, n, da: 0, f: '' })), name: '', lieb: 0, fund: '' }; return true; };
+  function tierFertig() { const t = s.tier.teile; gemuetNeu(() => { Object.assign(s.tier, { koerper: t[2].f, augen: t[1].f, kette: t[0].f, name: 'Schräubchen', teile: null }); }); melde('tier'); }
+  S.nenneTier = n => { n = String(n).replace(/[<>"&]/g, '').trim().slice(0, 16); if (!n || !S.tierDa()) return 'Gib deinem Tier einen Namen.'; s.tier.name = n; return true; };
+  S.faerbeTier = (was, f) => { if (!S.tierDa() || !['koerper', 'kette'].includes(was) || (f && !FARBEN[f])) return false; s.tier[was] = f; return true; };
+  // Einmal am echten Tag hat es beim ersten Streicheln etwas gefunden
+  S.streichle = () => { if (!S.tierDa()) return false; s.tier.lieb++; const d = uhrzeit(), h = `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; if (s.tier.fund === h) return true; s.tier.fund = h; s.splitter++; return 'fund'; };
+
   const WUENSCHE = [
     { t: 'Sie stehen das ganze Jahr draußen in der Sonne.', m: ['asa'], tipp: 'Such ein Filament, das wetterfest ist.' },
     { t: 'Sie müssen sich biegen lassen, ohne zu brechen.', m: ['tpu'], tipp: 'Such ein Filament, das flexibel ist.' },
@@ -1344,6 +1425,11 @@
       const m = w.m && w.m.filter(m => PRODUKTE[p].tech === 'pla' && (!PRODUKTE[p].nur || PRODUKTE[p].nur.includes(m)) && l.some(d => S.kannFilament(d, m) === true));
       if (!w.m || m.length) moegl.push([p, i, l, m ? m[0] : PRODUKTE[p].nur ? PRODUKTE[p].nur[0] : null]); }); }
     if (!moegl.length) return;
+    if (s.leben.wunsch && Math.random() < .4) {   // ein besonderer Gast, am liebsten jemand, der noch nie da war
+      const [p, , l] = wahl(moegl), w = Math.min(...Object.keys(GAESTE).map(g => s.gaeste[g] || 0)), g = wahl(Object.keys(GAESTE).filter(g => (s.gaeste[g] || 0) === w)), n = Math.max(2, Math.round(60 * Math.min(...l.map(d => S.tempo(d))) / PRODUKTE[p].zeit)), m = PRODUKTE[p].nur ? PRODUKTE[p].nur[0] : null;
+      const a = { id: s.naechsteId++, p, n, da: 0, kunde: GAESTE[g].n, frist: 1e9, bis: 1e9, f: wahl(Object.keys(FARBEN)), wunsch: { i: -1, g, m: null, pr: null }, lohn: Math.round(Math.max(n * S.grundpreis(p) * S.wert(p, m, 1) * 3, S.proMinute() * 1.5) / 5) * 5, ruf: [6, 10, 16, 24][s.ort] };
+      s.angebote.push(a); melde('gast', { a }); return;
+    }
     const i = wahl([...new Set(moegl.map(x => x[1]))]), [p, , l, m] = wahl(moegl.filter(x => x[1] === i)), w = WUENSCHE[i], k = wahl(Object.keys(STAMM));
     const n = Math.max(2, Math.round(60 * Math.min(...l.map(d => S.tempo(d))) / PRODUKTE[p].zeit));
     const a = { id: s.naechsteId++, p, n, da: 0, kunde: k, frist: 1e9, bis: 1e9, f: wahl(Object.keys(FARBEN)), wunsch: { i, m: w.m || null, pr: w.pr == null ? null : w.pr },
@@ -1541,7 +1627,7 @@
     sek *= RUHE; b *= RUHE; s.geld += b; S.bericht = { sek: sek / RUHE, geld: b, teile: Math.round(s.drucker.reduce((a, d) => a + S.tempo(d) / PRODUKTE[d.produkt].zeit, 0) * sek * .4), team: s.team.length, arme: s.arme.length, kosten: S.tageskosten().summe / TAG * sek }; return b;
   };
 
-  Object.assign(S, { RUHE, TECH, STOFF, FILAMENTE, BAURAUM, PROFILE, UMBAU, GRUND, PRODUKTE, DRUCKER, ORTE, FORSCHUNG, TUEFTEL, PROJEKTSPLITTER, ARM, EINZEL, ROBO, PACKM, LOOK, STAMM, PROJEKTE, ANLASS, TREUE, RIVALEN, TALENTE, STUFEN, EREIGNISSE, INFILL, PREISE, EINST, WOCHE, TEAM, FILIALEN, ZIELE, ZIMMER, GEMUET, DEKO, BOOSTER, PATENTE, MEISTER, ROUTINE, ERFOLGE, FARBEN, PROBE, SERIE, FIGUREN, SELTEN, STERNE, MESSE, TAG, proFiliale: filialProS });
+  Object.assign(S, { RUHE, TECH, STOFF, FILAMENTE, BAURAUM, PROFILE, UMBAU, GRUND, PRODUKTE, DRUCKER, ORTE, FORSCHUNG, TUEFTEL, PROJEKTSPLITTER, ARM, EINZEL, JAHRESZEIT, FESTE, WETTER, GAESTE, TIER, ROBO, PACKM, LOOK, STAMM, PROJEKTE, ANLASS, TREUE, RIVALEN, TALENTE, STUFEN, EREIGNISSE, INFILL, PREISE, EINST, WOCHE, TEAM, FILIALEN, ZIELE, ZIMMER, GEMUET, DEKO, BOOSTER, PATENTE, MEISTER, ROUTINE, ERFOLGE, FARBEN, PROBE, SERIE, FIGUREN, SELTEN, STERNE, MESSE, TAG, proFiliale: filialProS });
   root.Sim = S;
   if (typeof module !== 'undefined') module.exports = S;
 })(typeof window !== 'undefined' ? window : globalThis);

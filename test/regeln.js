@@ -225,3 +225,23 @@ console.log('Regeln Teil 4 ok');
   for (const i of [1, 2]) A.ok(je('g', i) < je('n', i) && je('g', i) > je('n', i) * .6, 'je Teil ' + i); A.ok(je('g', 3) > je('n', 3) * 1.5, 'insgesamt mehr');
   console.log('Regeln Teil 15 ok');
 }
+// Teil 16: Feste, Gäste, Dankespost, Werkstatttier
+{
+  const A = require('assert'), am = (j, m, t) => S.setzeDatum(() => new Date(j, m - 1, t, 12)); S.neu(); let s = S.stand();
+  for (const [j, m, t, f] of [[2026, 12, 31, 'neujahr2027'], [2027, 1, 6, 'neujahr2027'], [2027, 1, 7, ''], [2027, 3, 28, 'ostern2027'], [2026, 4, 5, 'ostern2026'], [2027, 10, 31, 'halloween2027'], [2027, 12, 27, 'weihnacht2027'], [2027, 12, 28, '']]) { am(j, m, t); const x = S.fest(); A.equal(x ? x.id + x.jahr : '', f); A.equal(S.kalender().length, 8); }
+  am(2027, 1, 1); A.equal(S.jahreszeit(), 'winter'); const k = s.kapseln; A.equal(S.nimmPaeckchen(), true); A.equal(typeof S.nimmPaeckchen(), 'string'); A.equal(s.kapseln, k + 1); am(2026, 12, 31); A.equal(typeof S.nimmPaeckchen(), 'string'); am(2027, 12, 31); A.equal(S.paeckchenDa(), true); A.equal(S.festeVon('neujahr'), 1);
+  for (let t = 0; t < 40; t++) { s.t = t * 90; for (const m of [1, 4, 7, 10]) { am(2027, m, 9); A.ok(S.WETTER[S.wetter()]); } } am(2027, 7, 15); A.equal(S.fest(), null);
+  // Tier: Teile werden eingebaut, aber erst nach Aufträgen
+  const dreh = (n, f) => { const d = s.drucker[0]; for (let i = 0; i < n * 5; i++) { S.schritt(.2); s.lager.pla = 9; if (d.fehl) S.repariere(d.id); S.sammle(d.id); f && f(); } };
+  s.bisAngebot = s.bisWunsch = s.bisEreignis = s.bisDrohne = 1e9; s.angebote = []; A.equal(S.tierDa(), false); A.equal(S.streichle(), false); A.equal(S.baueTier(), true); A.equal(typeof S.baueTier(), 'string');
+  const id = s.drucker[0].id, g = S.gemuetPunkte(); for (const [p, f] of [['anhaenger', 'blau'], ['knopf', ''], ['haken', 'rosa']]) { S.setzeProdukt(id, p); S.setzeFarbe(id, f); dreh(150); } A.ok(S.tierDa()); A.equal(s.tier.koerper, 'rosa'); A.equal(s.tier.kette, 'blau'); A.equal(S.gemuetPunkte(), g + 3);
+  const sp = s.splitter; A.equal(S.streichle(), 'fund'); A.equal(S.streichle(), true); A.equal(s.splitter, sp + 1); A.equal(S.nenneTier('<b>Pixel&'), true); A.equal(s.tier.name, 'bPixel'); A.equal(typeof S.nenneTier(' <> '), 'string');
+  // Gäste bestellen nur, was schon druckbar ist, und hinterlassen einen Brief
+  s.stat.auftraege = 5; s.leben.wunsch = 1; let gast = null; for (let i = 0; i < 400 && !gast; i++) { s.angebote = []; s.bisWunsch = 0; S.schritt(.1); gast = s.angebote.find(a => a.wunsch && a.wunsch.g); }
+  A.ok(gast && S.kannProdukt(s.drucker[0], gast.p) === true && S.wunschText(gast).t); s.angebote = [gast]; s.bisWunsch = 1e9; A.equal(S.nimmAn(gast.id), true); gast.n = 2; S.setzeProdukt(id, gast.p); S.setzeFarbe(id, gast.f); const vor = s.post.length; dreh(120);
+  A.equal(s.gaeste[gast.wunsch.g], 1); A.equal(s.post.length, vor + 1); A.ok(s.post[0].neu && S.postText(s.post[0]) === S.GAESTE[gast.wunsch.g].dank); S.liesPost(); A.ok(!s.post[0].neu);
+  // Erste Lieferung an Stammkunden bringt immer Post. Was im Stand liegt, verträgt auch die Prüfung fremder Dateien.
+  s.auftraege = [{ id: 950, p: gast.p, n: 1, da: 0, kunde: 'Theater am Kanal', rest: 1e6, frist: 1e6, lohn: 9, ruf: 1 }]; dreh(40); A.equal(s.post[0].k, 'Theater am Kanal'); A.ok(!/[<>&]/.test(JSON.stringify([s.post, s.tier, s.gaeste, s.feste])));
+  const alt = JSON.parse(JSON.stringify(s)); for (const x of ['post', 'gaeste', 'feste', 'tier']) delete alt[x]; S.lade(alt); s = S.stand(); S.schritt(30); A.deepEqual(s.post, []); A.equal(s.tier, null); S.setzeDatum();
+  console.log('Regeln Teil 16 ok');
+}
