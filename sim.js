@@ -259,6 +259,11 @@
     { id: 'c3', n: 'Gut gepflegt',       info: 'Mach 50-mal Wartung',             max: 50,    wert: s => s.leben.wartung },
     { id: 'c4', n: 'Kein Ende in Sicht', info: 'Schaffe Endlosauftrag Stufe 10', max: 10,    wert: s => s.leben.endlos },
     { id: 'c5', n: 'Wochenheld',         info: 'Schaffe alle Ziele einer Woche', max: 1,     wert: s => s.leben.wochen },
+    { id: 'v1', n: 'Handschlag',         info: 'Erfülle 5 Firmenverträge',       max: 5,     wert: s => s.leben.vertraege },
+    { id: 'v2', n: 'Lieblingsdruckerei', info: 'Bring einen Stammkunden auf Treuestufe 5', max: 5, wert: s => s.leben.treu },
+    { id: 'v3', n: 'Krisenfest',         info: 'Entscheide 25 Ereignisse',       max: 25,    wert: s => s.leben.ereignisse },
+    { id: 'v4', n: 'Platzhirsch',        info: 'Übernimm einen Rivalen',         max: 1,     wert: s => s.leben.gekauft },
+    { id: 'v5', n: 'Alter Hase',         info: 'Bring jemanden im Team auf Stufe 5', max: 5, wert: s => Math.max(0, ...s.team.map(S.teamStufe)) },
     { id: 'x1', n: 'Messegold',          info: 'Hol Gold auf der Maker-Messe',  max: 1,     wert: s => s.leben.gold },
   ];
 
@@ -288,6 +293,43 @@
   ];
   const KUNDEN = ['Café Lötkolben', 'Baumarkt Nord', 'Spieleladen Würfelglück', 'Stadtgärtnerei', 'Praxis Dr. Zahn', 'Fahrradladen Kette',
     'Modellbauclub', 'Theater am Kanal', 'Robotik AG', 'Zirkus Fantasto', 'Werft Blohm', 'Institut für Raumfahrt'];
+  // Stammkunden: wer, was sie am liebsten bestellen und was sie dazu sagen. Namen stehen auch in KUNDEN.
+  const STAMM = {
+    'Café Lötkolben': { wer: 'Mira', mag: ['topf', 'vase', 'lampe'], satz: 'Auf jeden Tisch gehört etwas Gedrucktes.' },
+    'Spieleladen Würfelglück': { wer: 'Jonas', mag: ['drache', 'dame', 'turm', 'figur'], satz: 'Meine Spielrunde wartet schon.' },
+    'Stadtgärtnerei': { wer: 'Frau Özdemir', mag: ['topf', 'vase'], satz: 'Die Setzlinge wachsen schneller als du druckst.' },
+    'Fahrradladen Kette': { wer: 'Toni', mag: ['anhaenger', 'halter', 'helm'], satz: 'Hauptsache, es hält.' },
+    'Modellbauclub': { wer: 'Herr Lindner', mag: ['rakete', 'drache', 'zahnrad', 'drohne'], satz: 'Maßstab ist Ehrensache.' },
+    'Theater am Kanal': { wer: 'Selin', mag: ['helm', 'lampe', 'ring'], satz: 'Premiere ist am Freitag!' },
+    'Praxis Dr. Zahn': { wer: 'Dr. Zahn', mag: ['schiene', 'prothese', 'gelenk'], satz: 'Passgenau, bitte.' },
+    'Zirkus Fantasto': { wer: 'Direktor Pavel', mag: ['rakete', 'helm', 'kristall'], satz: 'Es muss funkeln!' },
+  };
+  const TREUE = [2, 5, 10, 18, 30];            // erfüllte Aufträge je Treuestufe, jede bringt 5 % mehr Lohn
+  const FIRMEN = ['Nordwerk Maschinenbau', 'Kranich Logistik', 'Helix Medizintechnik', 'Solaris Energie', 'Brücker Bahntechnik', 'Atlas Raumfahrt'];
+  const RIVALEN = [{ n: 'Druckfix', farbe: '#2f6fd6', ziel: .3 }, { n: 'Schichtwerk', farbe: '#8a4fd0', ziel: .45 }, { n: 'PolyGigant', farbe: '#d93a3a', ziel: .7 }];
+  const NAMEN = ['Alex', 'Kim', 'Robin', 'Sascha', 'Noa', 'Jona', 'Mika', 'Luca', 'Toni', 'Charlie', 'Sam', 'Bo', 'Nika', 'Eike', 'Jule', 'Emre', 'Lena', 'Yusuf', 'Ida', 'Pavel', 'Mei', 'Oskar', 'Zoe', 'Ben'];
+  const TALENTE = {
+    flink:   { n: 'Flink', info: '20 % schneller' },
+    sparsam: { n: 'Genügsam', info: 'halber Lohn' },
+    lernt:   { n: 'Wissbegierig', info: 'sammelt doppelt so viel Erfahrung' },
+    stark:   { n: 'Kräftig', info: 'trägt 8 Teile mehr', nur: 'pack' },
+    retter:  { n: 'Retter', info: 'rettet jeden zweiten Fehldruck', nur: 'tech' },
+    charme:  { n: 'Charmant', info: '10 % mehr Ruf aus Aufträgen', nur: 'buero' },
+  };
+  const STUFEN = [60, 200, 500, 1200, 3000];   // Erfahrung je Stufe, jede macht 8 % schneller
+  // Ereignisse: Entscheidungen mit Folgen. k = Kosten als Anteil an den Einnahmen je Minute. Die letzte Wahl gilt, wenn niemand entscheidet.
+  const EREIGNISSE = {
+    strom:    { n: 'Stromausfall', x: 'In der ganzen Straße ist der Strom weg.', wahl: [{ t: 'Notstrom mieten', k: .5, i: 'Alles läuft weiter.' }, { t: 'Abwarten', i: 'Alle Drucker stehen 20 Sekunden.' }] },
+    viral:    { n: 'Viraler Trend', x: 'Ein Video mit deinem Produkt „{p}“ geht gerade um die Welt.', wahl: [{ t: 'Werbung schalten', k: .8, i: '60 % mehr für dieses Produkt, zweieinhalb Minuten lang.' }, { t: 'Einfach freuen', i: '60 % mehr, eine Minute lang.' }] },
+    star:     { n: 'Influencer fragt an', x: 'Jemand mit vielen Fans möchte deine Teile geschenkt haben und dafür über dich berichten.', wahl: [{ t: 'Paket schicken', k: .4, i: 'Bringt sicher Ruf.' }, { t: 'Absagen', i: 'Nichts passiert.' }] },
+    posten:   { n: 'Restposten', x: 'Ein Händler räumt sein Lager und bietet dir {m} zum halben Preis an.', wahl: [{ t: 'Lager füllen', lager: true, i: 'Füllt dein Lager zum halben Preis, so weit das Geld reicht.' }, { t: 'Nein danke', i: 'Nichts passiert.' }] },
+    steuer:   { n: 'Steuerprüfung', x: 'Das Finanzamt möchte deine Bücher sehen.', wahl: [{ t: 'Beratung bezahlen', k: .6, i: 'Die Prüfung geht sicher gut aus.' }, { t: 'Selbst machen', i: 'Halb so wild oder richtig teuer: Die Chance steht eins zu eins.' }] },
+    feucht:   { n: 'Gewitterluft', x: 'Draußen gießt es, und die Feuchtigkeit zieht ins Filament.', wahl: [{ t: 'Entfeuchter mieten', k: .4, i: 'Nichts passiert.' }, { t: 'Fenster zu und hoffen', i: 'Eine Minute lang 12 % mehr Fehldrucke bei Filamentdruckern.' }] },
+    schule:   { n: 'Schulklasse zu Besuch', x: 'Eine Klasse möchte sehen, wie 3D-Druck funktioniert.', wahl: [{ t: 'Führung geben', i: 'Bringt Ruf, aber dein Team steht 20 Sekunden.' }, { t: 'Heute nicht', i: 'Nichts passiert.' }] },
+    abwerben: { n: 'Abwerbeversuch', x: '{r} bietet {w} einen neuen Job an.', wahl: [{ t: 'Bonus zahlen', k: .7, i: 'Bleibt und lernt dazu.' }, { t: 'Ziehen lassen', i: 'Du verlierst diese Person.' }] },
+    kampf:    { n: 'Preiskampf', x: '{r} verkauft „{p}“ plötzlich unter Wert.', wahl: [{ t: 'Gegenwerbung', k: .8, i: 'Deine Kundschaft bleibt dir treu.' }, { t: 'Auf Qualität setzen', i: 'Klappt jedes zweite Mal und bringt dann Ruf.' }, { t: 'Aussitzen', i: 'Dieses Produkt bringt 90 Sekunden lang 30 % weniger.' }] },
+    praktikum: { n: 'Praktikum', x: '{w} möchte einen Tag lang mithelfen.', wahl: [{ t: 'An die Drucker', i: 'Alle Drucker werden gepflegt, aber ein Druck geht schief.' }, { t: 'Zu den Kunden', i: 'Bringt etwas Ruf.' }] },
+  };
   const TAG = 90;
 
   const S = {};               // öffentliche Schnittstelle
@@ -303,8 +345,9 @@
       f: {}, lager: jeStoff(m => m === 'pla' ? 2 : 0), kurs: jeStoff(() => 1),
       nachfrage: {}, trend: null, drucker: [neuerDrucker('mini', 4, 1)], team: [], angebote: [], auftraege: [], bisAngebot: 25,
       stat: { teile: 0, umsatz: 0, auftraege: 0, fehl: 0 }, kasse: [], zuletzt: Date.now(),
-      leben: { teile: 0, auftraege: 0, gross: 0, umsatz: 0, hand: 0, fix: 0, drohnen: 0, aufgaben: 0, silber: 0, gold: 0, fein: 0, vollgas: 0, umbau: 0, arm: 0, bunt: 0, recycelt: 0, wartung: 0, endlos: 0, wochen: 0 }, arme: [],
-      hart: 0, hartEcht: 0, minus: 0, einst: 0, preise: {}, endlos: 1, endlosPause: 0, imp: 0, woche: null, filamente: {},
+      leben: { teile: 0, auftraege: 0, gross: 0, umsatz: 0, hand: 0, fix: 0, drohnen: 0, aufgaben: 0, silber: 0, gold: 0, fein: 0, vollgas: 0, umbau: 0, arm: 0, bunt: 0, recycelt: 0, wartung: 0, endlos: 0, wochen: 0, vertraege: 0, ereignisse: 0, treu: 0, gekauft: 0 }, arme: [],
+      hart: 0, hartEcht: 0, minus: 0, einst: 0, preise: {}, endlos: 1, endlosPause: 0, imp: 0, woche: null,
+      stamm: {}, vertraege: [], vertragAngebote: [], bisVertrag: 30, rivalen: RIVALEN.map((r, i) => ({ i, kraft: 40 * (i + 1) })), gekauft: 0, ereignis: null, bisEreignis: 200, still: 0, teamPause: 0, feuchtZeit: 0, kampf: null, filamente: {},
       verkauft: {}, erfolge: {}, deko: {}, booster: { tempo: 1, preis: 0, team: 0 }, aktiv: {}, aufgaben: [], drohne: null, bisDrohne: 75,
       geschenk: { tag: '', n: 0 }, pat: {}, patente: 0, neu: 0,
       farben: {}, probe: {}, entdeckt: {}, vorlieben: {}, figuren: {}, splitter: 0, kapseln: 1, sterne: {}, messe: null,
@@ -324,7 +367,7 @@
     if (!d.leben) Object.assign(neu.leben, { teile: s.stat.teile, auftraege: s.stat.auftraege, umsatz: s.stat.umsatz });   // Stand aus der ersten Version
     s.drucker.forEach(x => { x.st = x.st || 1; if (x.profil == null) Object.assign(x, { profil: 1, gh: 0, hz: 0, dh: 0, fil: DRUCKER[x.art].tech === 'pla' ? 'pla' : null }); });
     s.drucker.forEach(x => { for (const k in EINZEL) if (x[k] == null) x[k] = EINZEL[k]; });
-    s.team.forEach(w => { w.ziel = null; w.weg = []; });
+    s.team.forEach(w => { w.ziel = null; w.weg = []; if (!w.name) person(w); });
     return s;
   };
   S.stand = () => s;
@@ -386,6 +429,7 @@
     if (d.stu) r.haftung *= .35;
     if (d.fil) { r.tempo += Math.max(0, d.mm - 1) * .3; if (s.einst === 2) { const ab = Math.abs(d.dt - S.besteTemp(d, pr)); r.temp = ab * .006; if (!ab) r.haftung *= .8; } }
     if (s.hart) r.haftung *= 1.3;
+    if (s.feuchtZeit > 0 && F) r.feucht += .12;
     if (F) { r.warping = .28 * Math.max(0, F.raum - S.bauraum(d)); r.feucht = F.feucht * (1 - lv('trocken') / 3); r.duese = F.hart && !S.gehaertet(d) ? .15 : 0; }
     return r;
   };
@@ -407,15 +451,15 @@
   S.lagerMax = () => ORTE[s.ort].lager;
   S.produktFrei = p => p === 'anhaenger' || FORSCHUNG.some(f => (f.produkt === p || (f.mit && f.mit.includes(p))) && lv(f.id));
   S.druckerFrei = a => a === 'mini' || FORSCHUNG.some(f => f.drucker === a && lv(f.id));
-  S.grundpreis = p => PRODUKTE[p].preis * (1 + .12 * lv('finish')) * (1 + .04 * S.meister(p)) * (1 + bonus('preis') + S.erfolgBonus()) * (1 + .15 * pat('preis')) * (1 + farbBonus(p)) * (s.hart ? .88 : 1);
+  S.grundpreis = p => PRODUKTE[p].preis * (1 + .12 * lv('finish')) * (1 + .04 * S.meister(p)) * (1 + bonus('preis') + S.erfolgBonus()) * (1 + .15 * pat('preis')) * (1 + farbBonus(p)) * (s.hart ? .88 : 1) * (1 + .03 * s.gekauft) * (S.anteil() >= .5 ? 1.05 : 1);
   S.preisStufe = p => s.preise[p] == null ? 1 : s.preise[p];
-  S.stueckpreis = (p, m, pr, x) => S.zusatzWert(x) * PREISE[S.preisStufe(p)].preis * S.wert(p, m, pr) * S.grundpreis(p) * s.nachfrage[p] * (s.trend && s.trend.p === p ? 1.6 : 1) * (s.aktiv.preis ? 1.5 : 1);
+  S.stueckpreis = (p, m, pr, x) => S.zusatzWert(x) * PREISE[S.preisStufe(p)].preis * S.wert(p, m, pr) * S.grundpreis(p) * s.nachfrage[p] * (s.trend && s.trend.p === p ? 1.6 : 1) * (s.kampf && s.kampf.p === p ? .7 : 1) * (s.aktiv.preis ? 1.5 : 1);
   S.kgPreis = m => STOFF[m].preis * s.kurs[m];
   S.forschPreis = f => Math.round(f.preis * Math.pow(f.mal || 1, f.max ? lv(f.id) : 0) / 10) * 10;
   S.teamPreis = a => Math.round(TEAM[a].preis * Math.pow(TEAM[a].mal, s.team.filter(w => w.art === a).length) / 10) * 10;
   S.lohn = a => TEAM[a].lohn * [1, 1.6, 4, 12][s.ort];
   S.tageskosten = () => {
-    const strom = s.drucker.reduce((a, d) => a + S.strom(d), s.arme.length * ARM.strom), lohn = s.team.reduce((a, w) => a + S.lohn(w.art), 0);
+    const strom = s.drucker.reduce((a, d) => a + S.strom(d), s.arme.length * ARM.strom), lohn = s.team.reduce((a, w) => a + S.lohn(w.art) * (hat(w, 'sparsam') ? .5 : 1), 0);
     const h = s.hart ? 1.6 : 1, miete = ORTE[s.ort].miete * h;
     return { miete, strom: strom * h, lohn: lohn * h, summe: miete + (strom + lohn) * h };
   };
@@ -456,7 +500,7 @@
     if (FILAMENTE[m]) s.filamente[m] = (s.filamente[m] || 0) + n;
     if (pr === 0) s.leben.fein += n; else if (pr === 3) s.leben.vollgas += n;
     if (zus && zus.includes('b')) s.leben.bunt += n;
-    let summe = 0, imAuftrag = 0;
+    let summe = 0, imAuftrag = 0, v;
     const vorher = S.meister(p);
     s.verkauft[p] = (s.verkauft[p] || 0) + n; s.leben.teile += n; zaehle('teile', n, p);
     const fa = s.farben[p], fk = p + ':' + fa;
@@ -469,10 +513,11 @@
         if (a.da >= a.n) {
           s.auftraege.splice(s.auftraege.indexOf(a), 1);
           if (a.endlos) endlosFertig(a);
-          einnahme(a.lohn); s.ruf += a.ruf; s.stat.auftraege++; s.leben.auftraege++; if (a.gross) s.leben.gross++; zaehle('auftrag', 1);
+          einnahme(a.lohn); s.ruf += a.ruf; s.stat.auftraege++; s.leben.auftraege++; if (STAMM[a.kunde]) { const t = S.treue(a.kunde); s.stamm[a.kunde] = (s.stamm[a.kunde] || 0) + 1; const t2 = S.treue(a.kunde); if (t2 > t) { s.leben.treu = Math.max(s.leben.treu, t2); melde('treue', { k: a.kunde, t: t2 }); } } if (a.gross) s.leben.gross++; zaehle('auftrag', 1);
           melde('auftragFertig', { a });
         }
-      } else {
+      } else if ((v = s.vertraege.find(v => v.p === p && v.da < v.n))) { v.da++; imAuftrag++; }
+      else {
         summe += S.stueckpreis(p, m, pr, zus);
         const kap = PRODUKTE[p].markt * ORTE[s.ort].markt * (1 + .4 * lv('marke')) * (1 + bonus('markt'));
         s.nachfrage[p] = Math.max(.3, s.nachfrage[p] - .5 * ERHOLUNG / kap * PREISE[S.preisStufe(p)].druck);
@@ -616,6 +661,83 @@
     const g = kostet(S.impPreis()); if (g !== true) return g;
     s.geld -= S.impPreis(); s.imp++; melde('erweitert', { n: s.imp });
     return true;
+  };
+  // ---- Team: Namen, Erfahrung, Talente
+  const hat = (w, t) => w.tal && w.tal.includes(t);
+  function person(w) { const da = s.team.map(x => x.name), frei = NAMEN.filter(n => !da.includes(n)); w.name = wahl(frei.length ? frei : NAMEN); w.ep = 0; w.tal = [wahl(talenteFuer(w))]; }
+  const talenteFuer = w => Object.keys(TALENTE).filter(t => !hat(w, t) && (!TALENTE[t].nur || TALENTE[t].nur === w.art));
+  S.talenteFuer = talenteFuer;
+  S.teamStufe = w => { let i = 0; while (i < STUFEN.length && w.ep >= STUFEN[i]) i++; return i; };
+  S.punkte = w => (S.teamStufe(w) >= 2 ? 1 : 0) + (S.teamStufe(w) >= 4 ? 1 : 0) + 1 - w.tal.length;   // noch wählbare Talente
+  const lerne = (w, n) => { const v = S.teamStufe(w); w.ep += n * (hat(w, 'lernt') ? 2 : 1); if (S.teamStufe(w) > v) melde('teamStufe', { w, st: S.teamStufe(w) }); };
+  const teamTempo = w => (1 + .08 * S.teamStufe(w)) * (hat(w, 'flink') ? 1.2 : 1);
+  S.lerneTalent = (id, t) => { const w = s.team.find(w => w.id === id); if (!w || S.punkte(w) < 1 || !talenteFuer(w).includes(t)) return 'Dieses Talent geht gerade nicht.'; w.tal.push(t); return true; };
+  S.entlassePerson = id => { const w = s.team.find(w => w.id === id); if (!w) return 'Da ist niemand.'; liefere(w); s.team.splice(s.team.indexOf(w), 1); return true; };
+  // ---- Stammkunden
+  S.treue = k => { const n = s.stamm[k] || 0; let i = 0; while (i < TREUE.length && n >= TREUE[i]) i++; return i; };
+  // ---- Firmenverträge: jeden Tag eine feste Menge, ab der Halle
+  S.vertragMax = () => s.ort < 2 ? 0 : s.ort;
+  const rateFuer = (p, m) => s.drucker.filter(d => S.kannProdukt(d, p) === true && (!m || S.kannFilament(d, m) === true)).reduce((a, d) => a + S.tempo(d), 0) / PRODUKTE[p].zeit;
+  function neuerVertrag() {
+    const l = [...new Set(s.drucker.map(d => d.produkt))].filter(S.produktFrei); if (!l.length) return;
+    const p = wahl(l), rate = rateFuer(p), n = Math.max(5, Math.round(rate * TAG * rnd(.12, .25))), tage = 3 + Math.floor(Math.random() * 4);
+    const lohn = Math.round(n * S.grundpreis(p) * S.wert(p, PRODUKTE[p].nur && PRODUKTE[p].nur[0]) * rnd(1.25, 1.5) / 5) * 5;
+    s.vertragAngebote.push({ id: s.naechsteId++, firma: wahl(FIRMEN), p, n, da: 0, tage, rest: tage, patzer: 0, lohn, ruf: 4 + 3 * s.ort, bis: 2 * TAG });
+    if (s.vertragAngebote.length > 2) s.vertragAngebote.shift();
+    melde('vertragAngebot', {});
+  }
+  S.nimmVertrag = id => {
+    const v = s.vertragAngebote.find(v => v.id === id); if (!v) return 'Dieser Vertrag ist nicht mehr zu haben.';
+    if (s.vertraege.length >= S.vertragMax()) return `Mehr als ${S.vertragMax()} Verträge gleichzeitig schaffst du hier nicht.`;
+    s.vertragAngebote.splice(s.vertragAngebote.indexOf(v), 1); v.neu = 1; s.vertraege.push(v); return true;
+  };
+  function vertragsTag() {
+    for (const v of [...s.vertraege]) {
+      if (v.neu && v.da < v.n) { v.neu = 0; continue; }       // der angebrochene erste Tag zählt nur, wenn er geschafft ist
+      const gut = v.da >= v.n; v.neu = 0; v.rest--;
+      einnahme(gut ? v.lohn : Math.round(v.lohn * v.da / v.n * .5)); if (!gut) v.patzer++;
+      v.da = 0;
+      if (v.patzer > 1) { s.vertraege.splice(s.vertraege.indexOf(v), 1); s.ruf = Math.max(0, s.ruf - v.ruf); melde('vertragWeg', { v }); }
+      else if (v.rest <= 0) { s.vertraege.splice(s.vertraege.indexOf(v), 1); const b = v.lohn * v.tage * .3; einnahme(b); s.ruf += v.ruf; s.leben.vertraege++; melde('vertragFertig', { v, b }); }
+      else melde('vertragTag', { v, gut });
+    }
+  }
+  // ---- Rivalen: Umsatz je Minute, zieht dir hinterher. Anteil = dein Umsatz am ganzen Markt
+  S.anteil = () => { const ich = s.ich || 0, r = s.rivalen.reduce((a, r) => a + r.kraft, 0); return ich / (ich + r || 1); };
+  S.rivalPreis = r => Math.max(5e6, r.kraft * 25) * (1 + .5 * s.gekauft);
+  S.uebernimm = i => {
+    const r = s.rivalen.find(r => r.i === i); if (!r) return 'Diesen Rivalen gibt es nicht mehr.';
+    if (s.ort < 3) return 'Übernahmen gehen erst ab der Fabrik.';
+    const g = kostet(S.rivalPreis(r)); if (g !== true) return g;
+    s.geld -= S.rivalPreis(r); s.gekauft++; s.leben.gekauft++; melde('uebernommen', { n: S.rivalName(r) });
+    r.gen = (r.gen || 1) + 1; r.kraft *= .25; return true;       // nach einer Weile tritt ein Nachfolger an
+  };
+  S.rivalName = r => RIVALEN[r.i].n + (r.gen > 1 ? ' ' + r.gen : '');
+  // ---- Ereignisse
+  S.ereignisPreis = o => o.lager ? 0 : o.k ? Math.round(Math.max(40, S.proMinute() * o.k * .6) / 10) * 10 : 0;
+  S.ereignisText = e => { const E = EREIGNISSE[e.id]; return E.x.replace('{p}', e.p && PRODUKTE[e.p].n).replace('{m}', e.m && STOFF[e.m].n).replace('{r}', e.r).replace('{w}', e.w); };
+  function neuesEreignis() {
+    const moeglich = Object.keys(EREIGNISSE).filter(id => id === 'abwerben' ? s.team.length > 2 : id === 'schule' ? s.team.length : id === 'kampf' ? s.ort > 0 : id === 'feucht' ? s.drucker.some(d => d.fil) && lv('trocken') < 3 : true);
+    const id = wahl(moeglich), x = wahl(s.team.filter(w => w.art !== 'buero')), d = wahl(s.drucker);
+    s.ereignis = { id, rest: 45, p: d.produkt, m: S.stoff(d), r: S.rivalName(wahl(s.rivalen)), w: id === 'praktikum' ? wahl(NAMEN) : x && x.name, wid: x && x.id };
+    melde('ereignis', { e: s.ereignis });
+  }
+  S.entscheide = (i, selbst) => {
+    const e = s.ereignis; if (!e) return 'Das hat sich schon erledigt.';
+    const E = EREIGNISSE[e.id], o = E.wahl[i], p = S.ereignisPreis(o), g = kostet(p); if (g !== true) return g;
+    s.geld -= p; s.ereignis = null; s.leben.ereignisse += selbst ? 1 : 0;
+    const ruf = Math.round((3 + 3 * s.ort) * (1 + bonus('ruf'))), eins = i === 0; let t = o.i;
+    if (e.id === 'strom' && !eins) s.still = 20;
+    if (e.id === 'viral') s.trend = { p: e.p, rest: eins ? 150 : 60 };
+    if (e.id === 'star' && eins) { s.ruf += ruf * 2; t = `+${ruf * 2} Ruf durch das Video.`; }
+    if (e.id === 'posten' && eins) { const kg = Math.min(S.lagerMax() - s.lager[e.m], Math.max(0, s.geld) / (S.kgPreis(e.m) / 2)); s.geld -= kg * S.kgPreis(e.m) / 2; s.lager[e.m] += kg; t = `${Math.round(kg)} kg ${STOFF[e.m].n} zum halben Preis gekauft.`; }
+    if (e.id === 'steuer' && !eins) { if (Math.random() < .5) t = 'Alles in Ordnung, die Prüfung ist vorbei.'; else { const b = Math.min(s.geld, Math.round(Math.max(60, S.proMinute() * 1.5))); s.geld -= b; t = 'Nachzahlung fällig.'; melde('ereignisGeld', { b: -b }); } }
+    if (e.id === 'feucht' && !eins) s.feuchtZeit = 60;
+    if (e.id === 'schule' && eins) { s.ruf += ruf; s.teamPause = 20; t = `+${ruf} Ruf, die Klasse ist begeistert.`; }
+    if (e.id === 'abwerben') { const w = s.team.find(w => w.id === e.wid); if (w) { if (eins) lerne(w, 60); else S.entlassePerson(w.id); } t = eins ? `${e.w} bleibt und lernt dazu.` : `${e.w} wechselt zu ${e.r}.`; }
+    if (e.id === 'kampf') { if (i === 2 || (i === 1 && Math.random() < .5)) { s.kampf = { p: e.p, rest: 90 }; t = `${PRODUKTE[e.p].n} bringt 90 Sekunden lang weniger.`; } else if (i === 1) { s.ruf += ruf; t = `+${ruf} Ruf: Qualität überzeugt.`; } }
+    if (e.id === 'praktikum') { if (eins) { s.drucker.forEach(d => { d.zust = Math.min(1, d.zust + .3); }); const d = wahl(s.drucker.filter(d => d.laeuft && !d.fehl)); if (d) d.fehlBei = Math.max(.01, d.fort); } else { s.ruf += ruf; t = `+${ruf} Ruf, die Kundschaft ist begeistert.`; } }
+    melde('entschieden', { t, selbst, n: E.n }); return true;
   };
   // ---- Endlosaufträge: ab der Fabrik, jede Stufe größer und knapper
   function neuerEndlos() {
@@ -805,6 +927,7 @@
     s.geld -= p;
     const r = S.raum();
     s.team.push({ id: s.naechsteId++, art, x: r.dock.x, z: r.dock.z + .2, weg: [], ziel: null, last: {}, t: 0 });
+    person(s.team[s.team.length - 1]);
     return true;
   };
   S.entlasse = art => {
@@ -844,17 +967,20 @@
 
   function neuesAngebot() {
     const techs = new Set(s.drucker.map(d => DRUCKER[d.art].tech));
-    const p = wahl(Object.keys(PRODUKTE).filter(p => techs.has(PRODUKTE[p].tech) && s.drucker.some(d => S.kannProdukt(d, p) === true)));
+    const kann = Object.keys(PRODUKTE).filter(p => techs.has(PRODUKTE[p].tech) && s.drucker.some(d => S.kannProdukt(d, p) === true));
+    const k = wahl(KUNDEN), st = STAMM[k], lieb = st ? kann.filter(p => st.mag.includes(p)) : [], treu = S.treue(k), p = lieb.length && Math.random() < .5 + .1 * treu ? wahl(lieb) : wahl(kann);
     // Manche Kunden wollen ein bestimmtes Filament und zahlen dafür
     const sicher = PRODUKTE[p].tech === 'pla' ? Object.keys(FILAMENTE).filter(m => (!PRODUKTE[p].nur || PRODUKTE[p].nur.includes(m)) && s.drucker.some(d => S.kannFilament(d, m) === true && S.bauraum(d) >= FILAMENTE[m].raum)) : [];
     const m = sicher.length > 1 && Math.random() < .5 ? wahl(sicher) : null, fm = m || (PRODUKTE[p].nur && PRODUKTE[p].nur[0]);
     const rate = s.drucker.filter(d => S.kannProdukt(d, p) === true && (!fm || S.kannFilament(d, fm) === true)).reduce((a, d) => a + S.tempo(d), 0) / PRODUKTE[p].zeit;
     const n = Math.max(3, Math.round(rate * rnd(25, 60)));
-    const a = { id: s.naechsteId++, p, n, da: 0, kunde: wahl(KUNDEN), frist: Math.round((n / rate * 2 + 60) / 10) * 10, bis: 100,
+    const a = { id: s.naechsteId++, p, n, da: 0, kunde: k, frist: Math.round((n / rate * 2 + 60) / 10) * 10, bis: 100,
       lohn: Math.round(n * S.grundpreis(p) * S.wert(p, fm) * rnd(1.5, 2) / 5) * 5, ruf: [3, 5, 8, 12][s.ort] + Math.round(rnd(0, 2)) };
     if (m) { a.m = m; a.ruf += 1 + s.ort; }
     a.ruf = Math.round(a.ruf * (1 + bonus('ruf') + .2 * pat('ruf')));
     if (s.ort && Math.random() < .16) { a.gross = true; a.n = Math.round(a.n * 2.2); a.lohn = Math.round(a.lohn * 3.6 / 5) * 5; a.ruf *= 3; a.frist = Math.round(a.frist * 1.9 / 10) * 10; }
+    if (treu) a.lohn = Math.round(a.lohn * (1 + .05 * treu) / 5) * 5;
+    if (s.team.some(w => w.art === 'buero' && hat(w, 'charme'))) a.ruf = Math.round(a.ruf * 1.1);
     s.angebote.push(a);
     melde('angebot', { a });
   }
@@ -871,7 +997,7 @@
   }
   function arbeite(w, dt) {
     if (w.weg.length) {
-      let rest = dt * 3 * (w.art === 'pack' ? 1 + .15 * lv('wagen') : 1.2) * (1 + bonus('team')) * (s.aktiv.team ? 2 : 1);
+      let rest = dt * 3 * (w.art === 'pack' ? 1 + .15 * lv('wagen') : 1.2) * (1 + bonus('team')) * (s.aktiv.team ? 2 : 1) * teamTempo(w);
       while (rest > 0 && w.weg.length) {
         const [x, z] = w.weg[0], dx = x - w.x, dz = z - w.z, l = Math.hypot(dx, dz);
         if (l <= rest) { w.x = x; w.z = z; w.weg.shift(); rest -= l; }
@@ -883,8 +1009,8 @@
     const d = w.ziel && s.drucker.find(d => d.id === w.ziel);
     const vergeben = new Set(s.team.map(x => x !== w && x.ziel).filter(Boolean));
     if (w.art === 'pack') {
-      const max = 10 + 8 * lv('wagen');
-      if (w.ziel === 'dock') { liefere(w); w.ziel = null; w.t = .3; return; }
+      const max = 10 + 8 * lv('wagen') + (hat(w, 'stark') ? 8 : 0);
+      if (w.ziel === 'dock') { lerne(w, 1 + traegt(w) / 10); liefere(w); w.ziel = null; w.t = .3; return; }
       if (d) {
         const n = Math.min(d.aus, max - traegt(w));
         if (n > 0) { d.aus -= n; w.last[stapel(d)] = (w.last[stapel(d)] || 0) + n; w.t = .35; w.dir = Math.PI; }
@@ -897,12 +1023,12 @@
     } else if (w.art === 'buero') {
       w.t = 2;
       const a = s.auftraege.filter(a => !a.endlos).length < 3 && s.angebote.filter(a => s.drucker.some(d => d.produkt === a.p && (!a.m || a.m === d.fil))).sort((a, b) => b.ruf - a.ruf)[0];
-      if (a) { S.nimmAn(a.id); melde('disponent', { a }); }
+      if (a) { S.nimmAn(a.id); lerne(w, 12); melde('disponent', { a }); }
     } else {
       if (d) {
         if (d.fehl && !w.schraubt) { w.schraubt = true; w.t = 2; w.dir = Math.PI; return; }
         if (!d.fehl && d.zust < .5 && !w.schraubt) { w.schraubt = true; w.t = 2; w.dir = Math.PI; return; }
-        if (d.fehl) S.repariere(d.id); else if (d.zust < .5) S.warte(d.id);
+        lerne(w, 4); if (d.fehl) { if (hat(w, 'retter') && Math.random() < .5) S.rette(d.id); else S.repariere(d.id); } else if (d.zust < .5) S.warte(d.id);
         w.schraubt = false; w.ziel = null; return;
       }
       w.ziel = null; w.schraubt = false;
@@ -920,7 +1046,8 @@
     const tagVorher = S.tag();
     s.t += dt;
     const ablage = S.ablage();
-    for (const d of s.drucker) {
+    if (s.still > 0) s.still -= dt;
+    for (const d of s.still > 0 ? [] : s.drucker) {
       if (d.fehl) continue;
       const p = PRODUKTE[d.produkt];
       if (!d.laeuft) {
@@ -937,7 +1064,16 @@
       else if (d.fort >= 1) { d.fort = 1; d.laeuft = false; d.aus++; melde('fertig', { d }); }
     }
     for (const g of s.arme) greife(g, dt);
-    for (const w of s.team) arbeite(w, dt);
+    if (s.teamPause > 0) s.teamPause -= dt; else for (const w of s.team) arbeite(w, dt);
+    if (s.feuchtZeit > 0) s.feuchtZeit -= dt;
+    if (s.kampf && (s.kampf.rest -= dt) <= 0) s.kampf = null;
+    if (s.ereignis) { if ((s.ereignis.rest -= dt) <= 0) S.entscheide(EREIGNISSE[s.ereignis.id].wahl.length - 1); }
+    else if (s.stat.teile > 40 && (s.bisEreignis -= dt) <= 0) { s.bisEreignis = rnd(150, 260); neuesEreignis(); }
+    s.ich = (s.ich || 0) + (S.proMinute() - (s.ich || 0)) * Math.min(1, dt / 30);
+    for (const r of s.rivalen) r.kraft += (Math.max(30 * (r.i + 1), s.ich * RIVALEN[r.i].ziel * (1 + .2 * Math.sin(s.t / 170 + r.i * 2))) - r.kraft) * dt / 400;
+    for (const v of s.vertragAngebote) v.bis -= dt;
+    s.vertragAngebote = s.vertragAngebote.filter(v => v.bis > 0);
+    if (S.vertragMax() && (s.bisVertrag -= dt) <= 0) { s.bisVertrag = rnd(70, 130); neuerVertrag(); }
     for (const p in s.nachfrage) s.nachfrage[p] += (1 - s.nachfrage[p]) * ERHOLUNG * dt;
     if (s.filialen) einnahme(S.filialProS() * dt);
     for (const b in s.aktiv) if ((s.aktiv[b] -= dt) <= 0) delete s.aktiv[b];
@@ -958,7 +1094,7 @@
       STERNE.forEach((l, o) => { if (o <= s.ort) l.forEach((z, i) => { const k = o + '_' + i; if (!s.sterne[k] && z.wert(s) >= z.max) { s.sterne[k] = 1; s.kapseln++; melde('stern', { z, o }); } }); }); for (const e of ERFOLGE) if (!s.erfolge[e.id] && e.wert(s) >= e.max) { s.erfolge[e.id] = 1; melde('erfolg', { e }); } }
 
     for (const a of s.auftraege) a.rest -= dt;
-    for (const a of s.auftraege.filter(a => a.rest <= 0)) { if (a.endlos) { melde('endlosWeg', { a }); continue; } s.ruf = Math.max(0, s.ruf - 2); melde('auftragWeg', { a }); }
+    for (const a of s.auftraege.filter(a => a.rest <= 0)) { if (a.endlos) { melde('endlosWeg', { a }); continue; } if (s.stamm[a.kunde]) s.stamm[a.kunde]--; s.ruf = Math.max(0, s.ruf - 2); melde('auftragWeg', { a }); }
     s.auftraege = s.auftraege.filter(a => a.rest > 0);
     for (const a of s.angebote) a.bis -= dt;
     s.angebote = s.angebote.filter(a => a.bis > 0);
@@ -978,6 +1114,7 @@
     }
 
     if (S.tag() !== tagVorher) {
+      vertragsTag();
       const k = S.tageskosten(), bezahlt = Math.min(k.summe, Math.max(0, s.geld - 40));
       s.geld -= s.hart ? k.summe : bezahlt;
       if (s.hart && s.geld < 0) { if (++s.minus >= 3) { S.gruendeNeu(true); return; } melde('minus', { n: 3 - s.minus }); } else s.minus = 0;
@@ -1000,7 +1137,7 @@
     s.geld += b; S.bericht = { sek, geld: b, teile: Math.round(s.drucker.reduce((a, d) => a + S.tempo(d) / PRODUKTE[d.produkt].zeit, 0) * sek * .4), team: s.team.length, arme: s.arme.length, kosten: S.tageskosten().summe / TAG * sek }; return b;
   };
 
-  Object.assign(S, { TECH, STOFF, FILAMENTE, BAURAUM, PROFILE, UMBAU, GRUND, PRODUKTE, DRUCKER, ORTE, FORSCHUNG, ARM, EINZEL, INFILL, PREISE, EINST, WOCHE, TEAM, FILIALEN, ZIELE, DEKO, BOOSTER, PATENTE, MEISTER, ERFOLGE, FARBEN, PROBE, SERIE, FIGUREN, SELTEN, STERNE, MESSE, TAG, proFiliale: filialProS });
+  Object.assign(S, { TECH, STOFF, FILAMENTE, BAURAUM, PROFILE, UMBAU, GRUND, PRODUKTE, DRUCKER, ORTE, FORSCHUNG, ARM, EINZEL, STAMM, TREUE, RIVALEN, TALENTE, STUFEN, EREIGNISSE, INFILL, PREISE, EINST, WOCHE, TEAM, FILIALEN, ZIELE, DEKO, BOOSTER, PATENTE, MEISTER, ERFOLGE, FARBEN, PROBE, SERIE, FIGUREN, SELTEN, STERNE, MESSE, TAG, proFiliale: filialProS });
   root.Sim = S;
   if (typeof module !== 'undefined') module.exports = S;
 })(typeof window !== 'undefined' ? window : globalThis);

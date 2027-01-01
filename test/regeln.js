@@ -24,3 +24,19 @@ s = neu(); s.ort = 1; s.geld = 0; s.drucker.length = 1; S.schritt(400); assert(s
 // Endlose Ziele
 s.ziel = S.ZIELE.length + 2; assert(S.zielJetzt().umsatz === 27e10 && S.zielJetzt().geld > 0);
 console.log('Regeln ok');
+// Ereignisse: jede Wahl läuft durch und räumt auf
+for (const id in S.EREIGNISSE) S.EREIGNISSE[id].wahl.forEach((o, i) => {
+  s = neu(); s.geld = 1e5; s.ort = 2; for (let k = 0; k < 3; k++) S.stelleEin('pack');
+  s.ereignis = { id, rest: 5, p: 'anhaenger', m: 'pla', r: 'Druckfix', w: s.team[0].name, wid: s.team[0].id };
+  assert(!/\{|undefined/.test(S.ereignisText(s.ereignis)), id); assert(S.entscheide(i, true) === true && !s.ereignis); S.schritt(3); assert(s.geld >= 0);
+  if (id === 'abwerben') assert.equal(s.team.length, i ? 2 : 3);
+});
+// Firmenvertrag: Tagesmenge geschafft zahlt, zweimal verfehlt kündigt
+s = neu(); s.ort = 2; s.ruf = 100; s.drucker[0].fehl = true; ev = {};
+s.vertraege.push({ id: 1, firma: 'F', p: 'anhaenger', n: 2, da: 2, tage: 4, rest: 4, patzer: 0, lohn: 1000, ruf: 5 });
+S.schritt(91); assert(ev.vertragTag === 1 && s.vertraege[0].da === 0); S.schritt(180); assert(ev.vertragWeg === 1 && !s.vertraege.length);
+// Treue, Talente, Übernahme
+s.stamm['Café Lötkolben'] = 5; assert.equal(S.treue('Café Lötkolben'), 2);
+s.geld = 1e5; S.stelleEin('tech'); const w = s.team[0]; assert(w.name && w.tal.length === 1 && S.punkte(w) === 0); w.ep = 250; assert(S.punkte(w) === 1 && S.lerneTalent(w.id, S.talenteFuer(w)[0]) === true && S.punkte(w) === 0);
+s.ort = 3; s.geld = 1e9; assert(S.uebernimm(0) === true && s.gekauft === 1 && S.rivalName(s.rivalen[0]) === 'Druckfix 2');
+console.log('Regeln Teil 2 ok');

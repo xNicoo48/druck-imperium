@@ -242,3 +242,15 @@ body { touch-action: manipulation; -webkit-tap-highlight-color: transparent; ove
 .bericht { display: grid; grid-template-columns: 1fr auto; gap: 6px 14px; margin: 12px 0; }
 .bericht b { text-align: right; }
 .wahl.drei { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+/* Leute, Markt, Ereignisse */
+.kopf { width: 48px; height: 48px; border-radius: 50% 50% 46% 46%; background: var(--f); color: #fff; display: grid; place-items: center; font: inherit; font-weight: 800; font-size: 22px; font-style: normal; }
+.zeile b small { display: block; font-weight: 500; text-align: right; }
+.punkt { width: 28px; height: 28px; border-radius: 8px; justify-self: center; }
+.anteile { display: flex; height: 36px; border-radius: 12px; overflow: hidden; width: 100%; gap: 2px; }
+.anteile i { display: block; }
+.wahl.talent { grid-column: 1 / -1; padding: 8px 0 0; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); }
+.folgen { display: grid; gap: 10px; margin-top: 12px; }
+.dunkel #welt { filter: brightness(.45) saturate(.7); }
+#welt { transition: filter .4s; }
+.frage { font-size: 18px; font-weight: 800; flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: #fff; color: #1d2a3f; }
