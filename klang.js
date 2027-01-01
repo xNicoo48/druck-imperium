@@ -24,8 +24,8 @@
     if (!ak) baue(c); if (ak.state !== 'running') return;
     const t = ak.currentTime, n = x.werk ? x.drucker : 0;
     if (t - zug > .08) { zug = t;
-      werk.gain.setTargetAtTime(n ? 1 : 0, t, .25); musik.gain.setTargetAtTime(x.musik ? 1 : 0, t, .6); luft.gain.setTargetAtTime(Math.min(.22, .05 + n * .012), t, .4);
-      motoren.forEach((m, i) => { m.g.gain.setTargetAtTime(i < n ? .011 : 0, t, .1); if (t > m.t) { m.t = t + .12 + Math.random() * .4 / Math.max(1, x.tempo); m.o.frequency.setTargetAtTime([110, 146, 196, 220, 293, 330][Math.random() * 6 | 0] * (1 + i * .5), t, .015); } });
+      werk.gain.setTargetAtTime(n ? 1 : 0, t, .25); musik.gain.setTargetAtTime(x.musik ? 1 : 0, t, .6); luft.gain.setTargetAtTime(Math.min(.14, .04 + n * .006), t, .4);
+      motoren.forEach((m, i) => { m.g.gain.setTargetAtTime(i < n ? .006 : 0, t, .1); if (t > m.t) { m.t = t + .3 + Math.random() * .9 / Math.max(1, x.tempo); m.o.frequency.setTargetAtTime([110, 146, 196, 220, 293, 330][Math.random() * 6 | 0] * (1 + i * .5), t, .06); } });
     }
     if (!x.musik) { bis = 0; return; }
     if (bis < t) bis = t + .1;

@@ -38,7 +38,9 @@ Neue Spiele starten mit einem kurzen Tutorial (`EINSTIEG` in `ui.js`). Jeder Sch
 ## Spielsysteme
 
 - Kein Ende: Endlosaufträge ab der Fabrik, Expansionen nach der letzten Filiale, Ziele ohne Obergrenze, Wochenziele.
-- Schwierigkeit normal oder hart (drei Tage im Minus heißt Pleite).
+- Gemütlich (Standard) oder hart. Gemütlich gibt es keine Fristen und Strafen, alles wartet. Hart hat Fristen, und drei Tage im Minus heißen Pleite.
+- Grundtakt: `RUHE` in `sim.js`. Eine echte Sekunde bei 1× sind 0,5 Spielsekunden, `ui.js` rechnet Zeiten und Einnahmen für die Anzeige um.
+- Meldungen: immer nur eine gleichzeitig, leise Meldungen nur nach 30 Sekunden Ruhe (`hinweis` in `ui.js`).
 - Stammkunden mit Treue, Firmenverträge, Rivalen mit Marktanteilen, Ereignisse mit Entscheidungen, Team mit Erfahrung und Talenten.
 - Verschleiß und Wartung, Fehldrucke selbst reparieren, Recycler, Mehrfarbdruck, Druckeinstellungen in drei Tiefen.
 - Förderstraße (`bahnen`, `bandPunkt` in `sim.js`), Umstellen per Ziehen (`W.umbauen` in `scene.js`), Wände und Böden (`LOOK`).

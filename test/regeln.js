@@ -7,7 +7,7 @@ const p0 = S.stueckpreis('anhaenger', 'pla', 1); S.setzePreis('anhaenger', 2); a
 S.setzeTiefe(2); S.stelleEinz(d.id, 'inf', 2); S.stelleEinz(d.id, 'dt', S.besteTemp(d)); assert.equal(S.zusatz(d), '2t'); assert(S.zusatzWert('2t') > 1.2);
 S.setzeTiefe(0); assert.equal(S.zusatz(d), ''); assert(S.stelleEinz(d.id, 'bunt', 1) !== true);
 // Abnutzung, Wartung, Retten, Recycling
-s.geld = 1e6; d.zust = .1; assert(S.risiko(d).verschleiss > .15); assert(S.warte(d.id) === true && d.zust === 1 && S.warte(d.id) !== true);
+s.geld = 1e6; d.zust = .1; assert(S.risiko(d).verschleiss > .08); assert(S.warte(d.id) === true && d.zust === 1 && S.warte(d.id) !== true);
 Object.assign(d, { fehl: true, grund: 'haftung', fort: .5 }); const g0 = s.geld; assert(S.rette(d.id, true) && !d.fehl && d.laeuft && d.fort === .5 && s.geld > g0);
 s.f.recycl = 1; Object.assign(d, { fehl: true, fort: .5 }); const l0 = s.lager.pla; S.repariere(d.id); assert(s.lager.pla > l0);
 // Endlosaufträge
@@ -32,7 +32,7 @@ for (const id in S.EREIGNISSE) S.EREIGNISSE[id].wahl.forEach((o, i) => {
   if (id === 'abwerben') assert.equal(s.team.length, i ? 2 : 3);
 });
 // Firmenvertrag: Tagesmenge geschafft zahlt, zweimal verfehlt kündigt
-s = neu(); s.ort = 2; s.ruf = 100; s.drucker[0].fehl = true; ev = {};
+s = neu(); s.ort = 2; s.ruf = 100; s.drucker[0].fehl = true; s.hart = 1; s.geld = 1e6; ev = {};
 s.vertraege.push({ id: 1, firma: 'F', p: 'anhaenger', n: 2, da: 2, tage: 4, rest: 4, patzer: 0, lohn: 1000, ruf: 5 });
 S.schritt(91); assert(ev.vertragTag === 1 && s.vertraege[0].da === 0); S.schritt(180); assert(ev.vertragWeg === 1 && !s.vertraege.length);
 // Treue, Talente, Übernahme
@@ -47,3 +47,14 @@ s.deko.pflanze = 1; const sp = S.platzPos(5); assert(S.stelleDeko('pflanze', sp.
 a1.aus = 3; a1.fehl = false; ev = {}; const t0 = s.stat.teile; for (let i = 0; i < 200 && !s.leben.strasse; i++) { S.schritt(.25); for (const t of s.strecke) { const [x, z] = S.bandPunkt(t), r = S.raum(); assert(x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1); } }
 assert(s.leben.strasse >= 3 && s.stat.teile >= t0 + 3); s.ruf = 999; s.geld = 1e9; S.ziehUm(); assert(!s.strecke.length && !Object.keys(s.dekoOrt).length);
 console.log('Regeln Teil 3 ok');
+// Gemütlich: keine Fristen und Strafen, alles wartet. Hart: wie gehabt
+for (const hart of [0, 1]) {
+  s = neu(); s.hart = hart; s.ort = 2; s.geld = 1e6; s.ruf = 50; s.drucker[0].fehl = true; s.bisDrohne = 1; s.ereignis = { id: 'steuer', rest: 45, p: 'anhaenger', m: 'pla', r: 'x', w: 'y' };
+  s.auftraege.push({ id: 90, p: 'topf', n: 5, da: 0, kunde: 'x', frist: 60, rest: 60, lohn: 1, ruf: 1 });
+  s.vertraege.push({ id: 91, firma: 'F', p: 'topf', n: 5, da: 0, tage: 3, rest: 3, patzer: 0, lohn: 10, ruf: 5 });
+  S.schritt(600); const da = [s.auftraege.length, s.vertraege.length, s.ereignis ? 1 : 0, s.drohne ? 1 : 0];
+  if (hart) assert(da[0] === 0 && da[1] === 0 && s.ruf < 50); else { assert.deepEqual(da, [1, 1, 1, 1]); assert(s.ruf === 50 && s.angebote.length === 4 && s.drohne.rest > 0 && s.vertraege[0].rest === 3); assert(S.gibAb(90) === true && S.gibAb(91) === true && S.gibAb(91) !== true && s.ruf === 50 && !s.auftraege.length && !s.vertraege.length); }
+}
+// Gewitterluft erhöht das Risiko
+s = neu(); { const vor = S.fehler(s.drucker[0]); s.feuchtZeit = 60; assert(S.fehler(s.drucker[0]) > vor); }
+console.log('Regeln Teil 4 ok');

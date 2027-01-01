@@ -321,15 +321,15 @@
   const STUFEN = [60, 200, 500, 1200, 3000];   // Erfahrung je Stufe, jede macht 8 % schneller
   // Ereignisse: Entscheidungen mit Folgen. k = Kosten als Anteil an den Einnahmen je Minute. Die letzte Wahl gilt, wenn niemand entscheidet.
   const EREIGNISSE = {
-    strom:    { n: 'Stromausfall', x: 'In der ganzen Straße ist der Strom weg.', wahl: [{ t: 'Notstrom mieten', k: .5, i: 'Alles läuft weiter.' }, { t: 'Abwarten', i: 'Alle Drucker stehen 20 Sekunden.' }] },
-    viral:    { n: 'Viraler Trend', x: 'Ein Video mit deinem Produkt „{p}“ geht gerade um die Welt.', wahl: [{ t: 'Werbung schalten', k: .8, i: '60 % mehr für dieses Produkt, zweieinhalb Minuten lang.' }, { t: 'Einfach freuen', i: '60 % mehr, eine Minute lang.' }] },
+    strom:    { n: 'Stromausfall', x: 'In der ganzen Straße ist der Strom weg.', wahl: [{ t: 'Notstrom mieten', k: .5, i: 'Alles läuft weiter.' }, { t: 'Abwarten', i: 'Alle Drucker stehen kurz still.' }] },
+    viral:    { n: 'Viraler Trend', x: 'Ein Video mit deinem Produkt „{p}“ geht gerade um die Welt.', wahl: [{ t: 'Werbung schalten', k: .8, i: '60 % mehr für dieses Produkt, ziemlich lange.' }, { t: 'Einfach freuen', i: '60 % mehr, für kurze Zeit.' }] },
     star:     { n: 'Influencer fragt an', x: 'Jemand mit vielen Fans möchte deine Teile geschenkt haben und dafür über dich berichten.', wahl: [{ t: 'Paket schicken', k: .4, i: 'Bringt sicher Ruf.' }, { t: 'Absagen', i: 'Nichts passiert.' }] },
     posten:   { n: 'Restposten', x: 'Ein Händler räumt sein Lager und bietet dir {m} zum halben Preis an.', wahl: [{ t: 'Lager füllen', lager: true, i: 'Füllt dein Lager zum halben Preis, so weit das Geld reicht.' }, { t: 'Nein danke', i: 'Nichts passiert.' }] },
     steuer:   { n: 'Steuerprüfung', x: 'Das Finanzamt möchte deine Bücher sehen.', wahl: [{ t: 'Beratung bezahlen', k: .6, i: 'Die Prüfung geht sicher gut aus.' }, { t: 'Selbst machen', i: 'Halb so wild oder richtig teuer: Die Chance steht eins zu eins.' }] },
-    feucht:   { n: 'Gewitterluft', x: 'Draußen gießt es, und die Feuchtigkeit zieht ins Filament.', wahl: [{ t: 'Entfeuchter mieten', k: .4, i: 'Nichts passiert.' }, { t: 'Fenster zu und hoffen', i: 'Eine Minute lang 12 % mehr Fehldrucke bei Filamentdruckern.' }] },
-    schule:   { n: 'Schulklasse zu Besuch', x: 'Eine Klasse möchte sehen, wie 3D-Druck funktioniert.', wahl: [{ t: 'Führung geben', i: 'Bringt Ruf, aber dein Team steht 20 Sekunden.' }, { t: 'Heute nicht', i: 'Nichts passiert.' }] },
+    feucht:   { n: 'Gewitterluft', x: 'Draußen gießt es, und die Feuchtigkeit zieht ins Filament.', wahl: [{ t: 'Entfeuchter mieten', k: .4, i: 'Nichts passiert.' }, { t: 'Fenster zu und hoffen', i: 'Eine Weile lang 12 % mehr Fehldrucke bei Filamentdruckern.' }] },
+    schule:   { n: 'Schulklasse zu Besuch', x: 'Eine Klasse möchte sehen, wie 3D-Druck funktioniert.', wahl: [{ t: 'Führung geben', i: 'Bringt Ruf, aber dein Team macht so lange Pause.' }, { t: 'Heute nicht', i: 'Nichts passiert.' }] },
     abwerben: { n: 'Abwerbeversuch', x: '{r} bietet {w} einen neuen Job an.', wahl: [{ t: 'Bonus zahlen', k: .7, i: 'Bleibt und lernt dazu.' }, { t: 'Ziehen lassen', i: 'Du verlierst diese Person.' }] },
-    kampf:    { n: 'Preiskampf', x: '{r} verkauft „{p}“ plötzlich unter Wert.', wahl: [{ t: 'Gegenwerbung', k: .8, i: 'Deine Kundschaft bleibt dir treu.' }, { t: 'Auf Qualität setzen', i: 'Klappt jedes zweite Mal und bringt dann Ruf.' }, { t: 'Aussitzen', i: 'Dieses Produkt bringt 90 Sekunden lang 30 % weniger.' }] },
+    kampf:    { n: 'Preiskampf', x: '{r} verkauft „{p}“ plötzlich unter Wert.', wahl: [{ t: 'Gegenwerbung', k: .8, i: 'Deine Kundschaft bleibt dir treu.' }, { t: 'Auf Qualität setzen', i: 'Klappt jedes zweite Mal und bringt dann Ruf.' }, { t: 'Aussitzen', i: 'Dieses Produkt bringt eine Weile 30 % weniger.' }] },
     praktikum: { n: 'Praktikum', x: '{w} möchte einen Tag lang mithelfen.', wahl: [{ t: 'An die Drucker', i: 'Alle Drucker werden gepflegt, aber ein Druck geht schief.' }, { t: 'Zu den Kunden', i: 'Bringt etwas Ruf.' }] },
   };
   // Gestaltung der Werkstatt, rein fürs Auge. Leer heißt: wie am jeweiligen Standort üblich
@@ -339,6 +339,8 @@
     boden: { n: 'Boden', f: { beton: ['Beton', '#aab4bd'], dielen: ['Dielen', '#c7a27a'], fliesen: ['Fliesen', '#dfe5ea'], schach: ['Schach', '#e9e4d8'], gruen: ['Werkgrün', '#7fa08c'], dunkel: ['Anthrazit', '#59636f'] } },
   };
   const TAG = 90;
+  // Grundtakt: eine echte Sekunde bei 1× sind RUHE Spielsekunden. Alle Zeiten hier sind Spielsekunden, ui.js rechnet für die Anzeige um.
+  const RUHE = .5;
 
   const S = {};               // öffentliche Schnittstelle
   let s = null, hoerer = () => {};
@@ -437,8 +439,8 @@
     if (d.stu) r.haftung *= .35;
     if (d.fil) { r.tempo += Math.max(0, d.mm - 1) * .3; if (s.einst === 2) { const ab = Math.abs(d.dt - S.besteTemp(d, pr)); r.temp = ab * .006; if (!ab) r.haftung *= .8; } }
     if (s.hart) r.haftung *= 1.3;
-    if (s.feuchtZeit > 0 && F) r.feucht += .12;
-    if (F) { r.warping = .28 * Math.max(0, F.raum - S.bauraum(d)); r.feucht = F.feucht * (1 - lv('trocken') / 3); r.duese = F.hart && !S.gehaertet(d) ? .15 : 0; }
+    if (F) { r.warping = .28 * Math.max(0, F.raum - S.bauraum(d)); r.feucht = F.feucht * (1 - lv('trocken') / 3); r.duese = F.hart && !S.gehaertet(d) ? .15 : 0; if (s.feuchtZeit > 0) r.feucht += .12; }
+    if (!s.hart) for (const g in r) r[g] *= .6;
     return r;
   };
   S.fehler = (d, m, pr) => Math.min(.85, Object.values(S.risiko(d, m, pr)).reduce((a, b) => a + b, 0));
@@ -482,6 +484,8 @@
   S.boosterPreis = () => Math.round(Math.max(150, S.proMinute() * .4) / 10) * 10;
   S.patentGewinn = () => s.filialen ? Math.floor(Math.pow(s.stat.umsatz / 2e7, .4)) : 0;
   S.startgeld = () => 320 + (pat('start') ? 1000 * Math.pow(5, pat('start')) : 0);
+  // Gemütlich (ohne „hart“): keine Fristen, keine Strafen, weniger Fehldrucke und Verschleiß
+  S.gemuetlich = () => !s.hart;
   S.tag = () => Math.floor(s.t / TAG) + 1;
 
   // ---- Raumplan (auch von der Grafik genutzt)
@@ -731,8 +735,8 @@
   function vertragsTag() {
     for (const v of [...s.vertraege]) {
       if (v.neu && v.da < v.n) { v.neu = 0; continue; }       // der angebrochene erste Tag zählt nur, wenn er geschafft ist
-      const gut = v.da >= v.n; v.neu = 0; v.rest--;
-      einnahme(gut ? v.lohn : Math.round(v.lohn * v.da / v.n * .5)); if (!gut) v.patzer++;
+      const gut = v.da >= v.n; v.neu = 0; if (gut || s.hart) v.rest--;
+      einnahme(gut ? v.lohn : Math.round(v.lohn * v.da / v.n * .5)); if (!gut && s.hart) v.patzer++;
       v.da = 0;
       if (v.patzer > 1) { s.vertraege.splice(s.vertraege.indexOf(v), 1); s.ruf = Math.max(0, s.ruf - v.ruf); melde('vertragWeg', { v }); }
       else if (v.rest <= 0) { s.vertraege.splice(s.vertraege.indexOf(v), 1); const b = v.lohn * v.tage * .3; einnahme(b); s.ruf += v.ruf; s.leben.vertraege++; melde('vertragFertig', { v, b }); }
@@ -772,7 +776,7 @@
     if (e.id === 'feucht' && !eins) s.feuchtZeit = 60;
     if (e.id === 'schule' && eins) { s.ruf += ruf; s.teamPause = 20; t = `+${ruf} Ruf, die Klasse ist begeistert.`; }
     if (e.id === 'abwerben') { const w = s.team.find(w => w.id === e.wid); if (w) { if (eins) lerne(w, 60); else S.entlassePerson(w.id); } t = eins ? `${e.w} bleibt und lernt dazu.` : `${e.w} wechselt zu ${e.r}.`; }
-    if (e.id === 'kampf') { if (i === 2 || (i === 1 && Math.random() < .5)) { s.kampf = { p: e.p, rest: 90 }; t = `${PRODUKTE[e.p].n} bringt 90 Sekunden lang weniger.`; } else if (i === 1) { s.ruf += ruf; t = `+${ruf} Ruf: Qualität überzeugt.`; } }
+    if (e.id === 'kampf') { if (i === 2 || (i === 1 && Math.random() < .5)) { s.kampf = { p: e.p, rest: 90 }; t = `${PRODUKTE[e.p].n} bringt eine Weile weniger.`; } else if (i === 1) { s.ruf += ruf; t = `+${ruf} Ruf: Qualität überzeugt.`; } }
     if (e.id === 'praktikum') { if (eins) { s.drucker.forEach(d => { d.zust = Math.min(1, d.zust + .3); }); const d = wahl(s.drucker.filter(d => d.laeuft && !d.fehl)); if (d) d.fehlBei = Math.max(.01, d.fort); } else { s.ruf += ruf; t = `+${ruf} Ruf, die Kundschaft ist begeistert.`; } }
     melde('entschieden', { t, selbst, n: E.n }); return true;
   };
@@ -780,7 +784,7 @@
   function neuerEndlos() {
     const L = s.endlos, l = Object.keys(PRODUKTE).map(p => ({ p, rate: s.drucker.filter(d => S.kannProdukt(d, p) === true).reduce((a, d) => a + S.tempo(d), 0) / PRODUKTE[p].zeit })).filter(x => x.rate > 0);
     if (!l.length) return;
-    const { p, rate } = wahl(l), n = Math.max(10, Math.round(rate * .6 * (80 + 12 * Math.min(40, L)))), luft = 1.25 + 1.1 * Math.pow(.93, L);
+    const { p, rate } = wahl(l), n = Math.max(10, Math.round(rate * .6 * (80 + 12 * Math.min(40, L)))), luft = 1.25 + 1.1 * Math.pow(.93, L) + (s.hart ? 0 : .8);
     s.auftraege.push({ id: s.naechsteId++, endlos: L, p, n, da: 0, kunde: 'Weltmarkt', frist: 0, rest: Math.round(n / (rate * .6) * luft), lohn: Math.round(n * S.grundpreis(p) * S.wert(p, PRODUKTE[p].nur && PRODUKTE[p].nur[0]) * (1.5 + .08 * L) / 5 + S.proMinute() * (.1 + .01 * L)) * 5, ruf: 10 + 2 * L });
     melde('endlos', { L });
   }
@@ -795,7 +799,7 @@
   S.pruefeWoche = nr => {
     if (!s.woche || s.woche.nr !== nr) {
       const r = s.drucker.reduce((a, d) => a + S.tempo(d) / PRODUKTE[d.produkt].zeit, 0), rund = n => { const q = Math.pow(10, Math.floor(Math.log10(n)) - 1); return Math.round(n / q) * q; };
-      s.woche = { nr, alle: 0, ziele: [{ art: 'teile', n: rund(Math.max(200, r * 2400)) }, { art: 'umsatz', n: rund(Math.max(3000, S.proMinute() * 60)) }, { art: wahl(['auftraege', 'fix', 'wartung']), n: 15 }].map(z => ({ ...z, ab: s.leben[z.art], ok: 0 })) };
+      s.woche = { nr, alle: 0, ziele: [{ art: 'teile', n: rund(Math.max(200, r * 2400 * RUHE)) }, { art: 'umsatz', n: rund(Math.max(3000, S.proMinute() * 60 * RUHE)) }, { art: wahl(['auftraege', 'fix', 'wartung']), n: 15 }].map(z => ({ ...z, ab: s.leben[z.art], ok: 0 })) };
     }
     for (const z of s.woche.ziele) if (!z.ok && s.leben[z.art] - z.ab >= z.n) { z.ok = 1; s.kapseln += 2; melde('wochenziel', { z }); }
     if (!s.woche.alle && s.woche.ziele.every(z => z.ok)) { s.woche.alle = 1; s.kapseln += 3; s.patente++; s.leben.wochen++; melde('woche', {}); }
@@ -1001,6 +1005,11 @@
     a.rest = a.frist; s.auftraege.push(a);
     return true;
   };
+  // Auftrag oder Vertrag zurückgeben. Gemütlich kostet das nichts
+  S.gibAb = id => {
+    for (const l of [s.auftraege, s.vertraege]) { const i = l.findIndex(a => a.id === id); if (i >= 0) { l.splice(i, 1); if (s.hart) s.ruf = Math.max(0, s.ruf - 2); return true; } }
+    return 'Das ist schon erledigt.';
+  };
   S.lehneAb = id => { s.angebote = s.angebote.filter(a => a.id !== id); return true; };
 
   function neuesAngebot() {
@@ -1097,7 +1106,7 @@
         d.fehlBei = s.stat.teile >= 12 && Math.random() < S.fehler(d) ? rnd(.25, .8) : 0;
       }
       d.fort += dt * S.tempo(d) / p.zeit;
-      d.zust = Math.max(0, d.zust - dt / 1100 * [.8, 1, 1.3, 2][d.profil] * (s.hart ? 1.4 : 1) * (1 - .25 * lv('wartung')) * (d.fil && FILAMENTE[d.fil].hart && !S.gehaertet(d) ? 2 : 1));
+      d.zust = Math.max(0, d.zust - dt / 1100 * [.8, 1, 1.3, 2][d.profil] * (s.hart ? 1.4 : .6) * (1 - .25 * lv('wartung')) * (d.fil && FILAMENTE[d.fil].hart && !S.gehaertet(d) ? 2 : 1));
       if (d.fehlBei && d.fort >= d.fehlBei) { d.fehl = true; d.grund = ursache(d); s.stat.fehl++; melde('fehldruck', { d }); }
       else if (d.fort >= 1) { d.fort = 1; d.laeuft = false; d.aus++; melde('fertig', { d }); }
     }
@@ -1107,17 +1116,17 @@
     if (s.teamPause > 0) s.teamPause -= dt; else for (const w of s.team) arbeite(w, dt);
     if (s.feuchtZeit > 0) s.feuchtZeit -= dt;
     if (s.kampf && (s.kampf.rest -= dt) <= 0) s.kampf = null;
-    if (s.ereignis) { if ((s.ereignis.rest -= dt) <= 0) S.entscheide(EREIGNISSE[s.ereignis.id].wahl.length - 1); }
-    else if (s.stat.teile > 40 && (s.bisEreignis -= dt) <= 0) { s.bisEreignis = rnd(150, 260); neuesEreignis(); }
+    if (s.ereignis) { if (s.hart && (s.ereignis.rest -= dt) <= 0) S.entscheide(EREIGNISSE[s.ereignis.id].wahl.length - 1); }
+    else if (s.stat.teile > 40 && (s.bisEreignis -= dt) <= 0) { s.bisEreignis = rnd(150, 260) * (s.hart ? 1 : 1.6); neuesEreignis(); }
     s.ich = (s.ich || 0) + (S.proMinute() - (s.ich || 0)) * Math.min(1, dt / 30);
     for (const r of s.rivalen) r.kraft += (Math.max(30 * (r.i + 1), s.ich * RIVALEN[r.i].ziel * (1 + .2 * Math.sin(s.t / 170 + r.i * 2))) - r.kraft) * dt / 400;
-    for (const v of s.vertragAngebote) v.bis -= dt;
+    if (s.hart) for (const v of s.vertragAngebote) v.bis -= dt;
     s.vertragAngebote = s.vertragAngebote.filter(v => v.bis > 0);
     if (S.vertragMax() && (s.bisVertrag -= dt) <= 0) { s.bisVertrag = rnd(70, 130); neuerVertrag(); }
     for (const p in s.nachfrage) s.nachfrage[p] += (1 - s.nachfrage[p]) * ERHOLUNG * dt;
     if (s.filialen) einnahme(S.filialProS() * dt);
     for (const b in s.aktiv) if ((s.aktiv[b] -= dt) <= 0) delete s.aktiv[b];
-    if (s.drohne) { if ((s.drohne.rest -= dt) <= 0) s.drohne = null; }
+    if (s.drohne) { if ((s.drohne.rest -= dt) <= 0) s.drohne = null; else if (!s.hart && s.drohne.rest < 3) s.drohne.rest += 2 * Math.PI / .42; }   // gemütlich: kreist, bis jemand sie antippt
     else if ((s.bisDrohne -= dt) <= 0) { s.bisDrohne = rnd(90, 170); s.drohne = { rest: 28 }; melde('drohne'); }
     if (s.stat.teile >= 5 && s.aufgaben.length < 3) neueAufgabe();
     for (const a of s.aufgaben.filter(a => a.art === 'umsatz')) { if (a.ab == null) a.ab = s.stat.umsatz; a.da = s.stat.umsatz - a.ab; }
@@ -1133,12 +1142,12 @@
     if ((pruefe += dt) > 1) { pruefe = 0;
       STERNE.forEach((l, o) => { if (o <= s.ort) l.forEach((z, i) => { const k = o + '_' + i; if (!s.sterne[k] && z.wert(s) >= z.max) { s.sterne[k] = 1; s.kapseln++; melde('stern', { z, o }); } }); }); for (const e of ERFOLGE) if (!s.erfolge[e.id] && e.wert(s) >= e.max) { s.erfolge[e.id] = 1; melde('erfolg', { e }); } }
 
-    for (const a of s.auftraege) a.rest -= dt;
+    for (const a of s.auftraege) if (s.hart || a.endlos) a.rest -= dt;
     for (const a of s.auftraege.filter(a => a.rest <= 0)) { if (a.endlos) { melde('endlosWeg', { a }); continue; } if (s.stamm[a.kunde]) s.stamm[a.kunde]--; s.ruf = Math.max(0, s.ruf - 2); melde('auftragWeg', { a }); }
     s.auftraege = s.auftraege.filter(a => a.rest > 0);
-    for (const a of s.angebote) a.bis -= dt;
+    if (s.hart) for (const a of s.angebote) a.bis -= dt;
     s.angebote = s.angebote.filter(a => a.bis > 0);
-    if ((s.bisAngebot -= dt) <= 0) { s.bisAngebot = rnd(22, 40); if (s.angebote.length < 4) neuesAngebot(); }
+    if ((s.bisAngebot -= dt) <= 0) { s.bisAngebot = rnd(22, 40); if (s.angebote.length < 4) neuesAngebot(); else if (!s.hart) { s.angebote.shift(); neuesAngebot(); } }
 
     if (s.trend && (s.trend.rest -= dt) <= 0) s.trend = null;
     if (lv('auto')) for (const m in s.lager) {
@@ -1173,11 +1182,11 @@
   S.offline = sek => {
     sek = Math.min(7200 * (1 + pat('offline')), sek);
     if (sek < 60 || !(s.team.length + s.arme.length)) return 0;
-    const b = Math.max(0, S.proMinute() / 60 - S.tageskosten().summe / TAG) * sek * (.4 + .12 * pat('offline') + Math.min(.2, .05 * s.arme.length));
-    s.geld += b; S.bericht = { sek, geld: b, teile: Math.round(s.drucker.reduce((a, d) => a + S.tempo(d) / PRODUKTE[d.produkt].zeit, 0) * sek * .4), team: s.team.length, arme: s.arme.length, kosten: S.tageskosten().summe / TAG * sek }; return b;
+    let b = Math.max(0, S.proMinute() / 60 - S.tageskosten().summe / TAG) * sek * (.4 + .12 * pat('offline') + Math.min(.2, .05 * s.arme.length));
+    sek *= RUHE; b *= RUHE; s.geld += b; S.bericht = { sek: sek / RUHE, geld: b, teile: Math.round(s.drucker.reduce((a, d) => a + S.tempo(d) / PRODUKTE[d.produkt].zeit, 0) * sek * .4), team: s.team.length, arme: s.arme.length, kosten: S.tageskosten().summe / TAG * sek }; return b;
   };
 
-  Object.assign(S, { TECH, STOFF, FILAMENTE, BAURAUM, PROFILE, UMBAU, GRUND, PRODUKTE, DRUCKER, ORTE, FORSCHUNG, ARM, EINZEL, LOOK, STAMM, TREUE, RIVALEN, TALENTE, STUFEN, EREIGNISSE, INFILL, PREISE, EINST, WOCHE, TEAM, FILIALEN, ZIELE, DEKO, BOOSTER, PATENTE, MEISTER, ERFOLGE, FARBEN, PROBE, SERIE, FIGUREN, SELTEN, STERNE, MESSE, TAG, proFiliale: filialProS });
+  Object.assign(S, { RUHE, TECH, STOFF, FILAMENTE, BAURAUM, PROFILE, UMBAU, GRUND, PRODUKTE, DRUCKER, ORTE, FORSCHUNG, ARM, EINZEL, LOOK, STAMM, TREUE, RIVALEN, TALENTE, STUFEN, EREIGNISSE, INFILL, PREISE, EINST, WOCHE, TEAM, FILIALEN, ZIELE, DEKO, BOOSTER, PATENTE, MEISTER, ERFOLGE, FARBEN, PROBE, SERIE, FIGUREN, SELTEN, STERNE, MESSE, TAG, proFiliale: filialProS });
   root.Sim = S;
   if (typeof module !== 'undefined') module.exports = S;
 })(typeof window !== 'undefined' ? window : globalThis);

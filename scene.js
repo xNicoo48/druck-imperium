@@ -505,7 +505,7 @@
     });
     for (const [id, k] of kunden) {
       if (!da.has(id)) k.ziel = r.z1 + 3.2;
-      const d = k.ziel - k.z, geht = Math.abs(d) > .05; if (geht) k.z += Math.sign(d) * Math.min(Math.abs(d), dt * 2.6);
+      const d = k.ziel - k.z, geht = Math.abs(d) > .05; if (geht) k.z += Math.sign(d) * Math.min(Math.abs(d), dt * 1.5);
       if (!da.has(id) && k.z > r.z1 + 2.9) { sz.remove(k.g); kunden.delete(id); continue; }
       k.wunsch.visible = da.has(id); k.wunsch.rotation.y = zeit * 1.3;
       k.g.position.set(r.x1 + .95, -.32 + (geht ? Math.abs(Math.sin(uhr * 10)) * .04 : 0), k.z); k.g.rotation.y = geht ? (d > 0 ? 0 : Math.PI) : .55;
@@ -541,7 +541,7 @@
   const kM = new T.Matrix4(), kE = new T.Euler(), kQ = new T.Quaternion(), kV = new T.Vector3(), kS = new T.Vector3(1, 1, 1), kC = new T.Color();
   function bewegeKonfetti(dt) {
     if (!konf) return; konf.p = konf.p.filter(p => (p.t -= dt) > 0); konf.count = konf.p.length; konf.visible = konf.count > 0;
-    konf.p.forEach((p, i) => { p.vy -= 9 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.r += dt * 7; konf.setMatrixAt(i, kM.compose(kV.set(p.x, p.y, p.z), kQ.setFromEuler(kE.set(p.r, p.r * .7, 0)), kS)); konf.setColorAt(i, kC.set(p.f)); });
+    konf.p.forEach((p, i) => { p.vy -= 5 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.r += dt * 7; konf.setMatrixAt(i, kM.compose(kV.set(p.x, p.y, p.z), kQ.setFromEuler(kE.set(p.r, p.r * .7, 0)), kS)); konf.setColorAt(i, kC.set(p.f)); });
     if (konf.count) { konf.instanceMatrix.needsUpdate = true; konf.instanceColor.needsUpdate = true; }
   }
   function lieferwagen() {
@@ -727,7 +727,7 @@
     ren = new T.WebGLRenderer({ canvas: cv, antialias: true }); ren.setPixelRatio(Math.min(devicePixelRatio, 1.75));
     ren.shadowMap.enabled = true; ren.shadowMap.type = T.PCFSoftShadowMap; ren.localClippingEnabled = true;
     sz = new T.Scene(); sz.background = new T.Color(F.band); cam = new T.PerspectiveCamera(30, 1, .5, 300);
-    himmel = new T.HemisphereLight(0xe8f4ff, 0xd8b98a, 1.5); sonne = new T.DirectionalLight(0xfff0d8, 2.6); sonne.castShadow = true; sonne.shadow.mapSize.set(2048, 2048); sonne.shadow.bias = -.0006; sonne.shadow.normalBias = .03;
+    himmel = new T.HemisphereLight(0xfff3e4, 0xd8b98a, 1.5); sonne = new T.DirectionalLight(0xffe4bd, 2.6); sonne.castShadow = true; sonne.shadow.mapSize.set(2048, 2048); sonne.shadow.bias = -.0006; sonne.shadow.normalBias = .03;
     lampe = new T.PointLight(0xffc27a, 0, 60, 1); sz.add(himmel, sonne, lampe);
     wahlRing = netz(form([[box(2.1, .04, .1), F.heiss, 0, .06, -1], [box(2.1, .04, .1), F.heiss, 0, .06, 1], [box(.1, .04, 2.1), F.heiss, -1, .06, 0], [box(.1, .04, 2.1), F.heiss, 1, .06, 0]]), matte, false); sz.add(wahlRing);
     portal = netz(form([[box(1, .3, .3), F.grau]])); boden = netz(form([[box(1.2, 1, 1), F.tinte, 0, 1, 0], [box(.7, .6, .05), F.heiss, 0, 1, .52], [new T.ConeGeometry(.35, .6, 16), F.gold, 0, .25, 0, Math.PI]])); portal.visible = boden.visible = false; sz.add(portal, boden);
@@ -801,7 +801,7 @@
     }
     function zeigeMarke(k, d, zeit) {
       const m = d.fehl ? 'fehl' : d.aus ? 'aus' : d.leer ? 'leer' : '';
-      for (const n in k.marke) { const o = k.marke[n]; o.visible = n === m; if (n === m) { o.position.y = 3.05 + Math.sin(zeit * 3 + d.id) * .07; o.rotation.y = zeit * 1.2; o.scale.setScalar(n === 'aus' ? .75 + .75 * Math.min(1, d.aus / Sim.ablage()) : 1.25); } }
+      for (const n in k.marke) { const o = k.marke[n]; o.visible = n === m; if (n === m) { o.position.y = 3.05 + Math.sin(zeit * 1.5 + d.id) * .07; o.rotation.y = zeit * .5; o.scale.setScalar(n === 'aus' ? .75 + .75 * Math.min(1, d.aus / Sim.ablage()) : 1.25); } }
     }
     for (const [id, k] of drucker) if (!da.has(id)) { sz.remove(k.g); k.mat.dispose(); drucker.delete(id); }
     const belegt = Sim.belegt(); felder.forEach((f, i) => { f.visible = !belegt.has(i); });
