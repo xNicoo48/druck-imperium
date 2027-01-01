@@ -108,3 +108,11 @@ console.log('Regeln Teil 4 ok');
   s = S.lade(alt); assert(s.drucker.every(d => d.farbe === 'gelb') && s.fertig['anhaenger:pla:1::gelb'] === 4); S.schritt(.5);
   console.log('Regeln Teil 7 ok');
 }
+
+// Teil 8: Farbige Teile gehen an den Farbauftrag, auch wenn ein älterer Auftrag nur das Filament verlangt
+{
+  const s = S.neu(), d = s.drucker[0]; s.bisAngebot = s.bisWunsch = 1e9;
+  const pruefe = (norm, dr, soll) => { Object.assign(d, { produkt: 'topf', fil: 'pla', farbe: 'rosa' }, dr); s.auftraege = [{ id: 1, p: 'topf', n: 5, da: 0, kunde: 'x', rest: 5, lohn: 1, ruf: 0, ...norm }, { id: 2, p: 'topf', f: 'rosa', n: 5, da: 0, kunde: 'y', rest: 99, lohn: 1, ruf: 0 }]; d.aus = 3; S.sammle(d.id, true); assert.deepStrictEqual(s.auftraege.map(a => a.da), soll); };
+  pruefe({}, {}, [0, 3]); pruefe({ m: 'petg' }, { fil: 'petg' }, [0, 3]); pruefe({}, { fil: 'tpu', farbe: '' }, [0, 3]); pruefe({}, { farbe: 'blau' }, [3, 0]); pruefe({}, { farbe: '' }, [3, 0]);
+  s.auftraege.length = 0; console.log('Regeln Teil 8 ok');
+}

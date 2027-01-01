@@ -403,7 +403,10 @@
   S.liebling = () => Object.keys(PRODUKTE).filter(p => S.entdeckt(p, s.vorlieben[p][0])).length;
   const MODE = .15;
   S.MODE = MODE;
-  S.farbeVon = d => d.bunt ? '' : d.farbe;      // bunte Teile haben keine einzelne Farbe
+  // Ohne gewählte Farbe zählt, wie das Teil aussieht: erst das Filament, bei PLA und Harz das Produkt. Muss zu PF und FILAMENTE passen.
+  const NATUR = { tpu: 'rosa', asa: 'gruen', pc: 'blau', glitzer: 'lila' }, NATURPLA = { lampe: 'gelb', helm: 'blau', rakete: 'rot', dame: 'weiss' };
+  S.naturFarbe = (p, m) => (m && m !== 'pla' ? NATUR[m] : NATURPLA[p]) || '';
+  S.farbeVon = (d, p = d.produkt, m = d.fil) => d.bunt ? '' : d.farbe || S.naturFarbe(p, m);      // bunte Teile haben keine einzelne Farbe
   const farbBonus = (p, f) => f ? (S.entdeckt(p, f) ? S.farbWert(p, f) : 0) + (s.mode && s.mode.f === f ? MODE : 0) : 0;
   S.serie = art => { const n = s.drucker.filter(d => d.art === art).length; let i = 0; while (i < SERIE.length && n >= SERIE[i]) i++; return i; };
   S.figurBonus = () => zaehl(s.figuren);
@@ -559,7 +562,7 @@
   S.regalPreis = () => REGALPREIS[s.ort] * Math.pow(3, s.regal);
   // Passt ein Teil zu einem Auftrag? t = [Produkt, Filament, Profil, Zusatz, Farbe]
   const passt = (a, [p, m, pr, , f]) => a.p === p && (!a.m || a.m === m) && (!a.f || a.f === f) && (!a.wunsch || ((!a.wunsch.m || a.wunsch.m.includes(m)) && (a.wunsch.pr == null || a.wunsch.pr === +pr)));
-  const nimmt = (a, t) => a.da < a.n && passt(a, t), genau = a => (a.wunsch ? 2 : 0) + (a.f ? 1 : 0) + (a.m ? 1 : 0);
+  const nimmt = (a, t) => a.da < a.n && passt(a, t), genau = a => (a.wunsch ? 4 : 0) + (a.f ? 2 : 0) + (a.m ? 1 : 0);   // farbige Teile gehen immer zuerst an den, der die Farbe bestellt hat
   const bedarf = t => [...s.auftraege, ...s.vertraege].reduce((a, x) => a + (nimmt(x, t) ? x.n - x.da : 0), 0);
   S.druckenFuer = a => s.drucker.filter(d => passt(a, stapel(d).split(':'))).length;
   S.lagerFuer = a => Object.keys(s.fertig).reduce((n, k) => n + (passt(a, k.split(':')) ? s.fertig[k] : 0), 0);
