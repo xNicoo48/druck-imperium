@@ -130,7 +130,7 @@ console.log('Regeln Teil 4 ok');
 
 // Teil 10: Projekte nehmen nur, was fehlt, merken sich die Farben und bleiben im Album
 {
-  const s = S.neu(), d = s.drucker[0]; s.bisAngebot = s.bisWunsch = 1e9; for (const P of S.PROJEKTE) for (const [p] of P.teile) assert(S.PRODUKTE[p]); for (const p in S.PRODUKTE) assert(S.ANLASS[p], p);
+  const s = S.neu(), d = s.drucker[0]; s.bisAngebot = s.bisWunsch = 1e9; S.setzeAufheben(0); for (const P of S.PROJEKTE) for (const [p] of P.teile) assert(S.PRODUKTE[p]); for (const p in S.PRODUKTE) assert(S.ANLASS[p], p);
   const l = S.projekte(); assert.deepStrictEqual(l.map(x => x.i).slice(0, 2), [0, 1]); assert(l[l.length - 1].fehlt.length && typeof S.starteProjekt(l[l.length - 1].i) === 'string');
   assert.strictEqual(S.starteProjekt(0), true); assert(typeof S.starteProjekt(1) === 'string'); const lohn = s.projekt.lohn, g = s.geld;
   const drucke = (produkt, farbe, n) => { for (let i = 0; i < n; i++) { Object.assign(d, { produkt, farbe, aus: 1, laeuft: false, fehl: false }); S.sammle(d.id, true); } };
@@ -151,4 +151,25 @@ console.log('Regeln Teil 4 ok');
   const alt = JSON.parse(JSON.stringify(s)); S.lade(alt); assert.strictEqual(S.tueftel('schliff'), 10); S.gruendeNeu(true); assert.strictEqual(S.tueftel('kern'), 3);
   delete alt.tueftel; S.lade(alt); assert.strictEqual(S.tueftel('kern'), 0); assert(S.stueckpreis('anhaenger', 'pla') > 0);
   console.log('Regeln Teil 11 ok');
+}
+// Teil 12: Druckzeiten bleiben gemütlich, alte Drucker lohnen sich, Löhne passen zur Menge, Überschuss geht ins Lager
+{
+  const s = S.neu(), d = s.drucker[0]; s.bisAngebot = s.bisWunsch = 1e9; const neu = art => ({ ...d, art, id: 99, profil: 1, teile: 0 });
+  for (const f of S.FORSCHUNG) s.f[f.id] = f.max || 1;
+  const zeit = (x, p) => S.PRODUKTE[p].zeit * S.DRUCKER[x.art].platte / S.tempo(x) / S.RUHE;   // echte Sekunden je Durchgang
+  for (const a in S.DRUCKER) { const p = S.DRUCKER[a].tech === 'pla' ? 'vase' : Object.keys(S.PRODUKTE).find(p => S.PRODUKTE[p].tech === S.DRUCKER[a].tech); assert(zeit({ ...neu(a), fil: S.DRUCKER[a].tech === 'pla' ? 'pla' : null, st: 5, teile: 9999 }, p) > 4, a); }
+  assert(zeit({ ...neu('band'), st: 5, teile: 9999 }, 'vase') > 9);
+  const t = (a, st, teile) => S.tempo({ ...neu(a), st, teile }); assert(t('mini', 5, 2500) > t('kern', 2, 0) && t('kern', 5, 2500) > t('vier', 2, 0) && t('band', 5, 0) < 4 * t('mini', 5, 0));
+  // Lohn je Teil höchstens gut das Vierfache des normalen Preises
+  for (let i = 0; i < 400; i++) { s.angebote = []; s.bisAngebot = 0; s.ort = i % 4; S.schritt(.01); for (const a of s.angebote) if (!a.wunsch) assert(a.lohn / a.n < S.grundpreis(a.p) * S.wert(a.p, a.m || (S.PRODUKTE[a.p].nur || [])[0]) * 4.3 * (1 + .25) + 5, a.p + ' ' + a.lohn / a.n / S.grundpreis(a.p)); }
+  // Auftrag fertig, Drucker läuft weiter: erst Lager bis zur kleinsten Stufe, dann Verkauf
+  const q = S.neu(), e = q.drucker[0]; q.bisAngebot = q.bisWunsch = 1e9; const drucke = n => { Object.assign(e, { produkt: 'topf', farbe: '', aus: n, laeuft: false, fehl: false }); S.sammle(e.id, true); };
+  drucke(3); assert.strictEqual(S.fertigVon('topf'), 0);
+  const auftrag = n => q.auftraege.push({ id: 900 + n, p: 'topf', n, da: 0, kunde: 'x', rest: 9e9, lohn: 1, ruf: 0 });
+  auftrag(2); drucke(5); assert(!q.auftraege.length); assert.strictEqual(S.fertigVon('topf'), 3); drucke(20); assert.strictEqual(S.fertigVon('topf'), 8);
+  S.setzeProdukt(e.id, 'haken'); assert(!q.selbst.topf); assert.strictEqual(S.fertigVon('topf'), 8);
+  S.setzeVorrat('topf', 0); S.verkaufeLager('topf', 99); auftrag(1); drucke(4); assert.strictEqual(S.fertigVon('topf'), 0);
+  delete q.selbst.topf; S.setzeAufheben(0); auftrag(1); drucke(4); assert.strictEqual(S.fertigVon('topf'), 0);
+  const alt = JSON.parse(JSON.stringify(q)); delete alt.selbst; delete alt.aufheben; for (const x of alt.drucker) { delete x.teile; delete x.je; } S.lade(alt); assert(S.stand().aufheben === 1 && S.tempo(S.stand().drucker[0]) > 0); S.schritt(60);
+  console.log('Regeln Teil 12 ok');
 }

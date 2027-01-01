@@ -81,20 +81,21 @@
     gelenk:    { n: 'Hüftgelenk',        tech: 'metall', zeit: 30, kg: 1.5, preis: 7200,  markt: .22 },
     duese:     { n: 'Raketendüse',       tech: 'metall', zeit: 45, kg: 3,   preis: 12500, markt: .16 },
   };
+  // tempo = Teile im Verhältnis zum Krümel Mini, platte = Teile je Durchgang, stufe = Tempo je Ausbaustufe. Einfache Drucker gewinnen mehr durch Ausbau
   const DRUCKER = {
-    mini:  { n: 'Krümel Mini',  tech: 'pla',    preis: 250,    tempo: 1,   fehler: .05,  strom: 3,   raum: 0, max: 1, mms: 60, info: 'Kleiner Bettschubser. Billig, ehrlich, manchmal zickig.' },
-    kern:  { n: 'Kern XY',      tech: 'pla',    preis: 1400,   tempo: 2.6, fehler: .035, strom: 10,  raum: 1, max: 2, mms: 300, info: 'Geschlossen und schnell. Der Alleskönner.' },
-    vier:  { n: 'Vierfarber',   tech: 'pla',    preis: 9500,   tempo: 6,   fehler: .025, strom: 35,  raum: 1, max: 2, mms: 350, info: 'Vier Spulen, ein Tempo: hoch.' },
-    band:  { n: 'Endlosband',   tech: 'pla',    preis: 75000,  tempo: 16,  fehler: .02,  strom: 160, raum: 0, max: 1, mms: 250, info: 'Druckt schräg auf ein Förderband und hört nie auf.' },
-    gross: { n: 'Goliath',      tech: 'pla',    preis: 3600,   tempo: 4,   fehler: .035, strom: 18, raum: 0, max: 1, mms: 180, info: 'Riesiges offenes Druckbett. Viel Tempo fürs Geld, aber zugig.' },
-    thermo: { n: 'Thermokern',  tech: 'pla',    preis: 24000,  tempo: 7,   fehler: .02,  strom: 60, raum: 2, max: 2, mms: 400, info: 'Ab Werk mit beheiztem Bauraum. Macht PC und ASA zuverlässig.' },
-    vulkan: { n: 'Vulkan HT',   tech: 'pla',    preis: 240000, tempo: 6,   fehler: .02,  strom: 420, raum: 3, max: 3, mms: 300, hart: true, info: 'Hochtemperatur-Bauraum und gehärtete Düse. Der einzige Drucker für PEEK.' },
-    harz:  { n: 'Harzwerk',     tech: 'harz',   preis: 3800,   tempo: 1,   fehler: .04,  strom: 14,  info: 'Härtet Harz mit Licht aus. Für feine Details.' },
-    harzxl: { n: 'Harzwerk XL', tech: 'harz',   preis: 55000,  tempo: 4,   fehler: .025, strom: 90,  info: 'Zwei Türme, ein großes Harzbad.' },
-    ofen:  { n: 'Pulverofen',   tech: 'pulver', preis: 26000,  tempo: 1,   fehler: .03,  strom: 90,  info: 'Lasersintern ohne Stützstruktur.' },
-    ofenxl: { n: 'Pulverstraße', tech: 'pulver', preis: 420000, tempo: 4,  fehler: .02,  strom: 700, info: 'Bauraum im Kleiderschrankformat.' },
-    laser: { n: 'Schmelzer M1', tech: 'metall', preis: 210000, tempo: 1,   fehler: .03,  strom: 600, info: 'Schmilzt Metallpulver zu Bauteilen.' },
-    arm:   { n: 'Schweißarm',   tech: 'metall', preis: 2600000, tempo: 4,  fehler: .02,  strom: 4500, info: 'Ein Roboterarm schweißt Teile frei in den Raum.' },
+    mini:  { n: 'Krümel Mini',  tech: 'pla',    preis: 250,    tempo: 1, platte: 1, stufe: 0.35,   fehler: .05,  strom: 3,   raum: 0, max: 1, mms: 60, info: 'Kleiner Bettschubser. Billig, ehrlich, manchmal zickig.' },
+    kern:  { n: 'Kern XY',      tech: 'pla',    preis: 1400,   tempo: 1.8, platte: 1, stufe: 0.28, fehler: .035, strom: 10,  raum: 1, max: 2, mms: 300, info: 'Geschlossen und schnell. Der Alleskönner.' },
+    vier:  { n: 'Vierfarber',   tech: 'pla',    preis: 9500,   tempo: 3, platte: 2, stufe: 0.22,   fehler: .025, strom: 35,  raum: 1, max: 2, mms: 350, info: 'Vier Spulen und eine große Platte.' },
+    band:  { n: 'Endlosband',   tech: 'pla',    preis: 75000,  tempo: 5, platte: 4, stufe: 0.15,  fehler: .02,  strom: 160, raum: 0, max: 1, mms: 250, info: 'Druckt schräg auf ein Förderband und hört nie auf.' },
+    gross: { n: 'Goliath',      tech: 'pla',    preis: 3600,   tempo: 2.4, platte: 2, stufe: 0.25,   fehler: .035, strom: 18, raum: 0, max: 1, mms: 180, info: 'Riesiges offenes Druckbett. Viel Fläche fürs Geld, aber zugig.' },
+    thermo: { n: 'Thermokern',  tech: 'pla',    preis: 24000,  tempo: 3.2, platte: 2, stufe: 0.2,   fehler: .02,  strom: 60, raum: 2, max: 2, mms: 400, info: 'Ab Werk mit beheiztem Bauraum. Macht PC und ASA zuverlässig.' },
+    vulkan: { n: 'Vulkan HT',   tech: 'pla',    preis: 240000, tempo: 3, platte: 2, stufe: 0.2,   fehler: .02,  strom: 420, raum: 3, max: 3, mms: 300, hart: true, info: 'Hochtemperatur-Bauraum und gehärtete Düse. Der einzige Drucker für PEEK.' },
+    harz:  { n: 'Harzwerk',     tech: 'harz',   preis: 3800,   tempo: 1, platte: 1, stufe: 0.35,   fehler: .04,  strom: 14,  info: 'Härtet Harz mit Licht aus. Für feine Details.' },
+    harzxl: { n: 'Harzwerk XL', tech: 'harz',   preis: 55000,  tempo: 2.6, platte: 3, stufe: 0.2,   fehler: .025, strom: 90,  info: 'Zwei Türme, ein großes Harzbad.' },
+    ofen:  { n: 'Pulverofen',   tech: 'pulver', preis: 26000,  tempo: 1, platte: 1, stufe: 0.35,   fehler: .03,  strom: 90,  info: 'Lasersintern ohne Stützstruktur.' },
+    ofenxl: { n: 'Pulverstraße', tech: 'pulver', preis: 420000, tempo: 2.6, platte: 3, stufe: 0.2,  fehler: .02,  strom: 700, info: 'Bauraum im Kleiderschrankformat.' },
+    laser: { n: 'Schmelzer M1', tech: 'metall', preis: 210000, tempo: 1, platte: 1, stufe: 0.35,   fehler: .03,  strom: 600, info: 'Schmilzt Metallpulver zu Bauteilen.' },
+    arm:   { n: 'Schweißarm',   tech: 'metall', preis: 2600000, tempo: 2.6, platte: 2, stufe: 0.2,  fehler: .02,  strom: 4500, info: 'Ein Roboterarm schweißt Teile frei in den Raum.' },
   };
   const ORTE = [
     { n: 'Garage',    sp: 3, re: 2, preis: 0,      ruf: 0,   miete: 25,    lager: 10,  team: 2,  markt: 1 },
@@ -144,7 +145,7 @@
     { id: 'fluss',   n: 'High-Flow-Düsen',  preis: 1200, mal: 3.4, max: 4, info: 'Schnelle Profile machen ein Viertel weniger zusätzliche Fehldrucke.' },
     { id: 'strasse', n: 'Förderstraße',     preis: 60000,   ruf: 70,  info: 'Bänder hinter jeder Reihe bis zum Versand. Packer legen Teile direkt am Drucker aufs Band und laufen nicht mehr zum Versand. Teile vom Band bringen 12 % mehr.', bild: 'strasse' },
     { id: 'greif',   n: 'Greifarm',         preis: 9000,    ruf: 30,  info: 'Schaltet Roboterarm und Förderband frei. Sie räumen Nachbardrucker von selbst leer.', bild: 'greifarm' },
-    { id: 'slicer',  n: 'Besserer Slicer',  preis: 350,  mal: 2.8, max: 8, info: 'Alle Drucker arbeiten 15 % schneller.' },
+    { id: 'slicer',  n: 'Besserer Slicer',  preis: 350,  mal: 2.8, max: 8, info: 'Alle Drucker arbeiten 8 % schneller.' },
     { id: 'puffer',  n: 'Größere Ablage',   preis: 300,  mal: 3.5, max: 4, info: 'Jeder Drucker sammelt 4 Teile mehr, bevor er wartet.' },
     { id: 'kalib',   n: 'Autokalibrierung', preis: 450,  mal: 3.2, max: 5, info: 'Ein Viertel weniger Fehldrucke.' },
     { id: 'marke',   n: 'Onlineshop',       preis: 600,  mal: 3,   max: 7, info: 'Der Markt verträgt 40 % mehr Ware, bevor Preise fallen.' },
@@ -212,6 +213,7 @@
     lila: { n: 'Lila', f: '#8a4fd0' }, rosa: { n: 'Rosa', f: '#f27ba5' }, weiss: { n: 'Weiß', f: '#f4f1ea' }, schwarz: { n: 'Schwarz', f: '#2b3442' },
   };
   const PROBE = 12;            // so viele verkaufte Teile braucht ein Farbtest
+  const ROUTINE = [40, 150, 400, 1000, 2500];   // gedruckte Teile je Drucker; jede Stufe +5 % Tempo und 6 % weniger Fehldrucke
   const SERIE = [3, 6, 10, 15, 20];   // Drucker gleicher Art; jede Stufe +5 % Tempo
   // Sammelfiguren: s = Seltenheit (0 häufig, 1 selten, 2 episch), set = Reihe
   const FIGUREN = {
@@ -406,7 +408,7 @@
       hart: 0, hartEcht: 0, minus: 0, einst: 0, preise: {}, endlos: 1, endlosPause: 0, imp: 0, woche: null,
       stamm: {}, vertraege: [], vertragAngebote: [], bisVertrag: 30, rivalen: RIVALEN.map((r, i) => ({ i, kraft: 40 * (i + 1) })), gekauft: 0, ereignis: null, bisEreignis: 200, strecke: [], dekoOrt: {}, look: {}, still: 0, teamPause: 0, feuchtZeit: 0, kampf: null, filamente: {},
       verkauft: {}, erfolge: {}, deko: {}, booster: { tempo: 1, preis: 0, team: 0 }, aktiv: {}, aufgaben: [], drohne: null, bisDrohne: 75,
-      geschenk: { tag: '', n: 0 }, pat: {}, patente: 0, neu: 0, fertig: {}, vorrat: {}, regal: 0, mode: null, bisWunsch: 20,
+      geschenk: { tag: '', n: 0 }, pat: {}, patente: 0, neu: 0, fertig: {}, vorrat: {}, selbst: {}, aufheben: 1, regal: 0, mode: null, bisWunsch: 20,
       farben: {}, probe: {}, entdeckt: {}, vorlieben: {}, figuren: {}, splitter: 0, kapseln: 1, sterne: {}, messe: null, projekt: null, werke: {}, tueftel: {},
     };
     for (const p in PRODUKTE) { s.nachfrage[p] = 1; s.vorlieben[p] = Object.keys(FARBEN).sort(() => Math.random() - .5).slice(0, 3); }
@@ -466,7 +468,10 @@
   S.meister = p => { const n = s.verkauft[p] || 0; let i = 0; while (i < MEISTER.length && n >= MEISTER[i]) i++; return i; };
   S.erfolgBonus = () => zaehl(s.erfolge) / 100;
   S.ablage = () => 4 + 4 * lv('puffer');
-  S.tempo = d => DRUCKER[d.art].tempo * (1 + .15 * (d.st - 1)) * (1 + .15 * lv('slicer')) * (1 + bonus('tempo')) * (1 + .05 * S.serie(d.art)) * (1 + .1 * pat('tempo')) * (s.aktiv.tempo ? 2 : 1) * (S.armVon(d) ? 1 + ARM.nachbar : 1) * PROFILE[d.profil].tempo * (d.fil ? FILAMENTE[d.fil].tempo : 1) * INFILL[d.inf].tempo * (d.stu ? .92 : 1) * (d.bunt ? .8 : 1) * d.mm;
+  // Dauerhafte Boni zählen zusammen, statt sich zu vervielfachen, sonst druckt am Ende alles in einer Sekunde
+  S.tempo = d => DRUCKER[d.art].tempo * (1 + DRUCKER[d.art].stufe * (d.st - 1)) * (1 + .08 * lv('slicer') + bonus('tempo') + .05 * S.serie(d.art) + .1 * pat('tempo') + .05 * S.routine(d) + (S.armVon(d) ? ARM.nachbar : 0)) * (s.aktiv.tempo ? 2 : 1) * PROFILE[d.profil].tempo * (d.fil ? FILAMENTE[d.fil].tempo : 1) * INFILL[d.inf].tempo * (d.stu ? .92 : 1) * (d.bunt ? .8 : 1) * d.mm;
+  // Eingespielt: Wer lange druckt, druckt besser. Geht beim Verkauf verloren
+  S.routine = d => { let i = 0; while (i < ROUTINE.length && (d.teile || 0) >= ROUTINE[i]) i++; return i; };
   // ---- Einstellungen je Drucker
   S.kg = (d, p = d.produkt) => PRODUKTE[p].kg * INFILL[d.inf].kg * (d.stu ? 1.1 : 1) * (d.bunt ? 1.15 : 1) * (1 - .05 * tf('kern'));
   S.besteTemp = (d, pr = d.profil) => [-5, 0, 5, 10][pr] + (d.mm > 1.05 ? 5 : d.mm < .95 ? -5 : 0);
@@ -497,7 +502,7 @@
   };
   // Fehlerrisiko, aufgeteilt nach Ursache
   S.risiko = (d, m = d.fil, pr = d.profil) => {
-    const F = FILAMENTE[m], grund = DRUCKER[d.art].fehler * Math.pow(.75, lv('kalib')) * Math.pow(.85, d.st - 1) * (1 - bonus('fehler'));
+    const F = FILAMENTE[m], grund = DRUCKER[d.art].fehler * Math.pow(.75, lv('kalib')) * Math.pow(.85, d.st - 1) * (1 - .06 * S.routine(d)) * (1 - bonus('fehler'));
     const r = { haftung: grund * PROFILE[pr].haftung, tempo: PROFILE[pr].rasch * Math.pow(.75, lv('fluss')), warping: 0, feucht: 0, duese: 0, verschleiss: .25 * Math.max(0, .5 - d.zust) * 2, temp: 0 };
     if (d.stu) r.haftung *= .35;
     if (d.fil) { r.tempo += Math.max(0, d.mm - 1) * .3; if (s.einst === 2) { const ab = Math.abs(d.dt - S.besteTemp(d, pr)); r.temp = ab * .006; if (!ab) r.haftung *= .8; } }
@@ -616,7 +621,9 @@
   S.VORRAT = VORRAT; S.REGALSTUFEN = 3;
   S.fertigMax = () => Math.round(REGAL[s.ort] * (1 + .5 * s.regal));
   S.fertigVon = (p, m) => Object.entries(s.fertig).reduce((a, [k, n]) => { const t = k.split(':'); return a + ((!p || t[0] === p) && (!m || t[1] === m) ? n : 0); }, 0);
-  S.vorratZiel = (p, i = s.vorrat[p] || 0) => Math.round(S.fertigMax() * VORRAT[i]);
+  // selbst: Produkt -> 1, wenn ein Auftrag fertig ist und der Drucker einfach weiterläuft. Dann füllt sich die kleinste Vorratsstufe von allein. -1 heißt: abgewählt
+  S.vorratStufe = p => s.vorrat[p] || (s.aufheben && s.selbst[p] > 0 ? 1 : 0);
+  S.vorratZiel = (p, i = S.vorratStufe(p)) => Math.round(S.fertigMax() * VORRAT[i]);
   S.regalPreis = () => REGALPREIS[s.ort] * Math.pow(3, s.regal);
   // Passt ein Teil zu einem Auftrag? t = [Produkt, Filament, Profil, Zusatz, Farbe]
   const passt = (a, [p, m, pr, , f]) => a.p === p && (!a.m || a.m === m) && (!a.f || a.f === f) && (!a.wunsch || ((!a.wunsch.m || a.wunsch.m.includes(m)) && (a.wunsch.pr == null || a.wunsch.pr === +pr)));
@@ -643,8 +650,10 @@
   const ausRegal = (k, n) => { if ((s.fertig[k] -= n) <= 0) delete s.fertig[k]; };
   // Frisch gedruckt: erst die Kunden, dann der gewünschte Vorrat, der Rest geht in den Verkauf
   function ablegen(was, n, ort, mal) {
-    const t = was.split(':'), p = t[0], frei = Math.min(S.vorratZiel(p) - S.fertigVon(p), S.fertigMax() - S.fertigVon());
-    const rein = Math.max(0, Math.min(n - bedarf(t), frei));
+    const t = was.split(':'), p = t[0], b = bedarf(t);
+    if (b && n >= b && s.aufheben && !s.vorrat[p] && !s.selbst[p]) { s.selbst[p] = 1; melde('selbstlager', { p, n: S.vorratZiel(p) }); }
+    const frei = Math.min(S.vorratZiel(p) - S.fertigVon(p), S.fertigMax() - S.fertigVon());
+    const rein = Math.max(0, Math.min(n - b, frei));
     if (rein) { s.fertig[was] = (s.fertig[was] || 0) + rein; melde('eingelagert', { p, n: rein, ort }); if (lv('strasse') && S.zumLager.length < 24) for (let i = 0; i < Math.min(3, rein); i++) S.zumLager.push({ was, karton: i ? 1 : 0, rest: lagerWeg() / BANDV + i * .5 / BANDV }); }
     if (n > rein) verkaufe(was, n - rein, ort, mal);
   }
@@ -668,7 +677,8 @@
     for (const k of besteZuerst(p)) { const w = Math.min(n, s.fertig[k]); if (w > 0) { n -= w; ausRegal(k, w); verkaufe(k, w, S.raum().dock, lagerMal()); } }
     return true;
   };
-  S.setzeVorrat = (p, i) => { if (!PRODUKTE[p] || VORRAT[i] == null) return 'Das geht nicht.'; if (i) s.vorrat[p] = i; else delete s.vorrat[p]; return true; };
+  S.setzeVorrat = (p, i) => { if (!PRODUKTE[p] || VORRAT[i] == null) return 'Das geht nicht.'; if (i) { s.vorrat[p] = i; delete s.selbst[p]; } else { delete s.vorrat[p]; s.selbst[p] = -1; } return true; };
+  S.setzeAufheben = an => { s.aufheben = an ? 1 : 0; return true; };
   S.baueRegal = () => {
     if (s.regal >= S.REGALSTUFEN) return 'Das Regal ist voll ausgebaut.';
     const g = kostet(S.regalPreis()); if (g !== true) return g;
@@ -1071,7 +1081,8 @@
     const k = S.kannProdukt(d, p); if (k !== true) return k;
     for (const x of alle ? s.drucker.filter(x => x.art === d.art) : [d]) {
       if (x.produkt === p || S.kannProdukt(x, p) !== true) continue;
-      raeume(x); x.produkt = p; ordne(x);
+      const vor = x.produkt; raeume(x); x.produkt = p; ordne(x);
+      if (s.selbst[vor] > 0 && !s.drucker.some(y => y.produkt === vor)) delete s.selbst[vor];
     }
     return true;
   };
@@ -1169,11 +1180,11 @@
     // Lieber wenige Teile, die gut bezahlt werden, als Berge vom Gleichen
     const viel = Math.max(3, rate * rnd(25, 60)), n = Math.round(viel < 8 ? viel : 8 + Math.pow(viel - 8, .62));
     const a = { id: s.naechsteId++, p, n, da: 0, kunde: k, frist: Math.round((n / rate * 2 + 60) / 10) * 10, bis: 100,
-      wofuer: wahl(ANLASS[p]), lohn: Math.round((n + .6 * (viel - n)) * S.grundpreis(p) * S.wert(p, fm) * rnd(1.5, 2) / 5) * 5, ruf: [3, 5, 8, 12][s.ort] + Math.round(rnd(0, 2)) };
+      wofuer: wahl(ANLASS[p]), lohn: Math.round((n + Math.min(n * .5, .15 * (viel - n))) * S.grundpreis(p) * S.wert(p, fm) * rnd(1.5, 2) / 5) * 5, ruf: [3, 5, 8, 12][s.ort] + Math.round(rnd(0, 2)) };
     if (m) { a.m = m; a.ruf += 1 + s.ort; }
     if (s.stat.auftraege && Math.random() < .4) { a.f = wahl(Object.keys(FARBEN)); a.lohn = Math.round(a.lohn * 1.25 / 5) * 5; a.ruf++; }
     a.ruf = Math.round(a.ruf * (1 + bonus('ruf') + .2 * pat('ruf') + .1 * tf('karte')));
-    if (s.ort && Math.random() < .16) { a.gross = true; a.n = Math.round(a.n * 2.2); a.lohn = Math.round(a.lohn * 3.6 / 5) * 5; a.ruf *= 3; a.frist = Math.round(a.frist * 1.9 / 10) * 10; }
+    if (s.ort && Math.random() < .16) { a.gross = true; a.n = Math.round(a.n * 2.2); a.lohn = Math.round(a.lohn * 2.9 / 5) * 5; a.ruf *= 3; a.frist = Math.round(a.frist * 1.9 / 10) * 10; }
     if (treu) a.lohn = Math.round(a.lohn * (1 + .05 * treu) / 5) * 5;
     if (s.team.some(w => w.art === 'buero' && hat(w, 'charme'))) a.ruf = Math.round(a.ruf * 1.1);
     s.angebote.push(a);
@@ -1298,14 +1309,15 @@
         d.leer = false;
         if (d.aus >= ablage) continue;
         const m = S.stoff(d); const kg = S.kg(d); if (s.lager[m] < kg) { d.leer = true; continue; }
-        s.lager[m] -= kg;
+        d.je = Math.min(DRUCKER[d.art].platte, Math.floor(s.lager[m] / kg + 1e-9));
+        s.lager[m] = Math.max(0, s.lager[m] - kg * d.je);
         d.laeuft = true; d.fort = 0;
         d.fehlBei = s.stat.teile >= 12 && Math.random() < S.fehler(d) ? rnd(.25, .8) : 0;
       }
-      d.fort += dt * S.tempo(d) / p.zeit;
+      d.fort += dt * S.tempo(d) / p.zeit / (d.je || 1);
       d.zust = Math.max(0, d.zust - dt / 1100 * [.8, 1, 1.3, 2][d.profil] * (s.hart ? 1.4 : .6) * (1 - .25 * lv('wartung')) * (d.fil && FILAMENTE[d.fil].hart && !S.gehaertet(d) ? 2 : 1));
       if (d.fehlBei && d.fort >= d.fehlBei) { d.fehl = true; d.grund = ursache(d); s.stat.fehl++; melde('fehldruck', { d }); }
-      else if (d.fort >= 1) { d.fort = 1; d.laeuft = false; d.aus++; melde('fertig', { d }); }
+      else if (d.fort >= 1) { d.fort = 1; d.laeuft = false; d.aus += d.je || 1; const r = S.routine(d); d.teile = (d.teile || 0) + (d.je || 1); melde('fertig', { d }); if (S.routine(d) > r) melde('routine', { d, r: r + 1 }); }
     }
     for (const g of s.arme) greife(g, dt);
     for (const t of s.strecke) t.rest -= dt;
@@ -1387,7 +1399,7 @@
     sek *= RUHE; b *= RUHE; s.geld += b; S.bericht = { sek: sek / RUHE, geld: b, teile: Math.round(s.drucker.reduce((a, d) => a + S.tempo(d) / PRODUKTE[d.produkt].zeit, 0) * sek * .4), team: s.team.length, arme: s.arme.length, kosten: S.tageskosten().summe / TAG * sek }; return b;
   };
 
-  Object.assign(S, { RUHE, TECH, STOFF, FILAMENTE, BAURAUM, PROFILE, UMBAU, GRUND, PRODUKTE, DRUCKER, ORTE, FORSCHUNG, TUEFTEL, PROJEKTSPLITTER, ARM, EINZEL, LOOK, STAMM, PROJEKTE, ANLASS, TREUE, RIVALEN, TALENTE, STUFEN, EREIGNISSE, INFILL, PREISE, EINST, WOCHE, TEAM, FILIALEN, ZIELE, DEKO, BOOSTER, PATENTE, MEISTER, ERFOLGE, FARBEN, PROBE, SERIE, FIGUREN, SELTEN, STERNE, MESSE, TAG, proFiliale: filialProS });
+  Object.assign(S, { RUHE, TECH, STOFF, FILAMENTE, BAURAUM, PROFILE, UMBAU, GRUND, PRODUKTE, DRUCKER, ORTE, FORSCHUNG, TUEFTEL, PROJEKTSPLITTER, ARM, EINZEL, LOOK, STAMM, PROJEKTE, ANLASS, TREUE, RIVALEN, TALENTE, STUFEN, EREIGNISSE, INFILL, PREISE, EINST, WOCHE, TEAM, FILIALEN, ZIELE, DEKO, BOOSTER, PATENTE, MEISTER, ROUTINE, ERFOLGE, FARBEN, PROBE, SERIE, FIGUREN, SELTEN, STERNE, MESSE, TAG, proFiliale: filialProS });
   root.Sim = S;
   if (typeof module !== 'undefined') module.exports = S;
 })(typeof window !== 'undefined' ? window : globalThis);
