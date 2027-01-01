@@ -228,3 +228,17 @@ body { touch-action: manipulation; -webkit-tap-highlight-color: transparent; ove
 .stoff dt { color: var(--leise); } .stoff dd { margin: 0; }
 .wahl .zu-kalt { color: var(--leise); } .wahl .zu-kalt img { filter: grayscale(1) opacity(.45); }
 .profil button { min-height: 44px; }
+
+/* Druckeinstellungen, Reparaturspiel, Bericht */
+.stellen { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 0 20px; }
+.stellen span { display: block; margin-bottom: 4px; }
+.stell { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.stell .k { min-width: 44px; min-height: 44px; }
+.regler { position: relative; height: 44px; border-radius: 12px; background: #dfe6ee; margin: 16px 0 8px; overflow: hidden; }
+.regler i { position: absolute; top: 0; bottom: 0; }
+.regler .ziel { background: #3f9d57; }
+.regler .nadel { width: 6px; margin-left: -3px; background: #1d2a3f; }
+.treffer { text-align: center; margin-bottom: 12px; }
+.bericht { display: grid; grid-template-columns: 1fr auto; gap: 6px 14px; margin: 12px 0; }
+.bericht b { text-align: right; }
+.wahl.drei { grid-template-columns: repeat(3, minmax(0, 1fr)); }

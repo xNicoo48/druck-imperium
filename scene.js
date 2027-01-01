@@ -55,9 +55,24 @@
   };
 
   // ---- Produkte, je etwa 0,5 hoch, Unterkante bei y = 0
-  const PF = { anhaenger: F.heiss, topf: 0xe0704a, drache: F.tuerkis, lampe: F.gelb, helm: 0x3f77d9, ring: 0xf0b93a, drohne: 0x3a4657, gelenk: 0xc9d3dc, figur: 0xb9a7d6, schiene: 0xe8f3f7, zahnrad: 0xeef0f2, prothese: 0xdfe5ea, turbine: 0xa9b6c4, duese: 0xc08a5a };
+  const PF = { anhaenger: F.heiss, topf: 0xe0704a, drache: F.tuerkis, lampe: F.gelb, helm: 0x3f77d9, ring: 0xf0b93a, drohne: 0x3a4657, gelenk: 0xc9d3dc, figur: 0xb9a7d6, schiene: 0xe8f3f7, zahnrad: 0xeef0f2, prothese: 0xdfe5ea, vase: 0x2f9c95, rakete: 0xe5484d, dame: 0xf4f1ea, turm: 0x4a5568, kristall: 0x7cc4ff, turbine: 0xa9b6c4, duese: 0xc08a5a };
   const zaehne = (n, r, w, h, d, f, y) => Array.from({ length: n }, (_, i) => { const a = i / n * 2 * Math.PI; return [box(w, h, d), f, Math.cos(a) * r, y, Math.sin(a) * r, 0, -a, 0]; });
+  // Drehkörper mit Radius r(Winkel, Höhe), Maße und Formeln wie in code/druckerei.js, auf etwa 0,5 Höhe gebracht
+  function drehform(h, r, offen, mass = 3.6, seg = 60, n = 26) {
+    const p = [], idx = []; const ecke = (a, t, k = 1) => { const q = r(a, t) * mass * k; p.push(Math.cos(a) * q, t * h * mass, Math.sin(a) * q); };
+    for (let y = 0; y <= n; y++) for (let i = 0; i <= seg; i++) ecke(i / seg * 2 * Math.PI, y / n);
+    if (offen) for (let y = n; y >= 2; y--) for (let i = 0; i <= seg; i++) ecke(i / seg * 2 * Math.PI, y / n, .86);
+    const z = p.length / 3 / (seg + 1); for (let y = 0; y < z - 1; y++) for (let i = 0; i < seg; i++) { const a = y * (seg + 1) + i, b = a + seg + 1; idx.push(a, b, a + 1, b, b + 1, a + 1); }
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
+  }
+  const profil = l => (a, t) => { let i = 0; while (i < l.length - 2 && t > l[i + 1][0]) i++; const [u, x] = l[i], [v, y] = l[i + 1]; return x + (y - x) * Math.min(1, Math.max(0, (t - u) / (v - u))); };
+  const turmR = profil([[0, .034], [.09, .034], [.13, .026], [.18, .028], [.25, .019], [.66, .016], [.7, .024], [.9, .025], [1, .025]]), steinR = profil([[0, .018], [.45, .037], [.7, .03], [1, .002]]);
   const BAU = {
+    vase: f => [[drehform(.125, (a, t) => (.03 + .017 * Math.sin(t * 3.6 + .35) + .008 * t * t) * (1 + .09 * Math.cos(6 * (a + t * 1.5))), true), f], [zyl(.13, .03), f, 0, .05]],
+    rakete: f => [[drehform(.15, (a, t) => t < .62 ? .021 + .006 * Math.sin(t / .62 * Math.PI) : .021 * Math.sqrt(Math.max(.004, 1 - Math.pow((t - .62) / .38, 2)))), f], ...[0, 1, 2].map(i => { const a = i / 3 * 2 * Math.PI; return [box(.13, .16, .03), F.gelb, Math.cos(a) * .12, .08, Math.sin(a) * .12, 0, -a, -.25]; }), [zyl(.035, .03, 16), F.hell, 0, .33, .085, Math.PI / 2]],
+    dame: f => [[drehform(.135, profil([[0, .034], [.07, .034], [.1, .027], [.14, .029], [.2, .018], [.55, .011], [.64, .012], [.66, .021], [.69, .021], [.71, .013], [.86, .022], [.88, .017], [.93, .009], [.97, .009], [1, .003]]), false, 3.8, 32, 50), f]],
+    turm: f => [[drehform(.11, (a, t) => t > .9 && Math.cos(6 * a) < -.3 ? .017 : turmR(a, t), false, 4.2, 60, 40), f]],
+    kristall: f => [[drehform(.12, (a, t) => { const s = Math.PI / 3, k = Math.cos(s / 2) / Math.cos(((a + t * .5) % s + s) % s - s / 2); return k * steinR(a, t); }, false, 4), f]],
     anhaenger: f => [[box(.34, .1, .24), f, .03, .05, 0], [zyl(.12, .1), f, -.14, .05, 0], [ring(.09, .025), F.grau, -.3, .06, 0, Math.PI / 2], [box(.2, .05, .05), F.weiss, .05, .11, 0]],
     topf: f => [[dreh([[0, 0], [.16, 0], [.25, .36], [.29, .36], [.29, .45], [.24, .45], [.2, .1], [0, .1]]), f]],
     drache: f => [...[0, 1, 2, 3, 4, 5].map(i => [kugel(.13 - i * .014), f, Math.sin(i * 1.1) * .13, .1, .27 - i * .12]), [box(.16, .12, .2), f, .02, .2, .32], [new T.ConeGeometry(.035, .13, 8), F.gelb, -.03, .31, .27, -.4], [new T.ConeGeometry(.035, .13, 8), F.gelb, .07, .31, .27, -.4],
@@ -82,9 +97,15 @@
 
   // Eingefärbte Fassung, einmal gebaut und dann gemerkt
   const farbForm = {};
-  const inFarbe = (p, f) => f ? farbForm[p + f] || (farbForm[p + f] = form(BAU[p](Sim.FARBEN[f] ? Sim.FARBEN[f].f : Sim.FILAMENTE[f].teil || Sim.FILAMENTE[f].farbe))) : produktForm[p];
+  // Bunt: vier Farben in Bändern von unten nach oben
+  function buntForm(p) {
+    const g = produktForm[p].clone(), q = g.attributes.position, c = g.attributes.color.clone(), k = new T.Color(); g.computeBoundingBox(); const h = g.boundingBox.max.y;
+    for (let i = 0; i < q.count; i += 3) { const y = (q.getY(i) + q.getY(i + 1) + q.getY(i + 2)) / 3; k.set([F.tuerkis, F.gelb, F.heiss, F.lila][Math.min(3, Math.floor(y / h * 4))]); for (let j = 0; j < 3; j++) c.setXYZ(i + j, k.r, k.g, k.b); }
+    g.setAttribute('color', c); return g;
+  }
+  const inFarbe = (p, f) => f === 'bunt' ? farbForm[p + f] || (farbForm[p + f] = buntForm(p)) : f ? farbForm[p + f] || (farbForm[p + f] = form(BAU[p](Sim.FARBEN[f] ? Sim.FARBEN[f].f : Sim.FILAMENTE[f].teil || Sim.FILAMENTE[f].farbe))) : produktForm[p];
   // Ohne gewählte Farbe zeigt das Teil die Naturfarbe seines Filaments
-  const ton = (s, p, m) => s.farben[p] || (m && m !== 'pla' ? m : '');
+  const ton = (s, p, m, bunt) => bunt ? 'bunt' : s.farben[p] || (m && m !== 'pla' ? m : '');
 
   // ---- Sammelfiguren, etwa 0,6 hoch
   const auge = (x, y, z, r = .045) => [[kugel(r), F.weiss, -x, y, z], [kugel(r), F.weiss, x, y, z], [kugel(r * .5), F.tinte, -x, y, z + r * .75], [kugel(r * .5), F.tinte, x, y, z + r * .75]];
@@ -251,7 +272,7 @@
   function fahre(s, z, a) {
     const d = s.drucker.find(d => d.id === a.zu), k = d && drucker.get(d.id); if (!k) return;
     const seite = Math.sign(Sim.platzPos(d.platz).x - z.g.position.x), bett = k.kit && !d.gh && !d.fehl && (!d.laeuft || d.fort < .25), q = masseVon(d.produkt), f = KITGROSS / armGross, hang = bett && d.art === 'harz';
-    const t = new T.Group(), n = netz(inFarbe(d.produkt, ton(s, d.produkt, d.fil))); n.scale.setScalar(f); t.add(n); t.scale.setScalar(armGross);
+    const t = new T.Group(), n = netz(inFarbe(d.produkt, ton(s, d.produkt, d.fil, d.bunt))); n.scale.setScalar(f); t.add(n); t.scale.setScalar(armGross);
     t.userData = { name: d.produkt, grip: q.y * f * .5, gripRadius: Math.min(.12, Math.max(q.x, q.z) * f * .42) };
     if (bett) { k.g.updateWorldMatrix(true, false); k.sockel.updateWorldMatrix(true, false); t.position.copy(k.sockel.localToWorld(k.kit.ablageort)); if (hang) t.rotation.x = Math.PI; t.visible = false; k.haelt = true; z.halter = k; }
     else t.position.set(z.g.position.x + seite * ABLAGE.x, ABLAGE.y + .02, z.g.position.z + ABLAGE.z);
@@ -545,7 +566,7 @@
     const armBild = () => { const z = baueArm({ id: 0, fahrt: 0 }); aus.greifarm = knips(z.g, .85, 6); };
     spaeter(armBild);
     // Sobald die Modelle da sind, neu fotografieren
-    W.nachbild = () => { for (const a in KIT) { const d = { art: a, id: 0, produkt: a === 'mini' ? 'topf' : 'figur', st: 1, fil: a === 'mini' ? 'pla' : null, profil: 1, platz: -9, aus: 1, fort: 1 }, k = baueDrucker(d); for (const n in k.marke) k.marke[n].visible = false; k.haelt = true; for (let i = 0; i < 90; i++) { bildNr = 0; k.takt = 1; kitBild(k, d, .05); } k.ebene.constant = 99; aus[a] = knips(k.g, 1.28, 6.7); } armBild(); };
+    W.nachbild = () => { for (const a in KIT) { const d = { art: a, id: 0, produkt: a === 'mini' ? 'topf' : 'figur', st: 1, fil: a === 'mini' ? 'pla' : null, profil: 1, platz: -9, aus: 1, fort: 1, ...Sim.EINZEL }, k = baueDrucker(d); for (const n in k.marke) k.marke[n].visible = false; k.haelt = true; for (let i = 0; i < 90; i++) { bildNr = 0; k.takt = 1; kitBild(k, d, .05); } k.ebene.constant = 99; aus[a] = knips(k.g, 1.28, 6.7); } armBild(); };
     for (const p in produktForm) spaeter(() => { aus[p] = knips(netz(produktForm[p]), .24, 1.75); });
     const passend = (g, name) => spaeter(() => { const b = new T.Box3().setFromObject(g), m = b.getCenter(new T.Vector3()), gr = b.getSize(new T.Vector3()); g.position.sub(new T.Vector3(m.x, 0, m.z)); aus[name] = knips(g, m.y, Math.max(gr.x, gr.y, gr.z) * 2.5); });
     for (const m in Sim.FILAMENTE) { const f = Sim.FILAMENTE[m].farbe, g = new T.Group(), n = netz(form([[zyl(.37, .4, 32), f, 0, .42, 0, 0, 0, Math.PI / 2], ...[-.22, .22].flatMap(x => [[zyl(.42, .05, 32), F.hell, x, .42, 0, 0, 0, Math.PI / 2], [zyl(.13, .06, 20), F.weiss, x, .42, 0, 0, 0, Math.PI / 2]]), schlauch([[.05, .1, .3], [.1, .04, .5], [.3, .03, .5], [.38, .03, .3]], f, .025)])); n.rotation.y = -.3; g.add(n); passend(g, 's_' + m); }
@@ -637,7 +658,7 @@
       const uk = '' + (d.gh || 0) + (d.hz || 0) + (d.dh || 0);
       if (k.uk !== uk) { if (k.um) { k.g.remove(k.um); k.um.traverse(o => { if (o.isMesh) o.geometry.dispose(); }); } k.um = uk === '000' ? null : umbau(M, d); if (k.um) k.g.add(k.um); k.uk = uk; }
       if (k.krone) k.krone.rotation.y = zeit;
-      const fb = ton(s, d.produkt, d.fil); if (k.produkt !== d.produkt + fb) { k.produkt = d.produkt + fb; k.teil.geometry = inFarbe(d.produkt, fb); if (k.kit && d.art === 'mini') k.kit.material.color.set(fb ? Sim.FARBEN[fb] ? Sim.FARBEN[fb].f : Sim.FILAMENTE[fb].teil || Sim.FILAMENTE[fb].farbe : PF[d.produkt] || F.heiss); }
+      const fb = ton(s, d.produkt, d.fil, d.bunt); if (k.produkt !== d.produkt + fb) { k.produkt = d.produkt + fb; k.teil.geometry = inFarbe(d.produkt, fb); if (k.kit && d.art === 'mini') k.kit.material.color.set(fb ? Sim.FARBEN[fb] ? Sim.FARBEN[fb].f : Sim.FILAMENTE[fb].teil || Sim.FILAMENTE[fb].farbe : PF[d.produkt] || F.heiss); }
       if (k.kit) { // neben einem Greifarm dreht sich die offene Maschine zu ihm
         const a = !d.gh && Sim.armVon(d); k.sockel.rotation.y = a ? (a.platz > d.platz ? 0 : Math.PI) : -Math.PI / 2; k.takt = kitZahl > 6 || G.stufe > 1 ? 2 : 1;
         kitBild(k, d, sdt); k.lampe.material = d.fehl ? lampen.fehl : d.laeuft && laeuft ? lampen.an : lampen.aus; zeigeMarke(k, d, zeit); continue;
