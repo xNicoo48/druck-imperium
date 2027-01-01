@@ -40,7 +40,8 @@
       c.set(farbe);
       const p = g.attributes.position.array, n = g.attributes.normal.array;
       for (let i = 0; i < p.length; i++) { pos.push(p[i]); nor.push(n[i]); }
-      for (let i = 0; i < p.length; i += 3) col.push(c.r, c.g, c.b);
+      const s = g.attributes.schatten;   // eingebackene Schatten in Vertiefungen, falls vorhanden
+      for (let i = 0; i < p.length / 3; i++) { const h = s ? s.array[i] / 255 : 1; col.push(c.r * h, c.g * h, c.b * h); }
     }
     const g = new T.BufferGeometry();
     g.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
@@ -67,6 +68,17 @@
   }
   const profil = l => (a, t) => { let i = 0; while (i < l.length - 2 && t > l[i + 1][0]) i++; const [u, x] = l[i], [v, y] = l[i + 1]; return x + (y - x) * Math.min(1, Math.max(0, (t - u) / (v - u))); };
   const turmR = profil([[0, .034], [.09, .034], [.13, .026], [.18, .028], [.25, .019], [.66, .016], [.7, .024], [.9, .025], [1, .025]]), steinR = profil([[0, .018], [.45, .037], [.7, .03], [1, .002]]);
+  // Fertiges Modell aus modelle/spielfigur.js
+  let ritter = null;
+  function spielfigur() {
+    if (ritter || !window.SPIELFIGUR) return ritter;
+    const { v, i, mass, d } = window.SPIELFIGUR, b = Uint8Array.from(atob(d), c => c.charCodeAt(0)).buffer, g = new T.BufferGeometry();
+    g.setAttribute('position', new T.BufferAttribute(Float32Array.from(new Int16Array(b, 0, v * 3), x => x / 32767 * mass), 3));
+    g.setIndex(new T.BufferAttribute(new Uint16Array(b, v * 6, i), 1));
+    g.setAttribute('normal', new T.BufferAttribute(Float32Array.from(new Int8Array(b, v * 6 + i * 2, v * 3), x => x / 127), 3));
+    g.setAttribute('schatten', new T.BufferAttribute(new Uint8Array(b, v * 9 + i * 2, v), 1));
+    return ritter = g;
+  }
   const BAU = {
     vase: f => [[drehform(.125, (a, t) => (.03 + .017 * Math.sin(t * 3.6 + .35) + .008 * t * t) * (1 + .09 * Math.cos(6 * (a + t * 1.5))), true), f], [zyl(.13, .03), f, 0, .05]],
     rakete: f => [[drehform(.15, (a, t) => t < .62 ? .021 + .006 * Math.sin(t / .62 * Math.PI) : .021 * Math.sqrt(Math.max(.004, 1 - Math.pow((t - .62) / .38, 2)))), f], ...[0, 1, 2].map(i => { const a = i / 3 * 2 * Math.PI; return [box(.13, .16, .03), F.gelb, Math.cos(a) * .12, .08, Math.sin(a) * .12, 0, -a, -.25]; }), [zyl(.035, .03, 16), F.hell, 0, .33, .085, Math.PI / 2]],
@@ -92,7 +104,7 @@
     ring: f => [[ring(.18, .045), f, 0, .2], [new T.OctahedronGeometry(.13), F.rosa, 0, .46, 0], [zyl(.1, .06, 8, .06), f, 0, .39]],
     drohne: f => [[box(.2, .09, .28), f, 0, .1], ...[[-1, -1], [1, -1], [-1, 1], [1, 1]].flatMap(([a, b]) => [[box(.32, .045, .06), f, a * .15, .11, b * .15, 0, -a * b * .785], [ring(.12, .02), F.heiss, a * .25, .15, b * .25, Math.PI / 2], [zyl(.03, .1, 10), F.hell, a * .25, .13, b * .25]]), [box(.12, .06, .06), F.hell, 0, .12, .16]],
     gelenk: f => [[kugel(.13), F.hell, .13, .5], [zyl(.05, .16, 12), f, .07, .41, 0, 0, 0, -.7], [zyl(.09, .42, 14, .04), f, 0, .2, 0, 0, 0, Math.PI], [new T.SphereGeometry(.18, 18, 10, 0, 6.29, 0, 1.4), f, .16, .5, 0, 0, 0, -.6]],
-    figur: f => [[zyl(.17, .05), f, 0, .025], [zyl(.12, .24, 12, .07), f, 0, .17], [kugel(.09), f, 0, .36], [new T.ConeGeometry(.1, .18, 12), f, 0, .48], [zyl(.015, .5, 8), f, .16, .28, .04], [kugel(.035), F.rosa, .16, .54, .04], [box(.12, .04, .04), f, .1, .25, .03]],
+    figur: f => spielfigur() ? [[spielfigur(), f]] : [[zyl(.17, .05), f, 0, .025], [zyl(.12, .24, 12, .07), f, 0, .17], [kugel(.09), f, 0, .36], [new T.ConeGeometry(.1, .18, 12), f, 0, .48], [zyl(.015, .5, 8), f, .16, .28, .04], [kugel(.035), F.rosa, .16, .54, .04], [box(.12, .04, .04), f, .1, .25, .03]],
     schiene: f => Array.from({ length: 11 }, (_, i) => { const a = i / 10 * Math.PI; return [box(.075, .13, .1), f, Math.cos(a) * .21, .08, -Math.sin(a) * .27 + .12, 0, a, 0]; }).concat([[new T.TorusGeometry(.22, .035, 8, 20, Math.PI), F.hell, 0, .03, .1, -Math.PI / 2]]),
     zahnrad: f => [[zyl(.24, .16), f, 0, .08], ...zaehne(12, .26, .09, .16, .07, f, .08), [zyl(.1, .24), F.hell, 0, .12]],
     prothese: f => [[box(.22, .24, .1), f, 0, .2], [zyl(.08, .12), F.heiss, 0, .05], ...[-.085, -.028, .028, .085].map((x, i) => [box(.045, [.17, .22, .21, .15][i], .055), i % 2 ? F.heiss : f, x, .33 + [.08, .1, .1, .07][i], 0]), [box(.05, .16, .055), F.heiss, .15, .25, .02, 0, 0, -.6]],
