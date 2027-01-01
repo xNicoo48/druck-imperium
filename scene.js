@@ -732,7 +732,15 @@
     schwanz = kugelnetz = null;
     for (const a in Sim.TEAM) spaeter(() => { const m = baueMensch({ art: a, id: a === 'pack' ? 0 : 1 }); sz.remove(m.g); aus[a] = knips(m.g, .72, 3.5); });
     // Pro Bild nur wenige Millisekunden, damit das Spiel sofort startet
-    return { aus, weiter() { const ende = performance.now() + 7; while (arbeit.length && performance.now() < ende) arbeit.shift()(); return arbeit.length; } };
+    // Ein Produkt in seiner echten Farbe, dazu Ober- und Unterkante in Prozent, damit es im Bild Schicht für Schicht wachsen kann
+    const teile = {};
+    const teil = d => { const f = ton(d.farbe, d.fil, d.bunt), k = d.produkt + f; if (!teile[k]) {
+      const src = knips(netz(inFarbe(d.produkt, f)), .24, 1.75); let o = 160, u = 0, l = 160, r = 0;
+      for (let y = 0; y < 160; y++) for (let i = 0; i < 160; i++) if (buf[((159 - y) * 160 + i) * 4 + 3] > 40) { o = Math.min(o, y); u = Math.max(u, y + 1); l = Math.min(l, i); r = Math.max(r, i + 1); }
+      // Kleine Teile größer und alles mittig zeigen
+      const z = Math.min(2, 136 / Math.max(u - o, r - l, 1)), m = (a, b) => ((80 - (a + b) / 2) / 1.6 * z).toFixed(1) + '%';
+      teile[k] = { src, o: o / 1.6, u: u / 1.6, lage: `translate(${m(l, r)}, ${m(o, u)}) scale(${z.toFixed(2)})` }; } return teile[k]; };
+    return { aus, teil, weiter() { const ende = performance.now() + 7; while (arbeit.length && performance.now() < ende) arbeit.shift()(); return arbeit.length; } };
   };
 
   // ---- Grafikstufen: 0 schön bis 3 sparsam. Automatisch wird anhand der Bildzeit heruntergeschaltet.
