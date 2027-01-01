@@ -404,6 +404,7 @@
       f: {}, lager: jeStoff(m => m === 'pla' ? 2 : 0), kurs: jeStoff(() => 1),
       nachfrage: {}, trend: null, drucker: [neuerDrucker('mini', 4, 1)], team: [], angebote: [], auftraege: [], bisAngebot: 25,
       stat: { teile: 0, umsatz: 0, auftraege: 0, fehl: 0 }, kasse: [], zuletzt: Date.now(),
+      tipps: {},   // schon gezeigte Tipps
       leben: { teile: 0, auftraege: 0, gross: 0, umsatz: 0, hand: 0, fix: 0, drohnen: 0, aufgaben: 0, silber: 0, gold: 0, fein: 0, vollgas: 0, umbau: 0, arm: 0, bunt: 0, recycelt: 0, wartung: 0, endlos: 0, wochen: 0, vertraege: 0, strasse: 0, ereignisse: 0, treu: 0, gekauft: 0, wunsch: 0, projekte: 0 }, arme: [],
       hart: 0, hartEcht: 0, minus: 0, einst: 0, preise: {}, endlos: 1, endlosPause: 0, imp: 0, woche: null,
       stamm: {}, vertraege: [], vertragAngebote: [], bisVertrag: 30, rivalen: RIVALEN.map((r, i) => ({ i, kraft: 40 * (i + 1) })), gekauft: 0, ereignis: null, bisEreignis: 200, strecke: [], dekoOrt: {}, look: {}, still: 0, teamPause: 0, feuchtZeit: 0, kampf: null, filamente: {},
@@ -467,7 +468,7 @@
   S.kapselPreis = () => Math.round(Math.max(400, S.proMinute() * .6) / 10) * 10;
   S.meister = p => { const n = s.verkauft[p] || 0; let i = 0; while (i < MEISTER.length && n >= MEISTER[i]) i++; return i; };
   S.erfolgBonus = () => zaehl(s.erfolge) / 100;
-  S.ablage = () => 4 + 4 * lv('puffer');
+  S.ablage = () => 6 + 4 * lv('puffer');
   // Dauerhafte Boni zählen zusammen, statt sich zu vervielfachen, sonst druckt am Ende alles in einer Sekunde
   S.tempo = d => DRUCKER[d.art].tempo * (1 + DRUCKER[d.art].stufe * (d.st - 1)) * (1 + .08 * lv('slicer') + bonus('tempo') + .05 * S.serie(d.art) + .1 * pat('tempo') + .05 * S.routine(d) + (S.armVon(d) ? ARM.nachbar : 0)) * (s.aktiv.tempo ? 2 : 1) * PROFILE[d.profil].tempo * (d.fil ? FILAMENTE[d.fil].tempo : 1) * INFILL[d.inf].tempo * (d.stu ? .92 : 1) * (d.bunt ? .8 : 1) * d.mm;
   // Eingespielt: Wer lange druckt, druckt besser. Geht beim Verkauf verloren
