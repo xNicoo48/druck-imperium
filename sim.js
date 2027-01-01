@@ -138,6 +138,7 @@
     { id: 'wartung', n: 'Wartungsplan',     preis: 700,  mal: 4,   max: 3, info: 'Drucker nutzen sich ein Viertel langsamer ab.' },
     { id: 'trocken', n: 'Filamenttrockner', preis: 800,  mal: 5,   max: 3, info: 'Ein Drittel weniger Feuchtigkeit im Filament. Stufe 3 beseitigt sie ganz.' },
     { id: 'fluss',   n: 'High-Flow-Düsen',  preis: 1200, mal: 3.4, max: 4, info: 'Schnelle Profile machen ein Viertel weniger zusätzliche Fehldrucke.' },
+    { id: 'strasse', n: 'Förderstraße',     preis: 24000,   ruf: 38,  info: 'Lange Bänder zwischen den Reihen bis zum Versand. Teile darauf bringen 12 % mehr, und Packer sparen sich den Weg.', bild: 'strasse' },
     { id: 'greif',   n: 'Greifarm',         preis: 1100,    ruf: 5,   info: 'Schaltet Roboterarm und Förderband frei. Sie räumen Nachbardrucker von selbst leer.', bild: 'greifarm' },
     { id: 'slicer',  n: 'Besserer Slicer',  preis: 350,  mal: 2.8, max: 8, info: 'Alle Drucker arbeiten 15 % schneller.' },
     { id: 'puffer',  n: 'Größere Ablage',   preis: 300,  mal: 3.5, max: 4, info: 'Jeder Drucker sammelt 4 Teile mehr, bevor er wartet.' },
@@ -264,6 +265,7 @@
     { id: 'v3', n: 'Krisenfest',         info: 'Entscheide 25 Ereignisse',       max: 25,    wert: s => s.leben.ereignisse },
     { id: 'v4', n: 'Platzhirsch',        info: 'Übernimm einen Rivalen',         max: 1,     wert: s => s.leben.gekauft },
     { id: 'v5', n: 'Alter Hase',         info: 'Bring jemanden im Team auf Stufe 5', max: 5, wert: s => Math.max(0, ...s.team.map(S.teamStufe)) },
+    { id: 'l1', n: 'Alles im Fluss',     info: 'Liefere 2.000 Teile über die Förderstraße', max: 2000, wert: s => s.leben.strasse },
     { id: 'x1', n: 'Messegold',          info: 'Hol Gold auf der Maker-Messe',  max: 1,     wert: s => s.leben.gold },
   ];
 
@@ -330,6 +332,12 @@
     kampf:    { n: 'Preiskampf', x: '{r} verkauft „{p}“ plötzlich unter Wert.', wahl: [{ t: 'Gegenwerbung', k: .8, i: 'Deine Kundschaft bleibt dir treu.' }, { t: 'Auf Qualität setzen', i: 'Klappt jedes zweite Mal und bringt dann Ruf.' }, { t: 'Aussitzen', i: 'Dieses Produkt bringt 90 Sekunden lang 30 % weniger.' }] },
     praktikum: { n: 'Praktikum', x: '{w} möchte einen Tag lang mithelfen.', wahl: [{ t: 'An die Drucker', i: 'Alle Drucker werden gepflegt, aber ein Druck geht schief.' }, { t: 'Zu den Kunden', i: 'Bringt etwas Ruf.' }] },
   };
+  // Gestaltung der Werkstatt, rein fürs Auge. Leer heißt: wie am jeweiligen Standort üblich
+  const LOOK = {
+    wand: { n: 'Wände', f: { creme: ['Creme', '#e9dcc4'], weiss: ['Weiß', '#f4f1ea'], salbei: ['Salbei', '#b9cbb0'], himmel: ['Himmel', '#a9cfe6'], koralle: ['Koralle', '#f0a58f'], nacht: ['Nacht', '#39465e'] } },
+    streif: { n: 'Streifen', f: { rot: ['Orange', '#ff6a2b'], tuerkis: ['Türkis', '#2f9c95'], blau: ['Blau', '#2f6fd6'], gelb: ['Gelb', '#ffc53d'], lila: ['Lila', '#8a4fd0'], rosa: ['Rosa', '#f27ba5'] } },
+    boden: { n: 'Boden', f: { beton: ['Beton', '#aab4bd'], dielen: ['Dielen', '#c7a27a'], fliesen: ['Fliesen', '#dfe5ea'], schach: ['Schach', '#e9e4d8'], gruen: ['Werkgrün', '#7fa08c'], dunkel: ['Anthrazit', '#59636f'] } },
+  };
   const TAG = 90;
 
   const S = {};               // öffentliche Schnittstelle
@@ -345,9 +353,9 @@
       f: {}, lager: jeStoff(m => m === 'pla' ? 2 : 0), kurs: jeStoff(() => 1),
       nachfrage: {}, trend: null, drucker: [neuerDrucker('mini', 4, 1)], team: [], angebote: [], auftraege: [], bisAngebot: 25,
       stat: { teile: 0, umsatz: 0, auftraege: 0, fehl: 0 }, kasse: [], zuletzt: Date.now(),
-      leben: { teile: 0, auftraege: 0, gross: 0, umsatz: 0, hand: 0, fix: 0, drohnen: 0, aufgaben: 0, silber: 0, gold: 0, fein: 0, vollgas: 0, umbau: 0, arm: 0, bunt: 0, recycelt: 0, wartung: 0, endlos: 0, wochen: 0, vertraege: 0, ereignisse: 0, treu: 0, gekauft: 0 }, arme: [],
+      leben: { teile: 0, auftraege: 0, gross: 0, umsatz: 0, hand: 0, fix: 0, drohnen: 0, aufgaben: 0, silber: 0, gold: 0, fein: 0, vollgas: 0, umbau: 0, arm: 0, bunt: 0, recycelt: 0, wartung: 0, endlos: 0, wochen: 0, vertraege: 0, strasse: 0, ereignisse: 0, treu: 0, gekauft: 0 }, arme: [],
       hart: 0, hartEcht: 0, minus: 0, einst: 0, preise: {}, endlos: 1, endlosPause: 0, imp: 0, woche: null,
-      stamm: {}, vertraege: [], vertragAngebote: [], bisVertrag: 30, rivalen: RIVALEN.map((r, i) => ({ i, kraft: 40 * (i + 1) })), gekauft: 0, ereignis: null, bisEreignis: 200, still: 0, teamPause: 0, feuchtZeit: 0, kampf: null, filamente: {},
+      stamm: {}, vertraege: [], vertragAngebote: [], bisVertrag: 30, rivalen: RIVALEN.map((r, i) => ({ i, kraft: 40 * (i + 1) })), gekauft: 0, ereignis: null, bisEreignis: 200, strecke: [], dekoOrt: {}, look: {}, still: 0, teamPause: 0, feuchtZeit: 0, kampf: null, filamente: {},
       verkauft: {}, erfolge: {}, deko: {}, booster: { tempo: 1, preis: 0, team: 0 }, aktiv: {}, aufgaben: [], drohne: null, bisDrohne: 75,
       geschenk: { tag: '', n: 0 }, pat: {}, patente: 0, neu: 0,
       farben: {}, probe: {}, entdeckt: {}, vorlieben: {}, figuren: {}, splitter: 0, kapseln: 1, sterne: {}, messe: null,
@@ -495,7 +503,7 @@
   }
   // Ein Stapel trägt Produkt, Filament und Profil im Namen, etwa 'topf:petg:1'
   const stapel = d => [d.produkt, d.fil || '', d.profil, S.zusatz(d)].join(':');
-  function verkaufe(was, n, ort) {
+  function verkaufe(was, n, ort, mal = 1) {
     const [p, m, prText, zus] = was.split(':'), pr = prText ? +prText : 1;
     if (FILAMENTE[m]) s.filamente[m] = (s.filamente[m] || 0) + n;
     if (pr === 0) s.leben.fein += n; else if (pr === 3) s.leben.vollgas += n;
@@ -523,7 +531,7 @@
         s.nachfrage[p] = Math.max(.3, s.nachfrage[p] - .5 * ERHOLUNG / kap * PREISE[S.preisStufe(p)].druck);
       }
     }
-    if (summe) einnahme(summe);
+    summe *= mal; if (summe) einnahme(summe);
     if (S.meister(p) > vorher) melde('meister', { p, st: S.meister(p) });
     melde('verkauf', { p, n, summe, imAuftrag, ort });
   }
@@ -582,7 +590,36 @@
     g.platz = ziel;
     return true;
   };
-  const liefereArm = (g, was, n) => { const p = S.platzPos(g.platz); s.leben.arm += n; g.teile += n; verkaufe(was, n, { x: p.x + 1, z: p.z + .95 }); };
+  // Frei umstellen: art d (Drucker) oder a (Greifarm), ziel = Stellplatz. Ist er besetzt, tauschen beide
+  S.stelleUm = (art, id, ziel) => {
+    const x = (art === 'a' ? s.arme : s.drucker).find(x => x.id === id); if (!x) return 'Das steht hier nicht mehr.';
+    if (!(ziel >= 0 && ziel < S.plaetze())) return 'Dort ist kein Stellplatz.';
+    const da = [...s.drucker, ...s.arme].find(y => y.platz === ziel); if (da === x) return true;
+    if (da) da.platz = x.platz;
+    x.platz = ziel; return true;
+  };
+  S.naherPlatz = (x, z) => { let b = -1, w = 1.9; for (let i = 0; i < S.plaetze(); i++) { const p = S.platzPos(i), l = Math.hypot(p.x - x, p.z - z); if (l < w) { w = l; b = i; } } return b; };
+  const FEST = ['poster', 'neon'];              // hängen an der Wand
+  S.dekoFrei = id => !!s.deko[id] && !FEST.includes(id);
+  S.stelleDeko = (id, x, z, dreh = 0) => {
+    if (!S.dekoFrei(id)) return 'Das bleibt an der Wand.';
+    const r = S.raum(), innen = x < r.x1 && x > r.x0 && z > r.z0 && z < r.z1;
+    if (x < r.x0 - 2.6 || x > r.x1 + 3.6 || z < r.z0 - 2.6 || z > r.z1 + 2.6) return 'So weit draußen ist kein Boden mehr.';
+    if (innen && (x > r.x1 - .4 || x < r.x0 + .4 || z > r.z1 - .3 || z < r.z0 + .4)) return 'Zu nah an der Wand.';
+    for (let i = 0; i < S.plaetze(); i++) { const p = S.platzPos(i); if (Math.abs(p.x - x) < 1.1 && Math.abs(p.z - z) < 1.15) return 'Das ist ein Stellplatz. Stell es daneben oder nach draußen.'; }
+    s.dekoOrt[id] = [x, z, dreh]; return true;
+  };
+  S.setzeLook = (k, w) => { if (w) s.look[k] = w; else delete s.look[k]; return true; };
+  // ---- Förderstraße: je Reihe ein Band zum Gang, dort weiter bis zum Versandtisch
+  const BANDV = 2.4;
+  S.bahnen = () => { const r = S.raum(), o = ORTE[s.ort], z = i => S.platzPos(i * o.sp).z + 1.72; return { x: r.gang - .55, ende: r.gang + 1.15, x0: r.x0 + .9, reihen: Array.from({ length: o.re }, (_, i) => z(i)), zL: z(o.re - 1) }; };
+  function aufsBand(was, n, x, z) {
+    const b = S.bahnen(), zb = b.reihen.reduce((a, q) => Math.abs(q - z) < Math.abs(a - z) ? q : a);
+    s.strecke.push({ was, n, z: zb, rest: (Math.max(0, b.x - x) + Math.abs(b.zL - zb) + b.ende - b.x) / BANDV });
+  }
+  S.bandPunkt = t => { const b = S.bahnen(), w = t.rest * BANDV, a = b.ende - b.x, c = b.zL - t.z; return w < a ? [b.ende - w, b.zL] : w < a + c ? [b.x, b.zL - (w - a)] : [b.x - (w - a - c), t.z]; };
+  const vomBand = t => { s.leben.strasse += t.n; verkaufe(t.was, t.n, { x: S.bahnen().ende, z: S.bahnen().zL }, 1.12); };
+  const liefereArm = (g, was, n) => { const p = S.platzPos(g.platz); s.leben.arm += n; g.teile += n; if (lv('strasse')) aufsBand(was, n, p.x - 1, p.z + 1.72); else verkaufe(was, n, { x: p.x + 1, z: p.z + .95 }); };
   function greife(g, dt) {
     for (const b of g.band) b.rest -= dt;
     while (g.band.length && g.band[0].rest <= 0) { const b = g.band.shift(); liefereArm(g, b.was, b.n); }
@@ -809,7 +846,7 @@
   S.gruendeNeu = pleite => {
     const n = pleite ? 0 : S.patentGewinn(); if (n < 1 && !pleite) return 'Eröffne zuerst eine Filiale.';
     const alt = s; S.neu();
-    for (const k of ['leben', 'verkauft', 'erfolge', 'deko', 'booster', 'geschenk', 'pat', 'farben', 'probe', 'entdeckt', 'vorlieben', 'figuren', 'splitter', 'kapseln', 'filamente', 'hart', 'einst', 'preise', 'woche', 'hartEcht']) s[k] = alt[k];
+    for (const k of ['leben', 'verkauft', 'erfolge', 'deko', 'booster', 'geschenk', 'pat', 'farben', 'probe', 'entdeckt', 'vorlieben', 'figuren', 'splitter', 'kapseln', 'filamente', 'hart', 'einst', 'preise', 'woche', 'look', 'hartEcht']) s[k] = alt[k];
     s.patente = alt.patente + n; s.neu = alt.neu + (pleite ? 0 : 1); s.geld = S.startgeld();
     FORSCHUNG.filter(f => !f.max).sort((a, b) => a.ruf - b.ruf).slice(0, 2 * pat('plan')).forEach(f => { s.f[f.id] = 1; });
     melde(pleite ? 'pleite' : 'neugruendung', { n });
@@ -939,6 +976,7 @@
     const o = ORTE[s.ort + 1]; if (!o) return 'Größer geht es nicht.';
     if (s.ruf < o.ruf) return `Dafür brauchst du ${o.ruf} Ruf. Ruf bekommst du für Aufträge.`;
     const g = kostet(o.preis); if (g !== true) return g;
+    s.strecke.splice(0).forEach(vomBand); s.dekoOrt = {};
     s.geld -= o.preis; s.ort++;
     // Reihe und Spalte bleiben gleich, damit Greifarme ihre Nachbarn behalten
     const spAlt = ORTE[s.ort - 1].sp; for (const x of [...s.drucker, ...s.arme]) x.platz = Math.floor(x.platz / spAlt) * o.sp + x.platz % spAlt;
@@ -992,7 +1030,7 @@
   }
   const traegt = w => Object.values(w.last).reduce((a, b) => a + b, 0);
   function liefere(w) {
-    for (const p in w.last) verkaufe(p, w.last[p], S.raum().dock);
+    for (const p in w.last) if (lv('strasse') && w.weg.length === 0) aufsBand(p, w.last[p], S.bahnen().x, w.z + .37); else verkaufe(p, w.last[p], S.raum().dock);
     w.last = {};
   }
   function arbeite(w, dt) {
@@ -1018,7 +1056,7 @@
       }
       const naechster = traegt(w) < max && s.drucker.filter(d => d.aus && !vergeben.has(d.id) && (d.aus >= S.ablage() || !S.armVon(d))).sort((a, b) => b.aus - a.aus)[0];
       if (naechster) { zu(w, naechster); return; }
-      if (traegt(w)) { const k = S.raum().dock; w.ziel = 'dock'; geh(w, k.x, k.z); }
+      if (traegt(w)) { const k = S.raum().dock; w.ziel = 'dock'; if (lv('strasse')) geh(w, S.raum().gang, w.z); else geh(w, k.x, k.z); }
       else w.ziel = null;
     } else if (w.art === 'buero') {
       w.t = 2;
@@ -1064,6 +1102,8 @@
       else if (d.fort >= 1) { d.fort = 1; d.laeuft = false; d.aus++; melde('fertig', { d }); }
     }
     for (const g of s.arme) greife(g, dt);
+    for (const t of s.strecke) t.rest -= dt;
+    if (s.strecke.length && s.strecke.some(t => t.rest <= 0)) { const l = s.strecke.filter(t => t.rest <= 0); s.strecke = s.strecke.filter(t => t.rest > 0); l.forEach(vomBand); }
     if (s.teamPause > 0) s.teamPause -= dt; else for (const w of s.team) arbeite(w, dt);
     if (s.feuchtZeit > 0) s.feuchtZeit -= dt;
     if (s.kampf && (s.kampf.rest -= dt) <= 0) s.kampf = null;
@@ -1137,7 +1177,7 @@
     s.geld += b; S.bericht = { sek, geld: b, teile: Math.round(s.drucker.reduce((a, d) => a + S.tempo(d) / PRODUKTE[d.produkt].zeit, 0) * sek * .4), team: s.team.length, arme: s.arme.length, kosten: S.tageskosten().summe / TAG * sek }; return b;
   };
 
-  Object.assign(S, { TECH, STOFF, FILAMENTE, BAURAUM, PROFILE, UMBAU, GRUND, PRODUKTE, DRUCKER, ORTE, FORSCHUNG, ARM, EINZEL, STAMM, TREUE, RIVALEN, TALENTE, STUFEN, EREIGNISSE, INFILL, PREISE, EINST, WOCHE, TEAM, FILIALEN, ZIELE, DEKO, BOOSTER, PATENTE, MEISTER, ERFOLGE, FARBEN, PROBE, SERIE, FIGUREN, SELTEN, STERNE, MESSE, TAG, proFiliale: filialProS });
+  Object.assign(S, { TECH, STOFF, FILAMENTE, BAURAUM, PROFILE, UMBAU, GRUND, PRODUKTE, DRUCKER, ORTE, FORSCHUNG, ARM, EINZEL, LOOK, STAMM, TREUE, RIVALEN, TALENTE, STUFEN, EREIGNISSE, INFILL, PREISE, EINST, WOCHE, TEAM, FILIALEN, ZIELE, DEKO, BOOSTER, PATENTE, MEISTER, ERFOLGE, FARBEN, PROBE, SERIE, FIGUREN, SELTEN, STERNE, MESSE, TAG, proFiliale: filialProS });
   root.Sim = S;
   if (typeof module !== 'undefined') module.exports = S;
 })(typeof window !== 'undefined' ? window : globalThis);

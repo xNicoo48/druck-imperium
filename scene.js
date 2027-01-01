@@ -201,6 +201,63 @@
     mini: { s: 1.6, y: .76, M: { form: form([...tisch(F.holz), [box(1.3, .05, 1.1), F.holz, 0, .2, 0], [kasten(.4, .3, .3), 0xd9aa74, .35, .38, 0]]), bettForm: null, balken: 0, geh: [1.46, 1.62, 1.26, 1.57] } },
     harz: { s: 1.6, y: .66, M: { form: form([[kasten(1.24, .6, 1.24), F.weiss, 0, .36, 0], ...fuesse(.48, .48), ...[-.3, .3].flatMap(x => [[kasten(.54, .44, .04, .02), F.lila, x, .36, .62], [box(.16, .03, .04), F.weiss, x, .5, .65]])]), h: .6, t: .6, huelle: null } },
   };
+  // ---- Kern XY und Vierfarber: Kopf fährt auf Schienen, das Bett sinkt, Spulen drehen sich mit, die Tür öffnet sich
+  const metall = new T.MeshStandardMaterial({ vertexColors: true, metalness: .55, roughness: .38 });
+  const profilS = (l, x, y, z, a = 'y', f = 0x2b3442, d = .085) => { const m = a === 'y' ? [d, l, d] : a === 'x' ? [l, d, d] : [d, d, l], n = a === 'y' ? [.022, l, d + .006] : a === 'x' ? [l, .022, d + .006] : [d + .006, .022, l]; return [[box(...m), f, x, y, z], [box(...n), 0x141b26, x, y, z]]; };
+  const schrauben = l => l.map(([x, y, z]) => [zyl(.018, .02, 8), F.hell, x, y, z, Math.PI / 2]);
+  const SPF = [F.heiss, F.gelb, F.tuerkis, F.rosa];
+  const reif = (r, d) => new T.TorusGeometry(r, d, 4, 18);
+  function rolle(f, r = .25) { // Spule mit Speichen, Achse x
+    const q = [0, 0, Math.PI / 2];
+    return form([[zyl(r * .84, .13, 18), f, 0, 0, 0, ...q], ...[-.08, .08].flatMap(x => [[reif(r, .016), F.tinte, x, 0, 0, 0, Math.PI / 2], ...[0, 1, 2].map(i => [box(.02, r * 1.9, .05), F.tinte, x, 0, 0, i * Math.PI / 3])]), ...[-.045, 0, .045].map(x => [zyl(r * .855, .01, 18), F.weiss, x, 0, 0, ...q])]);
+  }
+  const XY = {
+    kern: { w: .66, t: .56, duese: 1.8, hub: 1.02, b: 1.5,
+      fest: () => [[kasten(1.5, .66, 1.3), F.weiss, 0, .41, 0], ...fuesse(.6, .5, F.tinte), [box(1.36, .02, 1.16), 0x141b26, 0, .75, 0], [kasten(1.1, .4, .03, .01), F.hell, 0, .36, .655], ...rippen(-.3, .24, .675, .4, 4), ...schirm(.38, .44, .665, .44, .26, 0x3fd0ff, -.12),
+        [kasten(.18, .62, 1.2, .02), 0xdfe5ea, -.68, 1.4, -.02], [box(1.28, 1.24, .03), 0xdfe5ea, 0, 1.4, -.6], ...luefter(.34, 1.62, -.575, .13), [kasten(.2, .34, .16, .02), F.tinte, -.34, .96, -.52]],
+      blank: () => [...[[-1, -1], [1, -1], [-1, 1], [1, 1]].flatMap(([a, c]) => profilS(1.36, a * .7, 1.42, c * .6)), ...[-.6, .6].flatMap(z => profilS(1.4, 0, 2.1, z, 'x')), ...[-.7, .7].flatMap(x => profilS(1.2, x, 2.1, 0, 'z')), ...[-.56, .56].map(x => [zyl(.02, 1.08, 10), F.hell, x, 1.94, 0, Math.PI / 2]), ...[-.45, .45].map(x => [zyl(.022, 1.2, 10), F.hell, x, 1.36, -.5]), [zyl(.018, 1.2, 8), F.gold, 0, 1.36, -.5], ...[[-.6, -.52], [.6, -.52], [-.6, .52], [.6, .52]].map(([x, z]) => [zyl(.05, .07, 14), F.hell, x, 1.99, z]), ...schrauben([[-.7, 2.1, .65], [.7, 2.1, .65], [-.7, .84, .65], [.7, .84, .65]])] },
+    vier: { w: .76, t: .6, duese: 1.72, hub: .98, b: 1.68,
+      fest: () => [[kasten(1.68, .56, 1.42), 0x2b3442, 0, .36, 0], ...fuesse(.7, .56), [box(1.5, .035, .02), F.heiss, 0, .58, .715], ...rippen(-.42, .2, .715, .5, 4), ...schirm(.46, .38, .715, .44, .26, 0x3fd0ff, -.1), [box(1.52, .02, 1.26), 0x141b26, 0, .65, 0], [box(1.5, 1.22, .03), 0x2b3442, 0, 1.3, -.66], ...luefter(-.45, 1.56, -.635, .13), ...luefter(.45, 1.56, -.635, .13),
+        [kasten(.2, .3, .22, .03), F.gelb, .68, .82, -.5], [kasten(1.68, .1, 1.3, .03), F.weiss, 0, 2.02, 0], [kasten(1.68, .2, 1, .04), 0x2b3442, 0, 2.17, -.05], ...[-.57, -.19, .19, .57].map((x, i) => [box(.26, .04, .02), SPF[i], x, 2.17, .455])],
+      blank: () => [...[[-1, -1], [1, -1], [-1, 1], [1, 1]].flatMap(([a, c]) => profilS(1.34, a * .78, 1.3, c * .65, 'y', 0x56657a)), ...[-.65, .65].flatMap(z => profilS(1.56, 0, 1.93, z, 'x', 0x56657a)), ...[-.66, .66].map(x => [zyl(.022, 1.2, 10), F.hell, x, 1.86, 0, Math.PI / 2]), ...[-.5, .5].map(x => [zyl(.024, 1.16, 10), F.hell, x, 1.26, -.55]), [zyl(.02, 1.16, 8), F.gold, 0, 1.26, -.55], ...[-.38, 0, .38].map(x => [box(.03, .34, .8), F.hell, x, 2.38, -.05])] },
+  };
+  // Halbkreis von (0,0,0) nach (1,0,0): wird zwischen Gehäuse und Kopf gespannt
+  const bogen = (f, r) => form([[new T.TubeGeometry(new T.CatmullRomCurve3(Array.from({ length: 9 }, (_, i) => { const a = i / 8 * Math.PI; return new T.Vector3(.5 - .5 * Math.cos(a), Math.sin(a) * .42, 0); })), 12, r, 5), f]]);
+  function baueXY(k, d) {
+    const X = XY[d.art], g = k.g, x = k.xy = { X, spulen: [], auf: 0 }, teil = (t, m = metall, sch = true) => { const n = netz(t.isBufferGeometry ? t : form(t), m, sch); g.add(n); return n; }, fein = [];
+    teil(X.blankForm || (X.blankForm = form(X.blank())));
+    x.licht = teil([[box(X.b - .5, .03, .05), 0xfff6d8, 0, X.duese + .17, -X.t + .02]], leucht, false);
+    x.bruecke = teil([[box(X.w * 2 - .16, .07, .06), F.hell, 0, 0, 0], [box(X.w * 2 - .16, .018, .075), 0x141b26, 0, 0, 0], ...[-1, 1].map(a => [kasten(.14, .13, .2, .02), F.tinte, a * (X.w - .1), .02, 0]), [box(X.w * 2 - .2, .035, .012), 0x141b26, 0, .075, .05]], metall, false);
+    x.bruecke.position.y = X.duese + .14;
+    x.kopf = teil([[kasten(.22, .26, .17, .03), d.art === 'vier' ? F.weiss : 0x2b3442, 0, .17, .1], [box(.15, .15, .01), F.heiss, 0, .17, .19], [zyl(.055, .02, 20), 0x141b26, 0, .17, .197, Math.PI / 2], [kasten(.1, .06, .1, .01), F.hell, 0, .035, .08], [new T.ConeGeometry(.036, .07, 12), F.gold, 0, -.025, .08, Math.PI]], metall, false);
+    x.rad = netz(form([0, 1, 2, 3].map(i => [box(.09, .018, .006), F.hell, 0, 0, 0, 0, 0, i * Math.PI / 4])), matte, false); x.rad.position.set(0, .17, .21); x.kopf.add(x.rad);
+    x.schlauch = netz(bogen(F.weiss, .016), matte, false); g.add(x.schlauch);
+    const hoch = d.art === 'vier' ? 2.42 : 1.5;
+    (d.art === 'vier' ? [-.57, -.19, .19, .57] : [0]).forEach((q, i) => { const n = netz(rolle(d.art === 'vier' ? SPF[i] : F.tuerkis, d.art === 'vier' ? .23 : .27), matte); n.position.set(...(d.art === 'vier' ? [q, hoch, -.05] : [.92, 1.42, -.15])); g.add(n); x.spulen.push(n); });
+    if (d.art === 'kern') teil([[zyl(.04, .2, 12), F.hell, .86, 1.42, -.15, 0, 0, Math.PI / 2], [box(.06, .16, .1), F.tinte, .76, 1.42, -.15]], metall, false);
+    x.tuer = new T.Group(); x.tuer.position.set(-X.b / 2 + .08, 0, X.t + .1); const br = X.b - .16, yh = d.art === 'vier' ? 1.16 : 1.24, ym = d.art === 'vier' ? 1.3 : 1.42;
+    const sch = new T.Mesh(box(br, yh, .02), scheibe); sch.position.set(br / 2, ym, 0); sch.renderOrder = 2;
+    x.tuer.add(sch, netz(form([[box(br, .04, .035), F.tinte, br / 2, ym + yh / 2, 0], [box(br, .04, .035), F.tinte, br / 2, ym - yh / 2, 0], [box(.04, yh, .035), F.tinte, .02, ym, 0], [box(.04, yh, .035), F.tinte, br - .02, ym, 0], [kasten(.035, .3, .05, .01), F.hell, br - .08, ym, .045]]), metall, false)); g.add(x.tuer);
+    x.fein = [x.rad, x.schlauch, x.licht, ...fein]; k.bett.position.y = X.duese; x.bx = -X.w + .25; x.bz = -X.t + .22;
+  }
+  function xyBild(k, d, dt, arbeitet, stufe) {
+    const x = k.xy, X = x.X, q = masseVon(d.produkt), h = q.y * k.M.gross, voll = !d.laeuft && d.aus > 0, fort = voll ? 1 : d.laeuft ? d.fort : 0;
+    if (arbeitet) k.phase = (k.phase || 0) + dt * 2.4 * Math.min(2.4, Math.sqrt(Sim.DRUCKER[d.art].tempo * Sim.PROFILE[d.profil].tempo) * .6 * (1 + stufe * .05));
+    const f = (k.phase || 0) * 2.2, l = Math.min(1, dt * 5);
+    // Kopf umfährt die Form, jede vierte Runde füllt er im Zickzack. Der Vierfarber spült zwischendurch rechts hinten
+    let zx, zz; const runde = Math.floor(f / 6.283), spuelt = d.art === 'vier' && d.bunt && runde % 5 === 4;
+    if (!arbeitet) { zx = -X.w + .25; zz = -X.t + .22; } else if (spuelt) { zx = .56; zz = -.42; } else {
+      const r = .42 * k.M.gross; zx = Math.cos(f) * q.x * r; zz = Math.sin(f) * q.z * r; if (runde % 4 === 3) { zx = Math.sin(f * 7) * q.x * r * .8; zz = ((f / 6.283) % 1 - .5) * q.z * r * 1.6; } }
+    const w = arbeitet && !spuelt ? Math.min(1, dt * 22) : l; x.bx += (zx - x.bx) * w; x.bz += (zz - x.bz) * w;
+    x.bruecke.position.z = x.bz - .08; x.kopf.position.set(x.bx, X.duese + .06, x.bz - .08); if (arbeitet) x.rad.rotation.z += dt * 30;
+    const ziel = voll ? X.hub : X.duese - fort * h - .005; k.bett.position.y += (ziel - k.bett.position.y) * (arbeitet ? 1 : l); k.bett.position.z = 0;
+    for (const o of x.fein) o.visible = !xyFern;
+    if (!xyFern) { const ax = -X.w + .2, ay = X.duese + .3, az = -X.t + .1, dx = x.bx - ax, dz = x.bz - az, L = Math.max(.15, Math.hypot(dx, dz)); x.schlauch.position.set(ax, ay, az); x.schlauch.rotation.y = -Math.atan2(dz, dx); x.schlauch.scale.set(L, d.art === 'vier' ? .28 : .5, 1); }
+    const an = d.art === 'vier' ? (d.bunt ? runde % 4 : 0) : 0; if (arbeitet) x.spulen[an].rotation.x -= dt * 1.3;
+    x.auf += ((voll ? 1 : 0) - x.auf) * l; x.tuer.rotation.y = -x.auf * 1.9; if (!xyFern) x.licht.visible = d.laeuft || voll;
+    k.teil.visible = d.laeuft || voll; k.wirr.visible = d.fehl; k.ebene.constant = voll ? 99 : (k.bett.position.y + fort * h) * k.g.scale.y + .03;
+  }
+  let xyFern = false;     // viele Drucker und weit weg: Kleinteile ausblenden
   const KITGROSS = .62;   // Größe der Produkte auf diesen Maschinen
   const MA = () => window.Maschinen && window.Maschinen.version ? window.Maschinen : null;
   const masse = {};
@@ -224,7 +281,7 @@
   }
   function baueDrucker(d, fein) {
     const kit = MA() && KIT[d.art], M = kit ? { ...MODELL[d.art], ...kit.M } : MODELL[d.art], g = new T.Group(), k = { g, M, art: d.art, neu: uhr };
-    g.add(netz(M.form));
+    g.add(netz(XY[d.art] ? XY[d.art].form || (XY[d.art].form = form(XY[d.art].fest())) : M.form));
     k.mat = schichten(new T.MeshStandardMaterial({ vertexColors: true, roughness: .6, side: T.DoubleSide }), 26);
     k.ebene = new T.Plane(new T.Vector3(0, -1, 0), 0); k.mat.clippingPlanes = [k.ebene]; k.mat.clipShadows = true;
     k.teil = netz(produktForm[d.produkt], k.mat); k.teil.scale.setScalar(M.gross);
@@ -237,8 +294,8 @@
       k.punkt = new T.Mesh(kugel(.06), glutM); g.add(k.ober, k.unter, k.kopf, k.punkt);
     }
     k.lampe = new T.Mesh(kugelK, lampen.aus); k.lampe.position.set(M.b - .12, M.h + .08, M.t - .12); g.add(k.lampe);
-    if (M.balken) { k.balken = netz(form([[box(M.balken, .07, .07), F.grau]]), matte, false); k.kopf = netz(kopfForm, matte, false); g.add(k.balken, k.kopf); }
-    if (M.klar) { const [b, h, l, y, z] = M.klar, w = new T.Mesh(box(b, h, l), scheibe); w.position.set(0, y, z); w.renderOrder = 2; g.add(w); }
+    if (XY[d.art]) baueXY(k, d); else if (M.balken) { k.balken = netz(form([[box(M.balken, .07, .07), F.grau]]), matte, false); k.kopf = netz(kopfForm, matte, false); g.add(k.balken, k.kopf); }
+    if (M.klar && !XY[d.art]) { const [b, h, l, y, z] = M.klar, w = new T.Mesh(box(b, h, l), scheibe); w.position.set(0, y, z); w.renderOrder = 2; g.add(w); }
     if (M.huelle) { const [f, m, y, z = 0] = M.huelle, h = new T.Mesh(f, m); h.position.set(0, y, z); h.renderOrder = 2; g.add(h); }
     if (M.huelle && M.huelle[1] === glas) { k.platte = netz(form([[box(.6, .07, .5), F.grau], [box(.1, .25, .1), F.grau, 0, .15, 0]])); g.add(k.platte); }
     if (M.strahl) { k.strahl = new T.Mesh(zyl(.012, 1, 6), M.strahl); k.punkt = new T.Mesh(kugel(.05), M.strahl); g.add(k.strahl, k.punkt); }
@@ -289,6 +346,7 @@
       if (z && (!!z.ma !== !!ma || (z.fein !== fein && !(z.arm && z.arm.busy) && !z.band.items.length))) { weg(z); z = null; }
       if (!z) { z = baueArm(a, fein); arme.set(a.id, z); sz.add(z.g); }
       const p = Sim.platzPos(a.platz, s.ort);
+      if (zieh && zieh.t.arm === a.id && zieh.weg >= 7) { z.g.position.set(zieh.x, .3, zieh.z); continue; }
       if (z.g.position.x !== p.x || z.g.position.z !== p.z) { if (z.arm && z.arm.busy) { weg(z); z = baueArm(a, fein); arme.set(a.id, z); sz.add(z.g); } z.g.position.set(p.x, 0, p.z); }
       if (!z.arm || ruhig) { z.fahrt = a.fahrt; continue; }
       if (z.fahrt !== a.fahrt && !z.arm.busy) { z.fahrt = a.fahrt; if (a.phase === 'hin') fahre(s, z, a); }
@@ -297,16 +355,40 @@
     for (const [id, z] of arme) if (!da.has(id)) { weg(z); arme.delete(id); }
   }
 
+  // ---- Förderstraße: Bänder zwischen den Reihen, am Gang entlang und zum Versandtisch
+  let strecke = null, streckeKey = ''; const fracht = [];
+  function bahnForm(b, reihen) {
+    const t = [], band = (x0, x1, z0, z1) => {
+      const q = x1 - x0 > z1 - z0, l = q ? x1 - x0 : z1 - z0, x = (x0 + x1) / 2, z = (z0 + z1) / 2, r = q ? (w, h, d) => box(w, h, d) : (w, h, d) => box(d, h, w);
+      t.push([r(l, .1, .42), 0x2b3442, x, .2, z], [r(l, .012, .34), 0x59636f, x, .257, z]); for (const a of [-1, 1]) t.push([r(l, .1, .03), F.gelb, x + (q ? 0 : a * .2), .25, z + (q ? a * .2 : 0)]);
+      for (let i = 0, n = Math.floor(l / .45); i < n; i++) { const o = -l / 2 + .3 + i * .45; t.push([r(.03, .014, .34), 0x3a4657, x + (q ? o : 0), .258, z + (q ? 0 : o)]); }
+      for (let i = 0, n = Math.max(2, Math.round(l / 2.4)); i < n; i++) { const o = -l / 2 + .2 + i * (l - .4) / (n - 1); t.push([r(.08, .16, .38), F.tinte, x + (q ? o : 0), .08, z + (q ? 0 : o)]); }
+    };
+    for (const z of reihen) band(b.x0, b.x - .2, z - .2, z + .2);
+    if (b.zL - Math.min(...reihen) > .5) band(b.x - .2, b.x + .2, Math.min(...reihen) - .2, b.zL - .21);
+    band(b.x - .2, b.ende, b.zL - .2, b.zL + .2); return form(t);
+  }
+  function bewegeStrecke(s) {
+    const an = !!Sim.stufe('strasse'), b = an && Sim.bahnen(), sp = Sim.ORTE[s.ort].sp, reihen = an ? b.reihen.filter((z, i) => [...s.drucker, ...s.arme].some(d => Math.floor(d.platz / sp) === i)) : [], key = an ? s.ort + ':' + reihen.length + ':' + reihen[0] + ':' + reihen[reihen.length - 1] : '';
+    if (key !== streckeKey) { streckeKey = key; if (strecke) { sz.remove(strecke); strecke.geometry.dispose(); strecke = null; } if (reihen.length) { strecke = netz(bahnForm(b, reihen), metall); sz.add(strecke); } }
+    const n = Math.min(40, s.strecke.length); while (fracht.length < n) { const m = netz(paket, matte); sz.add(m); fracht.push(m); }
+    fracht.forEach((m, i) => { m.visible = i < n; if (i >= n) return; const t = s.strecke[i], [p, fil, , z] = t.was.split(':'), [x, zz] = Sim.bandPunkt(t); m.geometry = inFarbe(p, ton(s, p, fil, z && z.includes('b'))); m.scale.setScalar(.62); m.position.set(x, .265, zz); m.rotation.y = i; });
+  }
+
   // ---- Raum
   function baueRaum(ort) {
     if (raum) { sz.remove(raum); raum.traverse(o => { if (o.geometry && o.isMesh) o.geometry.dispose(); }); }
     raum = new T.Group(); felder = [];
     const r = Sim.raum(ort), bw = r.x1 - r.x0, bt = r.z1 - r.z0, mx = (r.x0 + r.x1) / 2, mz = (r.z0 + r.z1) / 2, h = [3.6, 4, 4.8, 5.6][ort];
-    const wand = [0xe9dcc4, 0xf4f1ea, 0xdce6ee, 0xeef0f2][ort], streif = [F.heiss, F.tuerkis, F.blau, F.heiss][ort], bodenF = [0xb9b2a6, 0xc7a27a, 0xaab4bd, 0x9aa6b2][ort];
+    const wand = [0xe9dcc4, 0xf4f1ea, 0xdce6ee, 0xeef0f2][ort], streif = [F.heiss, F.tuerkis, F.blau, F.heiss][ort], bodenF = [0xb9b2a6, 0xc7a27a, 0xaab4bd, 0x9aa6b2][ort], look = Sim.stand().look, LF = (a, v) => look[a] && Sim.LOOK[a].f[look[a]] ? Sim.LOOK[a].f[look[a]][1] : v, hell = (f, m) => new T.Color(f).multiplyScalar(m).getHex();
     const t = [];
-    t.push([box(bw + .4, .3, bt + .4), F.tinte, mx, -.17, mz], [box(bw, .1, bt), bodenF, mx, -.03, mz]);
-    t.push([box(bw + .2, h, .2), wand, mx - .1, h / 2, r.z0 - .1], [box(.2, h, bt), wand, r.x0 - .1, h / 2, mz]);
-    t.push([box(bw, .35, .04), streif, mx, 1.1, r.z0 + .02], [box(.04, .35, bt), streif, r.x0 + .02, 1.1, mz]);
+    const bf = LF('boden', bodenF), wa = LF('wand', wand), st = LF('streif', streif);
+    t.push([box(bw + .4, .3, bt + .4), F.tinte, mx, -.17, mz], [box(bw, .1, bt), bf, mx, -.03, mz]);
+    if (look.boden === 'dielen') for (let z = r.z0 + .5, i = 0; z < r.z1; z += .5, i++) { t.push([box(bw, .006, .025), hell(bf, .72), mx, .021, z]); for (let x = r.x0 + 1 + i % 3; x < r.x1; x += 3.2) t.push([box(.025, .006, .5), hell(bf, .72), x, .021, z - .25]); }
+    if (look.boden === 'fliesen') { for (let z = r.z0 + 1; z < r.z1; z++) t.push([box(bw, .006, .04), hell(bf, .78), mx, .021, z]); for (let x = r.x0 + 1; x < r.x1; x++) t.push([box(.04, .006, bt), hell(bf, .78), x, .021, mz]); }
+    if (look.boden === 'schach') for (let x = 0; x < bw; x++) for (let z = x % 2; z < bt; z += 2) { const b = Math.min(1, bw - x), q = Math.min(1, bt - z); t.push([box(b, .006, q), 0x59636f, r.x0 + x + b / 2, .021, r.z0 + z + q / 2]); }
+    t.push([box(bw + .2, h, .2), wa, mx - .1, h / 2, r.z0 - .1], [box(.2, h, bt), wa, r.x0 - .1, h / 2, mz]);
+    t.push([box(bw, .35, .04), st, mx, 1.1, r.z0 + .02], [box(.04, .35, bt), st, r.x0 + .02, 1.1, mz]);
     t.push([box(bw + .3, .14, .3), F.tinte, mx - .1, h + .05, r.z0 - .1], [box(.3, .14, bt + .1), F.tinte, r.x0 - .1, h + .05, mz]);
     // Gangmarkierung
     t.push([box(.07, .02, bt - 1), F.gelb, r.gang - .55, .03, mz]);
@@ -380,6 +462,7 @@
   const NEON = { neon: [[...zeichen3(-.62)], [...zeichenD(.45)]].flat(), automat: [[box(.56, .44, .02), 0x3fd0ff, 0, 1.25, .275], [box(.1, .1, .02), F.gelb, -.1, 1.2, .285], [box(.08, .08, .02), F.rosa, .12, 1.34, .285], [box(.66, .16, .03), F.rosa, 0, 1.6, .265]] };
   function zeichen3(x) { return [[new T.TorusGeometry(.32, .07, 8, 20, 4.2), 0xff6ad0, x, 1.02, 0, 0, 0, -2.1 + .5], [new T.TorusGeometry(.36, .07, 8, 20, 4.2), 0xff6ad0, x, .36, 0, 0, 0, -2.1 - .5]]; }
   function zeichenD(x) { return [[zyl(.07, 1.35, 10), 0x6af3ff, x - .35, .69], [new T.TorusGeometry(.67, .07, 8, 24, Math.PI), 0x6af3ff, x - .35, .69, 0, 0, 0, -Math.PI / 2]]; }
+  const dekoKlick = [];
   let deko = null, dekoKey = '', kugelnetz = null, schwanz = null;
   function dekoTeil(id) {
     const g = new T.Group(); if (DEKO[id]) g.add(netz(form(DEKO[id]()))); if (NEON[id]) g.add(netz(form(NEON[id]), leucht, false));
@@ -391,14 +474,18 @@
   const wasser = new T.MeshStandardMaterial({ color: 0x4fc3e8, transparent: true, opacity: .4, roughness: .1, depthWrite: false });
   function stelleDeko(s) {
     if (deko) { sz.remove(deko); deko.traverse(o => { if (o.isMesh && !Object.values(figurForm).includes(o.geometry)) o.geometry.dispose(); }); }
-    deko = new T.Group(); kugelnetz = schwanz = null; const r = W.r, mz = (r.z0 + r.z1) / 2;
+    deko = new T.Group(); kugelnetz = schwanz = null; dekoKlick.length = 0; const r = W.r, mz = (r.z0 + r.z1) / 2;
     const ort = {
       kaffee: [r.x1 - .8, 0, r.z0 + .62], radio: [r.x1 - 2.1, 0, r.z0 + .6], aquarium: [r.x1 - 3.5, 0, r.z0 + .6], kicker: [r.x1 - 5.1, 0, r.z0 + .62],
       pflanze: [r.x1 - .55, 0, r.z0 + 1.75], automat: [r.x1 - .6, 0, r.z0 + 2.75, .35], vitrine: [r.x1 - .5, 0, r.z0 + 3.9, .35],
       poster: [r.x0 + 3.2, 2.35, r.z0 + .05], neon: [(r.x0 + r.x1) / 2, W.hoehe + .15, r.z0 - .1], katze: [r.dock.x + 1.35, 1.31, r.dock.z - .9, .9],
       statue: [r.x0 + 2, -.32, r.z1 + 1.7], globus: [r.x0 + 4.6, -.32, r.z1 + 1.7],
     };
-    for (const id in s.deko) if (ort[id]) { const g = dekoTeil(id), [x, y, z, d = 0] = ort[id]; g.position.set(x, y, z); g.rotation.y = d; deko.add(g); }
+    for (const id in s.deko) if (ort[id]) {
+      const g = dekoTeil(id), eigen = s.dekoOrt[id]; let [x, y, z, d = 0] = ort[id]; if (eigen) { [x, z, d] = eigen; y = x < r.x1 && x > r.x0 && z > r.z0 && z < r.z1 ? .02 : -.32; }
+      g.position.set(x, y, z); g.rotation.y = d; g.userData.deko = id; deko.add(g);
+      if (Sim.dekoFrei(id)) { const k = new T.Mesh(box(id === 'katze' ? .7 : 1.2, id === 'katze' ? .7 : 1.8, 1)); k.position.y = id === 'katze' ? .3 : .9; k.visible = false; k.userData.deko = id; g.add(k); dekoKlick.push(k); }
+    }
     Object.keys(s.figuren).forEach((id, i) => { if (!FIGUR[id]) return; const m = netz(dieFigur(id)), n = Math.min(1.1, (r.z1 - r.z0 - 1) / 12); m.position.set(r.x0 - .1, W.hoehe + .12, r.z1 - .5 - i * n); m.rotation.y = .8; m.scale.setScalar(Math.min(1.7, 1.15 + s.ort * .18)); deko.add(m); });
     sz.add(deko);
   }
@@ -500,7 +587,7 @@
       const m = K.d / el.clientHeight * .75, c = Math.cos(K.az), s = Math.sin(K.az), r = W.radius;
       K.schub.x = klemm(K.schub.x - (dx * c + dy * s) * m, -r, r); K.schub.z = klemm(K.schub.z - (dy * c - dx * s) * m, -r, r);
     };
-    el.addEventListener('pointerdown', e => { try { el.setPointerCapture(e.pointerId); } catch {} if (!z.size) { weg = 0; wischt = false; } z.set(e.pointerId, [e.clientX, e.clientY]); alt = 0; winkel = null;
+    el.addEventListener('pointerdown', e => { try { el.setPointerCapture(e.pointerId); } catch {} if (!z.size) { weg = 0; wischt = false; } if (umbauen && !z.size && e.button === 0 && greifZu(e)) { z.set(e.pointerId, [e.clientX, e.clientY]); return; } z.set(e.pointerId, [e.clientX, e.clientY]); alt = 0; winkel = null;
       clearTimeout(halten);
       // Drucker gedrückt halten, dann über andere streichen: sammelt alles unter dem Finger ein
       if (z.size === 1) { const t = treffer(e); if (t && t.d != null) halten = setTimeout(() => { if (weg < 7 && z.size === 1) { wischt = true; beiWisch(t.d, true); } }, 320); }
@@ -508,13 +595,14 @@
     el.addEventListener('pointermove', e => {
       const p = z.get(e.pointerId); if (!p) { if (e.pointerType === 'touch') return; const t = treffer(e); el.style.cursor = t ? 'pointer' : 'grab'; return; }
       const dx = e.clientX - p[0], dy = e.clientY - p[1]; weg += Math.abs(dx) + Math.abs(dy); p[0] = e.clientX; p[1] = e.clientY;
+      if (zieh) { ziehe(e, Math.abs(dx) + Math.abs(dy)); return; }
       if (wischt) { const t = treffer(e); if (t && t.d != null) beiWisch(t.d); return; }
       if (weg < 7) return;
       if (z.size === 2) { const [a, b] = [...z.values()], l = Math.hypot(a[0] - b[0], a[1] - b[1]); if (alt) zoom(l / alt); alt = l; const w = Math.atan2(b[1] - a[1], b[0] - a[0]); if (winkel != null) { const dw = Math.atan2(Math.sin(w - winkel), Math.cos(w - winkel)); K.az = klemm(K.az + dw, .08, 1.45); } winkel = w; schieb(dx / 2, dy / 2); }
       else if (e.buttons & 2 || e.shiftKey) { K.az = klemm(K.az - dx * .006, .08, 1.45); K.el = klemm(K.el + dy * .005, .3, 1.35); }
       else schieb(dx, dy);
     });
-    const los = e => { clearTimeout(halten); alt = 0; winkel = null; if (!z.delete(e.pointerId)) return; if (e.type === 'pointerup' && !wischt && weg < 7 && !z.size && e.button === 0) beiKlick(treffer(e)); };
+    const los = e => { clearTimeout(halten); alt = 0; winkel = null; if (!z.delete(e.pointerId)) return; if (zieh) { lassLos(e.type === 'pointerup'); return; } if (umbauen) return; if (e.type === 'pointerup' && !wischt && weg < 7 && !z.size && e.button === 0) beiKlick(treffer(e)); };
     el.addEventListener('pointerup', los); el.addEventListener('pointercancel', los);
     el.addEventListener('contextmenu', e => e.preventDefault());
     el.addEventListener('wheel', e => { e.preventDefault(); zoom(Math.exp(-e.deltaY * .0012)); }, { passive: false });
@@ -522,6 +610,26 @@
   W.drehe = a => { K.az = Math.min(1.45, Math.max(.08, K.az + a)); };
   W.zoome = f => { K.zoom = Math.min(4, Math.max(.7, K.zoom * f)); };
   const strahl = new T.Raycaster(), maus = new T.Vector2();
+  // Umstellen: im Umbaumodus Drucker, Greifarme und Einrichtung mit dem Finger ziehen
+  const ebeneBoden = new T.Plane(new T.Vector3(0, 1, 0), 0), vB0 = new T.Vector3(); let umbauen = null, zieh = null;
+  W.umbauen = f => { umbauen = f; zieh = null; };
+  function amBoden(e) { const b = ren.domElement.getBoundingClientRect(); maus.set((e.clientX - b.left) / b.width * 2 - 1, 1 - (e.clientY - b.top) / b.height * 2); strahl.setFromCamera(maus, cam); return strahl.ray.intersectPlane(ebeneBoden, vB0) ? [vB0.x, vB0.z] : null; }
+  function greifZu(e) {
+    // Trefferfelder überlappen sich: von allen getroffenen zählt das, dessen Mitte dem Finger am nächsten ist
+    const q0 = amBoden(e), b = ren.domElement.getBoundingClientRect(), wp = new T.Vector3(); let t = null, nah = 1e9;
+    for (const h of strahl.intersectObjects([...dekoKlick, ...[...drucker.values()].map(k => k.klick), ...[...arme.values()].map(z => z.klick)], false)) {
+      h.object.getWorldPosition(wp); const a = W.aufSchirm(wp.x, .7, wp.z), l = Math.hypot(a.x - e.clientX + b.left, a.y - e.clientY + b.top); if (l < nah) { nah = l; t = h.object.userData; }
+    }
+    const q = t && q0; if (!q) return false;
+    const o = t.deko ? deko.children.find(g => g.userData.deko === t.deko) : t.d != null ? drucker.get(t.d).g : arme.get(t.arm).g;
+    zieh = { t, o, dx: o.position.x - q[0], dz: o.position.z - q[1], x: o.position.x, z: o.position.z, weg: 0, alt: o.position.clone() }; return true;
+  }
+  function ziehe(e, l) { const q = amBoden(e); if (!q) return; zieh.weg += l; if (zieh.weg < 7) return; zieh.x = q[0] + zieh.dx; zieh.z = q[1] + zieh.dz; if (zieh.t.deko) zieh.o.position.set(zieh.x, .25, zieh.z); }
+  function lassLos(gut) {
+    const z = zieh; zieh = null; if (!z) return; if (z.t.deko) z.o.position.copy(z.alt);
+    if (!gut) return; const k = z.weg < 7;
+    umbauen({ art: z.t.deko ? 'deko' : z.t.d != null ? 'd' : 'a', id: z.t.deko || (z.t.d != null ? z.t.d : z.t.arm), x: z.x, z: z.z, platz: Sim.naherPlatz(z.x, z.z), dreh: z.o.rotation.y + (k ? Math.PI / 4 : 0), klick: k });
+  }
   function treffer(e) {
     const b = ren.domElement.getBoundingClientRect(); maus.set((e.clientX - b.left) / b.width * 2 - 1, 1 - (e.clientY - b.top) / b.height * 2);
     strahl.setFromCamera(maus, cam);
@@ -562,9 +670,10 @@
       x.putImageData(im, 0, 0); return cv.toDataURL();
     };
     const spaeter = f => arbeit.push(f);
-    for (const a in MODELL) spaeter(() => { const k = baueDrucker({ art: a, id: 0, produkt: Object.keys(Sim.PRODUKTE).find(p => Sim.PRODUKTE[p].tech === Sim.DRUCKER[a].tech), st: 1 }); k.ebene.constant = 99; k.wirr.visible = false; if (k.ober) { k.kopf.position.set(.1, .95, .15); beuge(k, .1, 1.31, .15); k.punkt.visible = false; } else if (k.kopf) { k.kopf.position.set(.15, 1.6, 0); k.balken.position.y = 1.75; } if (k.strahl) k.strahl.visible = k.punkt.visible = false; aus[a] = knips(k.g, 1.28, 6.7); });
+    for (const a in MODELL) spaeter(() => { const k = baueDrucker({ art: a, id: 0, produkt: Object.keys(Sim.PRODUKTE).find(p => Sim.PRODUKTE[p].tech === Sim.DRUCKER[a].tech), st: 1 }); k.ebene.constant = 99; k.wirr.visible = false; if (k.xy) { k.bett.position.y = 1.25; k.xy.kopf.position.set(.12, XY[a].duese + .06, .1); k.xy.bruecke.position.z = .1; k.xy.schlauch.position.set(-.45, XY[a].duese + .3, -.4); k.xy.schlauch.scale.set(.7, .4, 1); k.xy.schlauch.rotation.y = -.7; } if (k.ober) { k.kopf.position.set(.1, .95, .15); beuge(k, .1, 1.31, .15); k.punkt.visible = false; } else if (k.kopf) { k.kopf.position.set(.15, 1.6, 0); k.balken.position.y = 1.75; } if (k.strahl) k.strahl.visible = k.punkt.visible = false; aus[a] = knips(k.g, 1.28, 6.7); });
     const armBild = () => { const z = baueArm({ id: 0, fahrt: 0 }); aus.greifarm = knips(z.g, .85, 6); };
     spaeter(armBild);
+    spaeter(() => { aus.strasse = knips(netz(form([[box(1.9, .16, .6), 0x2b3442, 0, .3, 0], [box(1.9, .02, .5), 0x59636f, 0, .39, 0], ...[-1, 1].flatMap(a => [[box(1.9, .16, .05), F.gelb, 0, .38, a * .3], [box(.12, .3, .56), F.tinte, a * .7, .12, 0]]), [box(.4, .34, .4), F.holz, -.45, .57, 0], [box(.09, .35, .41), F.gelb, -.45, .57, 0], [box(.4, .34, .4), F.holz, .4, .57, 0], [box(.09, .35, .41), F.gelb, .4, .57, 0]])), .4, 3.6); });
     // Sobald die Modelle da sind, neu fotografieren
     W.nachbild = () => { for (const a in KIT) { const d = { art: a, id: 0, produkt: a === 'mini' ? 'topf' : 'figur', st: 1, fil: a === 'mini' ? 'pla' : null, profil: 1, platz: -9, aus: 1, fort: 1, ...Sim.EINZEL }, k = baueDrucker(d); for (const n in k.marke) k.marke[n].visible = false; k.haelt = true; for (let i = 0; i < 90; i++) { bildNr = 0; k.takt = 1; kitBild(k, d, .05); } k.ebene.constant = 99; aus[a] = knips(k.g, 1.28, 6.7); } armBild(); };
     for (const p in produktForm) spaeter(() => { aus[p] = knips(netz(produktForm[p]), .24, 1.75); });
@@ -633,14 +742,14 @@
   W.bild = (s, dt, laeuft) => {
     // Spielzeit seit dem letzten Bild: so laufen die Maschinen mit 1×, 2× und 3× und stehen in der Pause
     const sdt = tAlt == null || s.t < tAlt || s.t - tAlt > 2 ? 0 : s.t - tAlt; tAlt = s.t;
-    const ma = MA(); if (ma && ma.version !== maVersion) { if (!maVersion) { ma.umgebung(ren); W.nachbild && W.nachbild(); } maVersion = ma.version; }
+    const ma = MA(); if (ma && ma.version !== maVersion) { if (!maVersion) { ma.umgebung(ren); metall.envMap = ma.env; metall.metalness = .8; metall.needsUpdate = true; ma.stoffe.push(metall); W.nachbild && W.nachbild(); } maVersion = ma.version; }
     const kitZahl = s.drucker.filter(d => KIT[d.art]).length, kitFein = !!ma && ma.fein && kitZahl <= 3 && G.stufe < 2;
     uhr += dt; const zeit = ruhig ? 0 : uhr, stufe = Sim.stufe('slicer');
-    if (ortGebaut !== s.ort) { baueRaum(s.ort); ortGebaut = s.ort; }
+    const ok = s.ort + JSON.stringify(s.look); if (ortGebaut !== ok) { baueRaum(s.ort); ortGebaut = ok; }
     // Tageslicht
     const tz = (s.t % Sim.TAG) / Sim.TAG, nacht = Math.max(0, Math.min(1, (tz - .68) / .1)) * (1 - Math.max(0, Math.min(1, (tz - .92) / .08)));
     sz.background.copy(cA).lerp(cB, nacht); himmel.intensity = 1.5 - nacht * .95; sonne.intensity = 2.6 - nacht * 2.1; lampe.intensity = nacht * W.radius * 2.6; if (ma) ma.licht(1 - nacht * .7);
-    bewegeArme(s, sdt);
+    bewegeArme(s, sdt); bewegeStrecke(s); xyFern = K.zoom < 1.8 && s.drucker.filter(d => XY[d.art]).length > 8;
 
     // Drucker
     const da = new Set();
@@ -649,7 +758,7 @@
       if (k && (k.art !== d.art || (KIT[d.art] && ma && (!k.kit || (k.fein !== kitFein && !k.haelt))))) { sz.remove(k.g); k.mat.dispose(); k = null; }
       if (!k) { const ersatz = drucker.has(d.id); k = baueDrucker(d, kitFein); if (ersatz) k.neu = -9; drucker.set(d.id, k); sz.add(k.g); }
       da.add(d.id);
-      const p = Sim.platzPos(d.platz, s.ort), M = k.M; k.g.position.set(p.x, .02, p.z);
+      const p = Sim.platzPos(d.platz, s.ort), M = k.M; if (zieh && zieh.t.d === d.id && zieh.weg >= 7) k.g.position.set(zieh.x, .3, zieh.z); else k.g.position.set(p.x, .02, p.z);
       const auf = ruhig ? 1 : Math.min(1, (uhr - k.neu) / .45); k.g.scale.y = auf < 1 ? Math.max(.01, 1 - Math.pow(1 - auf, 3)) : 1;
       if (k.st !== d.st) {
         if (k.extra) { k.g.remove(k.extra); k.extra.traverse(o => { if (o.isMesh && o.geometry !== krone) o.geometry.dispose(); }); }
@@ -668,6 +777,7 @@
       if (arbeitet) k.phase = (k.phase || 0) + dt * 3.2 * Math.min(2.6, Math.sqrt(Sim.DRUCKER[d.art].tempo * Sim.PROFILE[d.profil].tempo) * (1 + stufe * .05));
       const f = (k.phase || d.id) , sx = Math.sin(f * 2.3) * .22 * M.gross, sz2 = Math.sin(f * 1.1) * .16;
       k.lampe.material = d.fehl ? lampen.fehl : arbeitet ? lampen.an : lampen.aus;
+      if (k.xy) { xyBild(k, d, sdt, arbeitet, stufe); zeigeMarke(k, d, zeit); continue; }
       if (M.arm) {
         const px = sx * .8, py = M.bett + y + .04, pz = .15 + sz2 * .8;
         k.kopf.position.set(px, py, pz); k.bett.position.z = .15; k.teil.rotation.y = f * .3;
@@ -690,6 +800,7 @@
     const belegt = Sim.belegt(); felder.forEach((f, i) => { f.visible = !belegt.has(i); });
     // Auswahl
     const gd = gewaehlt && gewaehlt.d != null && s.drucker.find(d => d.id === gewaehlt.d), pl = gd ? gd.platz : gewaehlt && gewaehlt.platz;
+    const zp = zieh && !zieh.t.deko && zieh.weg >= 7 ? Sim.naherPlatz(zieh.x, zieh.z) : -1; if (zp >= 0) { const p = Sim.platzPos(zp); wahlRing.visible = true; wahlRing.position.set(p.x, 0, p.z); } else
     wahlRing.visible = pl != null && pl < Sim.plaetze(); if (wahlRing.visible) { const p = Sim.platzPos(pl, s.ort); wahlRing.position.set(p.x, 0, p.z); }
 
     // Team
@@ -703,7 +814,7 @@
     for (const [id, k] of team) if (!wer.has(id)) { sz.remove(k.g); team.delete(id); }
 
     // Einrichtung und Drohne
-    const dk = s.ort + Object.keys(s.deko).join() + '|' + Object.keys(s.figuren).join(); if (dk !== dekoKey) { dekoKey = dk; stelleDeko(s); }
+    const dk = s.ort + Object.keys(s.deko).join() + '|' + Object.keys(s.figuren).join() + JSON.stringify(s.dekoOrt); if (dk !== dekoKey) { dekoKey = dk; stelleDeko(s); }
     if (kugelnetz) kugelnetz.rotation.y = zeit * .4; if (schwanz) schwanz.rotation.z = Math.sin(zeit * 2) * .5;
     drohne = drohne || baueDrohne(); drohne.visible = !!s.drohne;
     if (s.drohne) {

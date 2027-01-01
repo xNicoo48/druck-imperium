@@ -31,6 +31,16 @@ Neue Spiele starten mit einem kurzen Tutorial (`EINSTIEG` in `ui.js`). Jeder Sch
 - `S.risiko(d)` liefert das Fehlerrisiko nach Ursache, daraus entsteht der Hinweis beim Fehldruck.
 - Fertige Teile tragen Produkt, Filament und Profil im Schlüssel, etwa `topf:petg:1`.
 
+## Spielsysteme
+
+- Kein Ende: Endlosaufträge ab der Fabrik, Expansionen nach der letzten Filiale, Ziele ohne Obergrenze, Wochenziele.
+- Schwierigkeit normal oder hart (drei Tage im Minus heißt Pleite).
+- Stammkunden mit Treue, Firmenverträge, Rivalen mit Marktanteilen, Ereignisse mit Entscheidungen, Team mit Erfahrung und Talenten.
+- Verschleiß und Wartung, Fehldrucke selbst reparieren, Recycler, Mehrfarbdruck, Druckeinstellungen in drei Tiefen.
+- Förderstraße (`bahnen`, `bandPunkt` in `sim.js`), Umstellen per Ziehen (`W.umbauen` in `scene.js`), Wände und Böden (`LOOK`).
+- `klang.js` erzeugt Druckergeräusche und Musik. `sw.js` und `manifest.webmanifest` machen das Spiel installierbar und offline spielbar.
+- Tests: `node test/regeln.js` und `node test/bot.js`
+
 ## Animierte Maschinen
 
 - FDM-Drucker = Krümel Mini, Resin-Drucker = Harzwerk (`KIT` in `scene.js`). `folge()` in `maschinen.js` führt sie zum Druckfortschritt aus `sim.js`, gedruckt wird das gewählte Produkt.

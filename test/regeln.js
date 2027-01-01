@@ -40,3 +40,10 @@ s.stamm['Café Lötkolben'] = 5; assert.equal(S.treue('Café Lötkolben'), 2);
 s.geld = 1e5; S.stelleEin('tech'); const w = s.team[0]; assert(w.name && w.tal.length === 1 && S.punkte(w) === 0); w.ep = 250; assert(S.punkte(w) === 1 && S.lerneTalent(w.id, S.talenteFuer(w)[0]) === true && S.punkte(w) === 0);
 s.ort = 3; s.geld = 1e9; assert(S.uebernimm(0) === true && s.gekauft === 1 && S.rivalName(s.rivalen[0]) === 'Druckfix 2');
 console.log('Regeln Teil 2 ok');
+// Umstellen, Deko, Förderstraße
+s = neu(); s.ort = 2; s.geld = 1e6; s.f.greif = s.f.strasse = 1; S.kaufeDrucker('mini', 0); S.kaufeArm(1);
+const a1 = s.drucker[1], g1 = s.arme[0]; assert(S.stelleUm('d', a1.id, 1) === true && a1.platz === 1 && g1.platz === 0 && S.stelleUm('d', a1.id, 99) !== true);
+s.deko.pflanze = 1; const sp = S.platzPos(5); assert(S.stelleDeko('pflanze', sp.x, sp.z) !== true && S.stelleDeko('pflanze', S.raum().x0 + .8, 0) === true && S.stelleDeko('poster', 0, 0) !== true);
+a1.aus = 3; a1.fehl = false; ev = {}; const t0 = s.stat.teile; for (let i = 0; i < 200 && !s.leben.strasse; i++) { S.schritt(.25); for (const t of s.strecke) { const [x, z] = S.bandPunkt(t), r = S.raum(); assert(x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1); } }
+assert(s.leben.strasse >= 3 && s.stat.teile >= t0 + 3); s.ruf = 999; s.geld = 1e9; S.ziehUm(); assert(!s.strecke.length && !Object.keys(s.dekoOrt).length);
+console.log('Regeln Teil 3 ok');
