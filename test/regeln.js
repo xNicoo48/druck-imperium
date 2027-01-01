@@ -116,3 +116,14 @@ console.log('Regeln Teil 4 ok');
   pruefe({}, {}, [0, 3]); pruefe({ m: 'petg' }, { fil: 'petg' }, [0, 3]); pruefe({}, { fil: 'tpu', farbe: '' }, [0, 3]); pruefe({}, { farbe: 'blau' }, [3, 0]); pruefe({}, { farbe: '' }, [3, 0]);
   s.auftraege.length = 0; console.log('Regeln Teil 8 ok');
 }
+
+// Teil 9: Der Grund, warum ein Teil nicht zählt, stimmt immer mit dem überein, was wirklich geliefert wird
+{
+  const s = S.neu(), d = s.drucker[0]; s.bisAngebot = s.bisWunsch = 1e9; let n = 0;
+  for (const auf of [{}, { f: 'lila' }, { m: 'petg' }, { f: 'lila', m: 'petg' }, { f: 'lila', wunsch: { i: 8, m: null, pr: 0 } }, { f: 'lila', wunsch: { i: 5, m: ['petg', 'asa'], pr: null } }])
+    for (const fil of ['pla', 'petg', 'glitzer']) for (const profil of [0, 1]) for (const farbe of ['', 'lila', 'rot']) for (const bunt of [0, 1]) for (const produkt of ['topf', 'vase']) {
+      Object.assign(d, { fil, profil, farbe, bunt, produkt, aus: 1, laeuft: false, fehl: false }); const a = { id: 1, p: 'topf', n: 9, da: 0, kunde: 'x', rest: 9, lohn: 1, ruf: 0, ...auf }; s.auftraege = [a];
+      const ok = !S.fehltFuer(d, a).length; S.sammle(d.id, true); assert.strictEqual(a.da === 1, ok, JSON.stringify([auf, fil, profil, farbe, bunt, produkt])); n++;
+    }
+  console.log('Regeln Teil 9 ok', n);
+}

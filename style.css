@@ -318,3 +318,5 @@ body { touch-action: manipulation; -webkit-tap-highlight-color: transparent; ove
 /* Farben an Aufträgen und im Farbwähler */
 .tupf { display: inline-block; width: .8em; height: .8em; margin: 0 .25em 0 .05em; border-radius: 50%; box-shadow: 0 0 0 1px #1d2a3f55; vertical-align: -.05em; }
 .farben .marke { color: var(--tinte); font-weight: 700; }
+.zeile p.fehlt, .fuerwen .fehlt { color: #9a4a00; font-weight: 700; }
+.block.fuerwen { display: block; flex-basis: 100%; padding: 4px 0; } .fuerwen p { margin: 0 0 4px; font-size: 15px; } .fuerwen .plus { color: #1d7a46; }

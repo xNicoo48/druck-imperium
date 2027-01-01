@@ -161,7 +161,24 @@
   // Lager für fertige Teile
   const vorratWahl = (s, p) => `<div class="wahl vorrat" role="group" aria-label="Vorrat ${S.PRODUKTE[p].n}">${S.VORRAT.map((v, i) => `<button data-akt="vorrat:${p}:${i}" aria-pressed="${(s.vorrat[p] || 0) === i}">${i ? zahl(S.vorratZiel(p, i)) : 'Keiner'}</button>`).join('')}</div>`;
   const tupf = f => `<i class="tupf" style="background:${S.FARBEN[f].f}"></i>${S.FARBEN[f].n}`;
-  const passend = a => { const n = S.druckenFuer(a); return n ? `<p class="plus">${n > 1 ? `${n} Drucker drucken` : 'Ein Drucker druckt'} passend</p>` : '<p>Noch druckt kein Drucker passend.</p>'; };
+  // Sagt, was am Drucker noch fehlt. Beim Wunschauftrag nur welche Einstellung, nicht die Lösung.
+  const MANGEL = {
+    filament: (d, a) => a.wunsch ? 'ein anderes Filament' : `${S.FILAMENTE[a.m].n} statt ${S.FILAMENTE[d.fil].n}`,
+    profil: () => 'ein anderes Druckprofil', farbe: (d, a) => `die Farbe ${S.FARBEN[a.f].n}`, bunt: () => 'den Mehrfarbdruck aus',
+  };
+  const mangel = (d, a) => S.fehltFuer(d, a).map(x => MANGEL[x](d, a)).join(' und ');
+  const passend = a => {
+    const n = S.druckenFuer(a); if (n) return `<p class="plus">${n > 1 ? `${n} Drucker drucken` : 'Ein Drucker druckt'} passend</p>`;
+    const d = S.stand().drucker.filter(d => d.produkt === a.p).sort((x, y) => S.fehltFuer(x, a).length - S.fehltFuer(y, a).length)[0];
+    return d ? `<p class="fehlt">${S.PRODUKTE[a.p].n} wird gedruckt, zählt aber nicht. Der Drucker braucht noch ${mangel(d, a)}.</p>` : '<p>Noch druckt kein Drucker dieses Produkt.</p>';
+  };
+  // Am Drucker: wohin gehen seine Teile?
+  const fuerWen = (s, d) => {
+    const z = a => `${S.STAMM[a.kunde] ? S.STAMM[a.kunde].wer : esc(a.kunde)}`;
+    const l = [...s.auftraege.filter(a => a.p === d.produkt).map(a => S.fehltFuer(d, a).length ? `<p class="fehlt">Zählt nicht für ${z(a)}: braucht noch ${mangel(d, a)}.</p>` : `<p class="plus">Zählt für ${z(a)}: <span data-live="fw${a.id}">${a.da}</span> von ${a.n} geliefert</p>`),
+      ...s.angebote.filter(a => a.p === d.produkt && !S.fehltFuer(d, a).length).map(a => `<p class="fehlt">${z(a)} sucht genau das. Nimm das Angebot unter Aufträge an, dann wird geliefert.</p>`)];
+    return l.length ? `<div class="block fuerwen">${l.join('')}</div>` : '';
+  };
   const imLager = (a, n) => { const da = S.lagerFuer(a); return da ? `<p class="plus">${da >= n ? 'Alles schon im Lager' : `${zahl(da)} davon im Lager`}</p>` : ''; };
   const teileTafel = s => {
     const da = S.fertigVon(), max = S.fertigMax(), druckt = p => s.drucker.some(d => d.produkt === p);
@@ -280,7 +297,7 @@
       const d = s.drucker.find(d => d.id === gewaehlt); if (!d) return null;
       const D = S.DRUCKER[d.art], gleich = s.drucker.filter(x => x.art === d.art).length, rest = s.drucker.filter(x => x.art === d.art && x.st < 5);
       const P = S.PRODUKTE[d.produkt], Fi = S.FILAMENTE[d.fil], proz = x => Math.round(x * 100) + '\u00a0%', mms = Fi && Math.round(D.mms * S.PROFILE[d.profil].tempo * Fi.tempo / 5) * 5, G = S.GRUND[d.grund] || S.GRUND.haftung;
-      const status = d.fehl ? `<b>Fehldruck: ${G.n}.</b> ${G.tipp}` : d.leer ? `Kein ${S.STOFF[S.stoff(d)].n} mehr da.` : !d.laeuft && d.aus ? 'Ablage voll. Der Drucker wartet, bis du sie leerst.' : `Wartet, solange du hier etwas aussuchst. Druckt ${P.n}${Fi ? ` aus ${Fi.n}` : ''}, ${zahl(druckzeit(d), 1)} s je Teil.${Fi ? ` ${S.PROFILE[d.profil].schicht} mm Schichten, etwa ${mms} mm/s.` : ''}`;
+      const status = d.fehl ? `<b>Fehldruck: ${G.n}.</b> ${G.tipp}` : d.leer ? `Kein ${S.STOFF[S.stoff(d)].n} mehr da.` : !d.laeuft && d.aus ? 'Ablage voll. Der Drucker wartet, bis du sie leerst.' : `Wartet, solange du hier etwas aussuchst. Druckt ${P.n}${Fi ? ` aus ${Fi.n}` : ''}, ${zahl(druckzeit(d), 1)} s je Teil.${Fi ? ` ${S.PROFILE[d.profil].schicht} mm Schichten, etwa ${mms} mm/s.` : ''}` + fuerWen(s, d);
       const tab = reiter.info === 'filament' && !Fi ? 'druck' : reiter.info;
       const kopf = `<div class="block"><span>${status}</span>${bahn('fort', d.fehl ? 0 : d.fort * 100)}${d.fehl ? '<button class="k h" data-akt="rette">Selbst reparieren</button><button class="k" data-akt="fix">Nur abräumen</button>' : d.leer ? '<button class="k h" data-tafel="material">Material kaufen</button>' : `<button class="k ${d.aus ? 'h' : 'aus'}" data-akt="sammle"><span data-live="aus">${d.aus}</span> von ${S.ablage()} Teilen einsammeln</button>`}</div>` + reihe('info', [['druck', 'Druck'], ...(Fi ? [['filament', 'Filament']] : []), ['farbe', 'Farbe'], ['technik', 'Technik']]);
       const alle = gleich > 1 && tab !== 'technik' ? `<div class="block"><button class="k" data-akt="alle">Auf alle ${gleich} ${D.n} übertragen</button><span class="leise">Überträgt Produkt${Fi ? ', Filament' : ''} und Druckprofil. Die Farben bleiben, wie sie sind.</span></div>` : '';

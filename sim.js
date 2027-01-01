@@ -564,6 +564,15 @@
   const passt = (a, [p, m, pr, , f]) => a.p === p && (!a.m || a.m === m) && (!a.f || a.f === f) && (!a.wunsch || ((!a.wunsch.m || a.wunsch.m.includes(m)) && (a.wunsch.pr == null || a.wunsch.pr === +pr)));
   const nimmt = (a, t) => a.da < a.n && passt(a, t), genau = a => (a.wunsch ? 4 : 0) + (a.f ? 2 : 0) + (a.m ? 1 : 0);   // farbige Teile gehen immer zuerst an den, der die Farbe bestellt hat
   const bedarf = t => [...s.auftraege, ...s.vertraege].reduce((a, x) => a + (nimmt(x, t) ? x.n - x.da : 0), 0);
+  // Was am Drucker noch nicht zum Auftrag passt. Leer heißt: alles richtig.
+  S.fehltFuer = (d, a) => {
+    if (d.produkt !== a.p) return ['produkt'];
+    const l = [], w = a.wunsch || {};
+    if ((a.m && a.m !== d.fil) || (w.m && !w.m.includes(d.fil))) l.push('filament');
+    if (w.pr != null && w.pr !== d.profil) l.push('profil');
+    if (a.f && S.farbeVon(d) !== a.f) l.push(d.bunt ? 'bunt' : 'farbe');
+    return l;
+  };
   S.druckenFuer = a => s.drucker.filter(d => passt(a, stapel(d).split(':'))).length;
   S.lagerFuer = a => Object.keys(s.fertig).reduce((n, k) => n + (passt(a, k.split(':')) ? s.fertig[k] : 0), 0);
   // Band vom Versand zum Lagerregal. Was darauf fährt, ist schon eingebucht und nur zum Ansehen da.
