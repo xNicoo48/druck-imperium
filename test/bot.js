@@ -31,6 +31,7 @@ for (let l = 0; l < laeufe; l++) {
     const spar = s.ort === 3 && s.filialen ? .1 : .6;
     for (const f of S.FORSCHUNG) if (S.forschPreis(f) < s.geld * (f.max ? spar * .6 : .8)) S.forsche(f.id);
     for (const k in S.DEKO) if (!s.deko[k] && S.DEKO[k].preis < s.geld * .2) S.kaufeDeko(k);
+    for (const k in S.ZIMMER) if (S.zimmerPreis(k) < s.geld * .3) S.baueZimmer(k);
     const bau = s.drucker.filter(d => d.st < 5 && S.stufenPreis(d) < s.geld * .3).sort((a, b) => S.stufenPreis(a) - S.stufenPreis(b))[0];
     if (bau) S.verbessere(bau.id);
     while (s.kapseln) S.oeffneKapsel();

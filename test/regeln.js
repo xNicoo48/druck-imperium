@@ -173,3 +173,18 @@ console.log('Regeln Teil 4 ok');
   const alt = JSON.parse(JSON.stringify(q)); delete alt.selbst; delete alt.aufheben; for (const x of alt.drucker) { delete x.teile; delete x.je; } S.lade(alt); assert(S.stand().aufheben === 1 && S.tempo(S.stand().drucker[0]) > 0); S.schritt(60);
   console.log('Regeln Teil 12 ok');
 }
+// Teil 13: Räume und Gemütlichkeit
+{
+  const A = require('assert'); S.neu(); const s = S.stand(); s.geld = 1e9;
+  const lager = S.lagerMax(), regal = S.fertigMax(), kreide = S.forschPreis(S.FORSCHUNG[0]), x0 = S.raum().x0;
+  A.equal(S.gemuet(), 0); A.equal(S.raum().links, x0);
+  A.equal(S.baueZimmer('lager'), true); A.equal(typeof S.baueZimmer('labor'), 'string');   // Garage: nur ein Raum
+  A.equal(S.raum().links, x0 - 4); A.ok(S.lagerMax() > lager && S.fertigMax() > regal);
+  A.equal(S.baueZimmer('lager'), true); A.equal(S.baueZimmer('lager'), true); A.equal(typeof S.baueZimmer('lager'), 'string');
+  s.ruf = 999; A.equal(S.ziehUm(), true); A.equal(s.zimmer.lager, 3); A.equal(S.baueZimmer('labor'), true); A.ok(S.forschPreis(S.FORSCHUNG[0]) < kreide);
+  for (let o = 0; o < 4; o++) { s.ort = o; const r = S.raum(); A.ok(r.z0 + (o + 1) * 4.2 <= r.z1, 'Räume passen an Ort ' + o); } s.ort = 1;
+  const p = S.gemuetPunkte(); A.equal(S.kaufeDeko('sofa'), true); A.equal(S.gemuetPunkte(), p + 2);
+  const o = S.zimmerOrt()[0]; A.equal(S.stelleDeko('sofa', o.x, o.z), true); A.notEqual(S.stelleDeko('sofa', S.raum().x0, o.z), true); A.notEqual(S.stelleDeko('uhr', 0, 0), true);
+  const alt = JSON.parse(JSON.stringify(s)); delete alt.zimmer; S.lade(alt); A.deepEqual(S.stand().zimmer, {}); A.ok(S.gemuet() >= 0);
+  console.log('Regeln Teil 13 ok');
+}

@@ -266,6 +266,10 @@ body { touch-action: manipulation; -webkit-tap-highlight-color: transparent; ove
 .look button[aria-pressed=true] { border-color: #ff6a2b; }
 .look i { width: 36px; height: 28px; border-radius: 8px; background: var(--f); box-shadow: inset 0 0 0 1px rgba(29, 42, 63, .2); }
 .look i.ohne { background: linear-gradient(to top right, transparent 46%, #d93a3a 46% 54%, transparent 54%), #fff; }
+.look i.holz { background: repeating-linear-gradient(90deg, #c08d5c 0 7px, #8b6541 7px 8px); }
+.look i.ziegel { background: repeating-linear-gradient(#0000 0 6px, #94543f 6px 7px), repeating-linear-gradient(90deg, #b9694f 0 11px, #94543f 11px 12px); }
+.look i.tapete { background: repeating-linear-gradient(90deg, #efe3ca 0 6px, #d8c49c 6px 12px); } .look i.punkte { background: radial-gradient(#c9b184 2.2px, #0000 2.6px) 0 0 / 10px 10px, #efe3ca; }
+.gemuet { margin: 4px 16px 10px; padding: 14px 16px; border-radius: 16px; background: var(--feld); display: grid; gap: 8px; } .gemuet p { margin: 0; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; align-items: baseline; } .gemuet b { font-size: 19px; font-weight: 800; } .gemuet small { font-size: 14px; }
 .look i.schach { background: repeating-conic-gradient(#59636f 0 25%, #e9e4d8 0 50%) 0 0 / 18px 14px; }
 .look i.dielen { background: repeating-linear-gradient(#c7a27a 0 7px, #8f7557 7px 8px); }
 .look i.fliesen { background: repeating-linear-gradient(#0000 0 8px, #aebac5 8px 9px), repeating-linear-gradient(90deg, #dfe5ea 0 8px, #aebac5 8px 9px); }

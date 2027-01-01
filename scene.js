@@ -403,11 +403,47 @@
     fracht.forEach((m, i) => { m.visible = i < n; if (i >= n) return; const t = alles[i], [p, fil, , z, f] = t.was.split(':'), [x, zz] = t.z == null ? Sim.lagerPunkt(t) : Sim.bandPunkt(t); m.geometry = t.karton ? paket : inFarbe(p, ton(f, fil, z && z.includes('b'))); m.scale.setScalar(t.karton ? .8 : .62); m.position.set(x, .265, zz); m.rotation.y = i; });
   }
 
+  // Wandmuster als flache Auflagen: [Form, Farbe, entlang der Wand, Höhe]
+  const ton2 = (f, m) => new T.Color(f).multiplyScalar(m).getHex();
+  function muster(art, b, h, wand, f) {
+    const t = [], flach = (w, hh) => box(w, hh, .012);
+    if (art === 'holz') { t.push([flach(b, .9), f, 0, .47]); for (let x = -b / 2 + .4; x < b / 2; x += .4) t.push([box(.025, .9, .018), ton2(f, .72), x, .47]); t.push([box(b, .05, .04), ton2(f, .72), 0, .92]); }
+    if (art === 'ziegel') { t.push([flach(b, h - .05), f, 0, h / 2]); for (let y = .3; y < h; y += .3) t.push([box(b, .02, .016), ton2(f, .8), 0, y]); for (let i = 0, y = .15; y < h; y += .3, i++) for (let x = -b / 2 + .5 + i % 2 * .6; x < b / 2 - .45; x += 1.2) if ((i * 5 + Math.round(x * 3)) % 3) t.push([box(.56, .25, .018), ton2(f, (i + Math.round(x)) % 2 ? .86 : 1.14), x, y]); }
+    if (art === 'tapete') for (let x = -b / 2 + .3; x < b / 2 - .1; x += .7) t.push([flach(.3, h - 1.35), ton2(wand, .88), x, 1.3 + (h - 1.35) / 2]);
+    if (art === 'punkte') for (let i = 0, y = 1.6; y < h - .1; y += .42, i++) for (let x = -b / 2 + .3 + i % 2 * .35; x < b / 2 - .1; x += .7) t.push([zyl(.07, .012, 10), ton2(wand, .8), x, y, 0, Math.PI / 2]);
+    return t.map(([g, f, x, y, , rx]) => [rx ? g.rotateX(rx) : g, f, x, y]);
+  }
+  // ---- Anbauten. Türseite ist rechts, die hohe Außenwand links. Jede Stufe stellt etwas dazu.
+  const ZBODEN = { lager: 0x9aa6b2, pause: 0xc99a6b, labor: 0xdfe5ea, laden: 0xc7a27a }, zimmerKlick = [];
+  const kiste = (x, y, z, d = 0, f = 0xd9aa74) => [[box(.5, .4, .46), f, x, y + .2, z, 0, d], [box(.1, .405, .465), F.gelb, x, y + .2, z, 0, d]];
+  const ZTEIL = {
+    lager: [() => [...[.5, 1.1, 1.7].map(y => [box(.6, .06, 3.4), F.holz, -1.6, y, 0]), ...[-1.65, 0, 1.65].flatMap(z => [-1.85, -1.35].map(x => [box(.07, 1.85, .07), F.blau, x, .92, z])), ...kiste(-1.6, .53, -1.1), ...kiste(-1.6, .53, -.4, .1, 0xc4915a), ...kiste(-1.6, .53, .8), ...kiste(-1.6, 1.13, .4, 0, 0xc4915a), ...kiste(-1.6, 1.13, 1.2), ...spule(F.heiss, -1.6, 1.38, -1.2, 'z'), ...spule(F.tuerkis, -1.6, 1.38, -.6, 'z')],
+      () => [[box(1.3, .12, 1.1), F.holz, .5, .08, -1.3], ...kiste(.2, .14, -1.5), ...kiste(.75, .14, -1.5, 0, 0xc4915a), ...kiste(.2, .14, -1), ...kiste(.75, .14, -1), ...kiste(.45, .54, -1.3, .2), ...[F.gelb, F.rosa, F.lila].flatMap((f, i) => spule(f, -1.6, 1.98, -1 + i * .8, 'z'))],
+      () => [[box(1.1, .1, .8), F.heiss, .3, .25, 1.2], [box(.06, .9, .7), F.tinte, -.25, .7, 1.2], ...[-.1, .7].flatMap(x => [.88, 1.52].map(z => [zyl(.1, .08, 14), F.tinte, x, .11, z, Math.PI / 2])), ...kiste(.1, .3, 1.2), ...kiste(.62, .3, 1.2, .15, 0xc4915a), ...kiste(.35, .7, 1.2, -.1)]],
+    pause: [() => [[box(2.1, .02, 1.8), F.tuerkis, -.5, .03, 0], [box(1.8, .022, 1.5), 0xf4ead8, -.5, .032, 0], ...sofa(-1.45, 0, Math.PI / 2, F.heiss), [zyl(.42, .06, 24), F.holz, -.2, .42, 0], [zyl(.05, .4, 10), F.tinte, -.2, .22, 0], [zyl(.06, .1, 14), F.weiss, -.1, .5, .1], [zyl(.06, .1, 14), F.gelb, -.35, .5, -.1]],
+      () => [[kasten(2, .85, .6), F.weiss, 0, .43, -1.7], [box(2.05, .06, .65), F.holz, 0, .88, -1.7], [box(.6, .03, .4), F.hell, .5, .92, -1.7], [kasten(.3, .4, .3), F.rot, -.65, 1.11, -1.7], [zyl(.1, .2, 14, .07), F.hell, -.15, 1.01, -1.7], ...DEKO.pflanze().map(([g, f, x = 0, y = 0, z = 0, ...d]) => [g, f, x - 1.55, y, z + 1.5, ...d])],
+      () => [[kasten(1.5, .2, .85), F.holz, .6, .62, 1.3], [box(1.35, .02, .7), 0x3f9d57, .6, .73, 1.3], ...[[-.05, 1], [1.25, 1], [-.05, 1.6], [1.25, 1.6]].map(([x, z]) => [box(.1, .55, .1), F.tinte, x, .28, z]), ...[[.3, 1.2, F.rot], [.7, 1.4, F.gelb], [.95, 1.15, F.weiss], [.5, 1.45, F.blau]].map(([x, z, f]) => [kugel(.045), f, x, .78, z]), [box(1, .02, .03), F.holz, .55, .76, 1.3, 0, .4]]],
+    labor: [() => [[kasten(.7, .85, 3.2), F.weiss, -1.55, .43, 0], [box(.75, .06, 3.3), F.tinte, -1.55, .88, 0], [kasten(.08, .5, .75), F.tinte, -1.75, 1.3, -.9], [zyl(.13, .3, 16, .05), F.rosa, -1.5, 1.06, .1], [zyl(.1, .24, 16, .04), F.tuerkis, -1.35, 1.03, .4], [zyl(.06, .3, 12), F.gelb, -1.6, 1.06, .6], [kasten(.3, .1, .3), F.hell, -1.5, .96, 1.2], [box(.08, .45, .08), F.hell, -1.62, 1.2, 1.2], [zyl(.05, .28, 12), F.tinte, -1.48, 1.3, 1.2, 0, 0, .3]],
+      () => [[box(1.8, 1, .05), F.hell, .3, 1.6, -2.03], [box(1.7, .9, .06), F.weiss, .3, 1.6, -2.02], [box(.6, .04, .07), F.blau, 0, 1.8, -2.01], [box(.9, .04, .07), F.heiss, .2, 1.6, -2.01], [box(.4, .04, .07), F.blau, -.1, 1.4, -2.01], [kasten(.9, .7, .7), F.holz, .4, .35, -1.5], [kasten(.55, .6, .5), F.tinte, .4, 1, -1.5], [box(.42, .4, .02), 0xf7a23b, .4, 1.02, -1.24]],
+      () => [[kasten(.8, 1.7, .7), F.tinte, .5, .85, 1.45], [zyl(.4, .25, 20), F.hell, -.7, .15, 1.4], [zyl(.4, .1, 20), F.hell, -.7, 1.6, 1.4], [dreh([[0, 0], [.1, 0], [.04, .2], [.14, .45], [0, .6]], 14), F.gold, -.7, .55, 1.4]]],
+    laden: [() => [...[.55, 1.15, 1.75].map(y => [box(.45, .06, 3.4), F.holz, -1.7, y, 0]), [box(.05, 1.9, 3.4), F.weiss, -1.93, .95, 0], ...[.58, 1.18, 1.78].flatMap((y, j) => [-1.3, -.65, 0, .65, 1.3].map((z, i) => [i % 2 ? dreh([[0, 0], [.1, 0], [.15, .18], [.07, .3], [.1, .36], [0, .36]], 14) : kasten(.24, .26, .24), SPULEN[(i + j * 3) % 8], -1.65, y + (i % 2 ? 0 : .13), z])), [kasten(.6, .9, 1.5), F.heiss, .7, .45, -1.15], [box(.7, .07, 1.6), F.holz, .7, .92, -1.15], [kasten(.3, .22, .34), F.tinte, .7, 1.06, -1.4], [box(.05, .2, .3), F.hell, .6, 1.25, -1.4, 0, 0, .3]],
+      () => [[zyl(.6, .07, 28), F.weiss, -.2, .7, .9], [zyl(.06, .68, 12), F.tinte, -.2, .35, .9], [zyl(.35, .05, 24), F.tinte, -.2, .05, .9], [zyl(.3, .05, 24), F.holz, -.2, 1, .9], [zyl(.03, .3, 8), F.tinte, -.2, .86, .9], ...[0, 1, 2, 3, 4].map(i => [kugel(.1), SPULEN[i + 2], -.2 + Math.cos(i * 1.257) * .44, .82, .9 + Math.sin(i * 1.257) * .44]), [dreh([[0, 0], [.1, 0], [.14, .15], [.05, .28], [0, .28]], 14), F.lila, -.2, 1.03, .9]],
+      () => [[box(1.3, .02, 3), F.lila, -.4, .025, 0], [box(1.1, .022, 2.8), 0xf4ead8, -.4, .027, 0], [kasten(.7, .4, .7), F.gold, 1, .2, 1.35], [dreh([[0, 0], [.2, 0], [.28, .3], [.1, .55], [.16, .75], [0, .75]], 24), F.rosa, 1, .42, 1.35]]],
+  };
+  const ZLEUCHT = { lager: [], pause: [], labor: [() => [[box(.02, .4, .65), 0x3fd0ff, -1.7, 1.32, -.9]], () => [], () => [...[1.4, 1.15, .9].map((y, i) => [box(.5, .05, .02), [0x4dff9e, 0x3fd0ff, F.gelb][i], .5, y, 1.81]), [zyl(.3, .03, 20), 0x7fe9ff, -.7, .29, 1.4]]], laden: [() => [], () => [], () => zeichenOffen()] };
+  const zeichenOffen = () => [[box(.03, .5, 1.5), 0xff6ad0, -1.9, 2.3, 0], [box(.04, .36, 1.36), F.tinte, -1.9, 2.3, 0], ...[-.45, -.15, .15, .45].map(z => [new T.TorusGeometry(.09, .025, 8, 16), 0x6af3ff, -1.87, 2.3, z, 0, Math.PI / 2])];
+  function sofa(x, z, d, f) { const c = Math.cos(d), s = Math.sin(d); return [[1.7, .3, .75, 0, .25, 0], [1.7, .5, .2, 0, .55, -.3], [.2, .45, .75, -.85, .36, 0], [.2, .45, .75, .85, .36, 0], [.68, .12, .55, -.36, .45, .06], [.68, .12, .55, .36, .45, .06]].map(([w, h, t, a, y, b], i) => [kasten(w, h, t), i > 3 ? ton2(f, 1.15) : f, x + a * c + b * s, y, z - a * s + b * c, 0, d]); }
+  function zimmerTeil(id, st) {
+    const g = new T.Group(), t = [[box(4, .1, 4.2), ZBODEN[id], 0, -.03, 0]], l = [];
+    if (id === 'labor') for (let i = -1.4; i < 2; i += .7) t.push([box(.02, .006, 4.2), 0xbcc7d0, i, .021, 0], [box(4, .006, .02), 0xbcc7d0, 0, .021, i]); if (id === 'laden' || id === 'pause') for (let z = -1.75; z < 2; z += .35) t.push([box(4, .006, .02), ton2(ZBODEN[id], .8), 0, .021, z]);
+    for (let i = 0; i < st; i++) { t.push(...ZTEIL[id][i]()); if (ZLEUCHT[id][i]) l.push(...ZLEUCHT[id][i]()); }
+    g.add(netz(form(t))); if (l.length) g.add(netz(form(l), leucht, false)); return g;
+  }
   // ---- Raum
   function baueRaum(ort) {
     if (raum) { sz.remove(raum); raum.traverse(o => { if (o.geometry && o.isMesh) o.geometry.dispose(); }); }
-    raum = new T.Group(); felder = [];
-    const r = Sim.raum(ort), bw = r.x1 - r.x0, bt = r.z1 - r.z0, mx = (r.x0 + r.x1) / 2, mz = (r.z0 + r.z1) / 2, h = [3.6, 4, 4.8, 5.6][ort];
+    raum = new T.Group(); felder = []; zimmerKlick.length = 0;
+    const r = Sim.raum(ort), anbau = Sim.zimmerOrt(), bw = r.x1 - r.x0, bt = r.z1 - r.z0, mx = (r.x0 + r.x1) / 2, mz = (r.z0 + r.z1) / 2, h = [3.6, 4, 4.8, 5.6][ort];
     const wand = [0xe9dcc4, 0xf4f1ea, 0xdce6ee, 0xeef0f2][ort], streif = [F.heiss, F.tuerkis, F.blau, F.heiss][ort], bodenF = [0xb9b2a6, 0xc7a27a, 0xaab4bd, 0x9aa6b2][ort], look = Sim.stand().look, LF = (a, v) => look[a] && Sim.LOOK[a].f[look[a]] ? Sim.LOOK[a].f[look[a]][1] : v, hell = (f, m) => new T.Color(f).multiplyScalar(m).getHex();
     const t = [];
     const bf = LF('boden', bodenF), wa = LF('wand', wand), st = LF('streif', streif);
@@ -415,9 +451,21 @@
     if (look.boden === 'dielen') for (let z = r.z0 + .5, i = 0; z < r.z1; z += .5, i++) { t.push([box(bw, .006, .025), hell(bf, .72), mx, .021, z]); for (let x = r.x0 + 1 + i % 3; x < r.x1; x += 3.2) t.push([box(.025, .006, .5), hell(bf, .72), x, .021, z - .25]); }
     if (look.boden === 'fliesen') { for (let z = r.z0 + 1; z < r.z1; z++) t.push([box(bw, .006, .04), hell(bf, .78), mx, .021, z]); for (let x = r.x0 + 1; x < r.x1; x++) t.push([box(.04, .006, bt), hell(bf, .78), x, .021, mz]); }
     if (look.boden === 'schach') for (let x = 0; x < bw; x++) for (let z = x % 2; z < bt; z += 2) { const b = Math.min(1, bw - x), q = Math.min(1, bt - z); t.push([box(b, .006, q), 0x59636f, r.x0 + x + b / 2, .021, r.z0 + z + q / 2]); }
-    t.push([box(bw + .2, h, .2), wa, mx - .1, h / 2, r.z0 - .1], [box(.2, h, bt), wa, r.x0 - .1, h / 2, mz]);
-    t.push([box(bw, .35, .04), st, mx, 1.1, r.z0 + .02], [box(.04, .35, bt), st, r.x0 + .02, 1.1, mz]);
-    t.push([box(bw + .3, .14, .3), F.tinte, mx - .1, h + .05, r.z0 - .1], [box(.3, .14, bt + .1), F.tinte, r.x0 - .1, h + .05, mz]);
+    // Hohe Wände stehen nur hinten und ganz links. Zu den Anbauten hin bleibt die Wand niedrig, damit man hineinsieht.
+    const hinten = (x0, x1, hh) => { const b = x1 - x0, x = (x0 + x1) / 2; t.push([box(b, hh, .2), wa, x, hh / 2, r.z0 - .1], [box(b, .35, .04), st, x, 1.1, r.z0 + .02], [box(b + .1, .14, .3), F.tinte, x, hh + .05, r.z0 - .1], ...muster(look.muster, b, hh, wa, LF('muster', wa)).map(([g, f, a, y]) => [g, f, x + a, y, r.z0 + .008])); };
+    const seite = (x, z0, z1, hh) => { const b = z1 - z0, z = (z0 + z1) / 2; if (b < .1) return; t.push([box(.2, hh, b), wa, x - .1, hh / 2, z], [box(.04, .35, b), st, x + .02, 1.1, z], [box(.3, .14, b + .1), F.tinte, x - .1, hh + .05, z], ...muster(look.muster, b, hh, wa, LF('muster', wa)).map(([g, f, a, y]) => [g, f, x + .008, y, z - a, 0, Math.PI / 2])); };
+    hinten(r.x0 - .2, r.x1, h); 
+    const rest = r.z1 - r.zende; if (!anbau.length || rest > 3) seite(r.x0, r.zende, r.z1, h); else t.push([box(.16, .85, rest), wa, r.x0 - .08, .42, r.zende + rest / 2], [box(.24, .08, rest), F.tinte, r.x0 - .08, .88, r.zende + rest / 2]);
+    if (anbau.length) {
+      const AH = 2.9; hinten(r.links - .2, r.x0 - .2, AH); seite(r.links, r.z0, r.zende, AH);
+      t.push([box(4.4, .3, r.zende - r.z0 + .4), F.tinte, r.x0 - 2.1, -.17, (r.z0 + r.zende) / 2], [box(4, .85, .14), wa, r.x0 - 2, .42, r.zende - .07], [box(4.1, .08, .22), F.tinte, r.x0 - 2, .88, r.zende - .07]);
+      anbau.forEach((a, i) => {
+        if (i) t.push([box(4, .85, .14), wa, a.x, .42, a.z - 2.1], [box(4.1, .08, .22), F.tinte, a.x, .88, a.z - 2.1]);
+        for (const q of [-1, 1]) t.push([box(.16, .85, 1.45), wa, r.x0 - .08, .42, a.z + q * 1.375], [box(.24, .08, 1.45), F.tinte, r.x0 - .08, .88, a.z + q * 1.375]);
+        const g = zimmerTeil(a.id, a.st); g.position.set(a.x, 0, a.z); raum.add(g);
+        const k = new T.Mesh(box(3.9, 1.2, 4)); k.position.set(a.x, .6, a.z); k.visible = false; k.userData = { zimmer: a.id }; raum.add(k); zimmerKlick.push(k);
+      });
+    }
     // Gangmarkierung
     t.push([box(.07, .02, bt - 1), F.gelb, r.gang - .55, .03, mz]);
     // Regal mit Spulen
@@ -429,8 +477,8 @@
     // Fenster links
     const fn = Math.max(1, Math.round(bt / 4.5));
     for (let i = 0; i < fn; i++) {
-      const z = r.z0 + bt * (i + .5) / fn;
-      t.push([box(.06, 1.35, 1.7), F.tinte, r.x0 + .02, 2.35, z], [box(.08, 1.15, 1.5), 0xa9dcf5, r.x0 + .03, 2.35, z], [box(.1, 1.15, .07), F.tinte, r.x0 + .04, 2.35, z], [box(.1, .07, 1.5), F.tinte, r.x0 + .04, 2.35, z]);
+      const z = r.z0 + bt * (i + .5) / fn, an = r.zende > r.z0 && (z < r.zende + .9 || r.z1 - r.zende < 3), x = an ? r.links : r.x0, y = an ? 2.05 : 2.35; if (an) continue;
+      t.push([box(.06, 1.35, 1.7), F.tinte, x + .02, y, z], [box(.08, 1.15, 1.5), 0xa9dcf5, x + .03, y, z], [box(.1, 1.15, .07), F.tinte, x + .04, y, z], [box(.1, .07, 1.5), F.tinte, x + .04, y, z]);
     }
     // Lochwand mit Werkzeug
     const lx = r.x0 + 1.4;
@@ -460,13 +508,13 @@
     // Goldene Druckplatte als Untergrund
     if (platte) sz.remove(platte);
     platte = new T.Group();
-    const rand = 3.4, gw = bw + rand * 2 + 1.5, gt = bt + rand * 2, gx = mx + .75, pt = [[box(gw, .35, gt), F.gold, gx, -.5, mz], [box(gw + .5, .3, gt + .5), F.tinte, gx, -.82, mz]];
+    const la = r.x0 - r.links, rand = 3.4, gw = bw + la + rand * 2 + 1.5, gt = bt + rand * 2, gx = mx + .75 - la / 2, pt = [[box(gw, .35, gt), F.gold, gx, -.5, mz], [box(gw + .5, .3, gt + .5), F.tinte, gx, -.82, mz]];
     for (let x = -gw / 2 + 1; x < gw / 2; x += 1) pt.push([box(.025, .012, gt - .4), F.goldD, gx + x, -.322, mz]);
     for (let z = -gt / 2 + 1; z < gt / 2; z += 1) pt.push([box(gw - .4, .012, .025), F.goldD, gx, -.322, mz + z]);
     for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) pt.push([zyl(.28, .1), F.hell, gx + a * (gw / 2 - .6), -.29, mz + b * (gt / 2 - .6)], [box(.34, .06, .07), F.tinte, gx + a * (gw / 2 - .6), -.25, mz + b * (gt / 2 - .6)]);
     platte.add(netz(form(pt))); sz.add(platte);
 
-    W.mitte = new T.Vector3(mx + .3, .6, mz); W.radius = Math.hypot(bw, bt) / 2; W.hoehe = h; W.r = r; W.gross = { gw, gt, gx, mz };
+    W.mitte = new T.Vector3(mx + .3 - la / 2, .6, mz); W.radius = Math.hypot(bw + la, bt) / 2; W.hoehe = h; W.r = r; W.gross = { gw, gt, gx, mz };
     const s = W.radius + 5; Object.assign(sonne.shadow.camera, { left: -s, right: s, top: s, bottom: -s, near: 1, far: 90 }); sonne.shadow.camera.updateProjectionMatrix();
     sonne.target.position.copy(W.mitte); sonne.position.copy(W.mitte).add(new T.Vector3(14, 26, 12)); sz.add(sonne.target);
     lampe.position.set(mx, h + 1.5, mz); lampe.distance = W.radius * 4;
@@ -510,13 +558,28 @@
     statue: () => [[kasten(1.1, .35, 1.1), F.tinte, 0, .17], [kasten(.85, .3, .85), F.weiss, 0, .5], [dreh([[0, 0], [.07, 0], [.32, .45], [.32, .7], [.4, .7], [.4, 1.1], [.28, 1.15], [.28, 1.5], [0, 1.5]], 6), F.gold, 0, .7], [box(.4, .1, .02), F.gold, 0, .5, .43]],
     globus: () => [[zyl(.55, .3, 24, .4), F.tinte, 0, .15], [zyl(.38, .05, 24), 0x7fe9ff, 0, .32]],
   };
-  const NEON = { neon: [[...zeichen3(-.62)], [...zeichenD(.45)]].flat(), automat: [[box(.56, .44, .02), 0x3fd0ff, 0, 1.25, .275], [box(.1, .1, .02), F.gelb, -.1, 1.2, .285], [box(.08, .08, .02), F.rosa, .12, 1.34, .285], [box(.66, .16, .03), F.rosa, 0, 1.6, .265]] };
+  Object.assign(DEKO, {
+    teppich: () => [[zyl(.95, .02, 36), F.lila, 0, .01], [zyl(.78, .022, 36), F.gelb, 0, .012], [zyl(.6, .024, 36), F.heiss, 0, .014], [zyl(.38, .026, 36), 0xf4ead8, 0, .016]],
+    uhr: () => [[zyl(.42, .08, 32), F.tinte, 0, 0, 0, Math.PI / 2], [zyl(.36, .09, 32), F.weiss, 0, 0, .005, Math.PI / 2], [box(.04, .2, .02), F.tinte, -.05, .07, .06, 0, 0, .7], [box(.03, .28, .02), F.tinte, .08, .1, .06, 0, 0, -.7], [zyl(.03, .03, 12), F.heiss, 0, 0, .06, Math.PI / 2], ...[0, 1, 2, 3].map(i => [box(.03, .07, .02), F.tinte, Math.sin(i * Math.PI / 2) * .3, Math.cos(i * Math.PI / 2) * .3, .052, 0, 0, i * Math.PI / 2])],
+    stehlampe: () => [[zyl(.22, .05, 24), F.tinte, 0, .03], [zyl(.025, 1.5, 10), F.tinte, 0, .78]],
+    sofa: () => sofa(0, 0, 0, F.tuerkis),
+    buecher: () => [[box(1.1, 1.8, .05), F.holz, 0, .9, -.17], ...[-.53, .53].map(x => [box(.05, 1.8, .38), F.holz, x, .9]), ...[.04, .5, .96, 1.42, 1.8].map(y => [box(1.1, .05, .38), F.holz, 0, y]), ...[.06, .52, .98].flatMap((y, j) => Array.from({ length: 8 }, (_, i) => (i + j) % 7 === 6 ? [kugel(.08), F.gelb, -.42 + i * .12, y + .1] : [box(.09, .28 + (i * 5 + j) % 4 * .03, .26), SPULEN[(i * 3 + j) % 8], -.42 + i * .12, y + .17 + (i * 5 + j) % 4 * .015])), ...spule(F.rosa, -.2, 1.68, 0), ...spule(F.tuerkis, .2, 1.68, 0)],
+    lichter: () => Array.from({ length: 12 }, (_, i) => { const x = -2 + i / 3 + 1 / 6, y = -.35 * Math.cos(x / 4 * Math.PI), d = .35 * Math.PI / 4 * Math.sin(x / 4 * Math.PI); return [box(.36, .015, .015), F.tinte, x, y, 0, 0, 0, Math.atan(d)]; }),
+    briefkasten: () => [[box(.09, .9, .09), F.holz, 0, .45], [kasten(.36, .3, .5), F.gelb, 0, 1.02], [box(.24, .03, .02), F.tinte, 0, 1.08, .255], [box(.03, .22, .05), F.rot, .2, 1.18, -.1]],
+    beet: () => [[box(1.8, .26, .7), F.holz, 0, .13], [box(1.68, .06, .58), 0x5b3d28, 0, .26], ...Array.from({ length: 12 }, (_, i) => { const x = -.72 + i % 6 * .29, z = i < 6 ? -.14 : .15, h = .28 + i * 7 % 5 * .04; return [[zyl(.015, h, 6), 0x3f9d57, x, .28 + h / 2, z], [new T.SphereGeometry(.085, 10, 6).scale(1, .6, 1), [F.rosa, F.gelb, F.weiss, F.heiss, F.lila][i % 5], x, .3 + h, z], [kugel(.03), F.gelb, x, .34 + h, z], [new T.SphereGeometry(.1, 8, 6).scale(1.3, .5, 1), 0x2f7d46, x + .05, .32, z]]; }).flat()],
+    bank: () => [...[.16, 0, -.16].map(z => [box(1.5, .05, .13), F.holz, 0, .46, z]), ...[.68, .84].map(y => [box(1.5, .12, .04), F.holz, 0, y, -.27]), ...[-.6, .6].flatMap(x => [[box(.07, .46, .42), F.tinte, x, .23], [box(.07, .5, .06), F.tinte, x, .68, -.24]])],
+    laterne: () => [[zyl(.16, .14, 16, .1), F.tinte, 0, .07], [zyl(.045, 2, 12), F.tinte, 0, 1.05], [box(.32, .05, .32), F.tinte, 0, 2.08], [new T.ConeGeometry(.28, .22, 4).rotateY(.785), F.tinte, 0, 2.58]],
+    baum: () => [[zyl(.15, 1.1, 10, .1), 0x7a5536, 0, .55], [kugel(.62), 0x3f9d57, 0, 1.6], [kugel(.45), 0x4caf66, .42, 1.35, .2], [kugel(.42), 0x358a4c, -.42, 1.4, .1], [kugel(.4), 0x4caf66, .05, 2.05, -.05], ...[[.5, 1.5, .55], [-.15, 1.35, .6], [-.55, 1.6, .45], [.15, 1.85, .55], [.75, 1.25, .45], [-.3, 1.95, .35]].map(([x, y, z]) => [kugel(.085), F.rot, x, y, z])],
+    schirm: () => [[zyl(.5, .05, 28), F.weiss, 0, .7], [zyl(.03, 2.1, 10), F.holz, 0, 1.05], [zyl(.25, .06, 20), F.tinte, 0, .03], ...Array.from({ length: 8 }, (_, i) => [new T.ConeGeometry(1.05, .42, 2, 1, true, i * Math.PI / 4, Math.PI / 4), i % 2 ? F.weiss : F.heiss, 0, 2.05]), ...[-1, 1].flatMap(a => [[zyl(.2, .06, 20), F.tuerkis, a * .75, .44, .15], [zyl(.04, .42, 10), F.tinte, a * .75, .22, .15]]), [zyl(.05, .14, 12), F.gelb, .2, .79, .15]],
+    brunnen: () => [[dreh([[0, 0], [.85, 0], [.9, .42], [.76, .42], [.74, .12], [0, .12]], 32), 0xcfd3d6, 0, 0], [zyl(.12, .8, 16, .09), 0xcfd3d6, 0, .5], [dreh([[0, 0], [.1, 0], [.42, .2], [.38, .22], [0, .12]], 28), 0xcfd3d6, 0, .85], [zyl(.05, .3, 12), 0xcfd3d6, 0, 1.1], [kugel(.09), F.gold, 0, 1.3]],
+  });
+  const NEON = { lichter: Array.from({ length: 12 }, (_, i) => { const x = -2 + i / 3 + 1 / 6; return [kugel(.055), [0xffe28a, 0xff9a5c, 0xffe28a, 0x8fe3ff][i % 4], x, -.35 * Math.cos(x / 4 * Math.PI) - .07, .02]; }), stehlampe: [[zyl(.3, .36, 24, .18), 0xffe2a0, 0, 1.62]], laterne: [[box(.22, .36, .22), 0xffe2a0, 0, 2.28]], brunnen: [[zyl(.74, .02, 28), 0x7fd3f0, 0, .33], [zyl(.36, .02, 24), 0x9fe2f7, 0, 1.03]], neon: [[...zeichen3(-.62)], [...zeichenD(.45)]].flat(), automat: [[box(.56, .44, .02), 0x3fd0ff, 0, 1.25, .275], [box(.1, .1, .02), F.gelb, -.1, 1.2, .285], [box(.08, .08, .02), F.rosa, .12, 1.34, .285], [box(.66, .16, .03), F.rosa, 0, 1.6, .265]] };
   function zeichen3(x) { return [[new T.TorusGeometry(.32, .07, 8, 20, 4.2), 0xff6ad0, x, 1.02, 0, 0, 0, -2.1 + .5], [new T.TorusGeometry(.36, .07, 8, 20, 4.2), 0xff6ad0, x, .36, 0, 0, 0, -2.1 - .5]]; }
   function zeichenD(x) { return [[zyl(.07, 1.35, 10), 0x6af3ff, x - .35, .69], [new T.TorusGeometry(.67, .07, 8, 24, Math.PI), 0x6af3ff, x - .35, .69, 0, 0, 0, -Math.PI / 2]]; }
   const dekoKlick = [];
   let deko = null, dekoKey = '', kugelnetz = null, schwanz = null;
   function dekoTeil(id) {
-    const g = new T.Group(); if (DEKO[id]) g.add(netz(form(DEKO[id]()))); if (NEON[id]) g.add(netz(form(NEON[id]), leucht, false));
+    const g = new T.Group(); if (DEKO[id] === undefined && !NEON[id]) return g; if (DEKO[id]) g.add(netz(form(DEKO[id]()))); if (NEON[id]) g.add(netz(form(NEON[id]), leucht, false));
     if (id === 'aquarium') { const w = new T.Mesh(box(1.14, .56, .46), wasser); w.position.y = 1.01; g.add(w); }
     if (id === 'katze') { schwanz = netz(form([[zyl(.03, .34, 8), F.heiss, 0, .15]])); schwanz.position.set(0, .12, -.22); g.add(schwanz); }
     if (id === 'globus') { const m = new T.Mesh(new T.IcosahedronGeometry(.75, 2), new T.MeshBasicMaterial({ color: 0x7fe9ff, wireframe: true, transparent: true, opacity: .75 })); m.position.y = 1.35; g.add(m); kugelnetz = m; const k = new T.Mesh(kugel(.6), new T.MeshBasicMaterial({ color: 0x1f6fb5, transparent: true, opacity: .55 })); k.position.y = 1.35; g.add(k); }
@@ -525,19 +588,23 @@
   const wasser = new T.MeshStandardMaterial({ color: 0x4fc3e8, transparent: true, opacity: .4, roughness: .1, depthWrite: false });
   function stelleDeko(s) {
     if (deko) { sz.remove(deko); deko.traverse(o => { if (o.isMesh && !Object.values(figurForm).includes(o.geometry)) o.geometry.dispose(); }); }
-    deko = new T.Group(); kugelnetz = schwanz = null; dekoKlick.length = 0; const r = W.r, mz = (r.z0 + r.z1) / 2;
+    deko = new T.Group(); kugelnetz = schwanz = null; dekoKlick.length = 0; const r = W.r, mx = (r.x0 + r.x1) / 2, mz = (r.z0 + r.z1) / 2;
     const ort = {
       kaffee: [r.x1 - .8, 0, r.z0 + .62], radio: [r.x1 - 2.1, 0, r.z0 + .6], aquarium: [r.x1 - 3.5, 0, r.z0 + .6], kicker: [r.x1 - 5.1, 0, r.z0 + .62],
       pflanze: [r.x1 - .55, 0, r.z0 + 1.75], automat: [r.x1 - .6, 0, r.z0 + 2.75, .35], vitrine: [r.x1 - .5, 0, r.z0 + 3.9, .35],
       poster: [r.x0 + 3.2, 2.35, r.z0 + .05], neon: [(r.x0 + r.x1) / 2, W.hoehe + .15, r.z0 - .1], katze: [r.dock.x + 1.35, 1.31, r.dock.z - .9, .9],
+      teppich: [r.x1 - 2, .02, r.z0 + 2.4], uhr: [r.x0 + 4.35, 2.75, r.z0 + .06], lichter: [mx, W.hoehe - .22, r.z0 + .12], stehlampe: [r.x0 + .5, .02, r.z0 + 1], sofa: [r.x0 + .55, .02, r.zende > r.z0 ? r.zende + 1.2 : r.z0 + 2.5, Math.PI / 2], buecher: [r.x0 + .32, .02, r.zende > r.z0 ? r.zende + 2.75 : r.z0 + 4.2, Math.PI / 2],
+      baum: [r.x0 - 1.8, -.32, r.z1 + 1.5], brunnen: [r.x0 + .2, -.32, r.z1 + 2.1], beet: [r.x0 + 3.3, -.32, r.z1 + 2.8], bank: [r.x0 + 6.7, -.32, r.z1 + 1.1], laterne: [r.x0 + 7.9, -.32, r.z1 + 1], schirm: [r.x0 + 9.8, -.32, r.z1 + 2.3], briefkasten: [r.x1 + .5, -.32, r.z1 + .8, .5],
       statue: [r.x0 + 2, -.32, r.z1 + 1.7], globus: [r.x0 + 4.6, -.32, r.z1 + 1.7],
     };
+    if (r.zende > r.z0 && r.z1 - r.zende < 3.6) { ort.sofa = [r.x0 + 3.7, .02, r.z1 - .7, Math.PI]; ort.buecher = [r.x0 + 1.6, .02, r.z1 - .45]; }   // neben den Räumen ist kein Platz mehr
     for (const id in s.deko) if (ort[id]) {
-      const g = dekoTeil(id), eigen = s.dekoOrt[id]; let [x, y, z, d = 0] = ort[id]; if (eigen) { [x, z, d] = eigen; y = x < r.x1 && x > r.x0 && z > r.z0 && z < r.z1 ? .02 : -.32; }
+      const g = dekoTeil(id), eigen = s.dekoOrt[id]; let [x, y, z, d = 0] = ort[id]; if (eigen) { [x, z, d] = eigen; y = x < r.x1 && x > r.links && z > r.z0 && z < (x > r.x0 ? r.z1 : r.zende) ? .02 : -.32; }
+      if (id === 'lichter') { const n = Math.floor((r.x1 - r.x0) / 4), c = g.children.slice(); c.forEach(m => { m.position.x = -(n - 1) * 2; for (let i = 1; i < n; i++) { const q = m.clone(); q.position.x = (i - (n - 1) / 2) * 4; g.add(q); } }); }
       g.position.set(x, y, z); g.rotation.y = d; g.userData.deko = id; deko.add(g);
       if (Sim.dekoFrei(id)) { const k = new T.Mesh(box(id === 'katze' ? .7 : 1.2, id === 'katze' ? .7 : 1.8, 1)); k.position.y = id === 'katze' ? .3 : .9; k.visible = false; k.userData.deko = id; g.add(k); dekoKlick.push(k); }
     }
-    Object.keys(s.figuren).forEach((id, i) => { if (!FIGUR[id]) return; const m = netz(dieFigur(id)), n = Math.min(1.1, (r.z1 - r.z0 - 1) / 12); m.position.set(r.x0 - .1, W.hoehe + .12, r.z1 - .5 - i * n); m.rotation.y = .8; m.scale.setScalar(Math.min(1.7, 1.15 + s.ort * .18)); deko.add(m); });
+    Object.keys(s.figuren).forEach((id, i) => { if (!FIGUR[id]) return; const m = netz(dieFigur(id)), n = Math.min(1.1, (r.z1 - r.z0 - 1) / 12); const fz = r.z1 - .5 - i * n, an = r.zende > r.z0 && (fz < r.zende + .2 || r.z1 - r.zende < 3); m.position.set(an ? r.links - .1 : r.x0 - .1, (an ? 2.9 : W.hoehe) + .12, fz); m.rotation.y = .8; m.scale.setScalar(Math.min(1.7, 1.15 + s.ort * .18)); deko.add(m); });
     sz.add(deko);
   }
   // ---- Kunden: jedes offene Angebot steht als Person vor der Werkstatt
@@ -606,7 +673,7 @@
     if (wimpelR !== W.r) { if (wimpel) { sz.remove(wimpel); wimpel.geometry.dispose(); } wimpel = null; }
     if (an && !wimpel) {
       const t = [], r = W.r, y = W.hoehe - .15;
-      for (const [von, bis, quer] of [[r.x0, r.x1, 0], [r.z0, r.z1, 1]]) for (let v = von + .4, i = 0; v < bis - .2; v += .55, i++) { const h = y - .35 * Math.sin((v - von) / (bis - von) * Math.PI * 3) ** 2; t.push(quer ? [kegel(.2, .42, 3).scale(.2, 1, 1), SPULEN[i % 8], r.x0 + .12, h, v, Math.PI] : [kegel(.2, .42, 3).scale(1, 1, .2), SPULEN[i % 8], v, h, r.z0 + .14, Math.PI]); }
+      for (const [von, bis, quer] of [[r.x0, r.x1, 0], [r.zende, r.z1, 1]]) for (let v = von + .4, i = 0; v < bis - .2; v += .55, i++) { const h = y - .35 * Math.sin((v - von) / (bis - von) * Math.PI * 3) ** 2; t.push(quer ? [kegel(.2, .42, 3).scale(.2, 1, 1), SPULEN[i % 8], r.x0 + .12, h, v, Math.PI] : [kegel(.2, .42, 3).scale(1, 1, .2), SPULEN[i % 8], v, h, r.z0 + .14, Math.PI]); }
       wimpel = netz(form(t)); wimpelR = W.r; sz.add(wimpel);
     }
     if (wimpel) wimpel.visible = an;
@@ -653,7 +720,7 @@
   function passend(asp) {
     const key = [asp.toFixed(2), K.az.toFixed(2), K.el.toFixed(2), W.radius.toFixed(1)].join(); if (key === passKey) return passD;
     const r = W.r, f = Math.tan(cam.fov * Math.PI / 360), ca = Math.cos(K.az), sa = Math.sin(K.az), ce = Math.cos(K.el), se = Math.sin(K.el); let d = 5;
-    for (const x of [r.x0, r.x1]) for (const z of [r.z0, r.z1]) {
+    for (const x of [r.links, r.x1]) for (const z of [r.z0, r.z1]) {
       const px = x - W.mitte.x, pz = z - W.mitte.z, quer = Math.abs(px * ca - pz * sa), nah = (px * sa + pz * ca) * ce, hoch = Math.abs((px * sa + pz * ca) * se);
       d = Math.max(d, nah + quer / (f * asp) * .97, nah + hoch / (f * .62));
     }
@@ -669,7 +736,7 @@
   function kameraStellen(dt) {
     if (menue) { menue.t += dt; K.az = .78 + (ruhig ? 0 : Math.sin(menue.t * .14) * .36); K.el = .62; K.zoom = ren.domElement.clientWidth > 760 ? .84 : 1; K.schub.set(0, 0, 0); }
     const asp = ren.domElement.clientWidth / Math.max(1, ren.domElement.clientHeight);
-    K.d = (asp < 1 ? passend(asp) : (W.radius + 1.2) * 2.8) / K.zoom;
+    K.d = (asp < 1 ? passend(asp) : (W.radius + 1.2) * (W.r.links < W.r.x0 ? 3.05 : 2.8)) / K.zoom;
     const z = K.ziel.copy(W.mitte).add(K.schub);
     cam.position.set(z.x + Math.sin(K.az) * Math.cos(K.el) * K.d, z.y + Math.sin(K.el) * K.d, z.z + Math.cos(K.az) * Math.cos(K.el) * K.d);
     cam.lookAt(z);
@@ -728,7 +795,7 @@
   function treffer(e) {
     const b = ren.domElement.getBoundingClientRect(); maus.set((e.clientX - b.left) / b.width * 2 - 1, 1 - (e.clientY - b.top) / b.height * 2);
     strahl.setFromCamera(maus, cam);
-    const t = strahl.intersectObjects([...(regalKlick ? [regalKlick] : []), ...(drohne && drohne.visible ? [drohne.userData.klick] : []), ...[...kunden.values()].map(k => k.klick), ...[...drucker.values()].map(k => k.klick), ...[...arme.values()].map(z => z.klick), ...felder.filter(f => f.visible).map(f => f.userData.klick)], false)[0];
+    const t = strahl.intersectObjects([...(regalKlick ? [regalKlick] : []), ...zimmerKlick, ...(drohne && drohne.visible ? [drohne.userData.klick] : []), ...[...kunden.values()].map(k => k.klick), ...[...drucker.values()].map(k => k.klick), ...[...arme.values()].map(z => z.klick), ...felder.filter(f => f.visible).map(f => f.userData.klick)], false)[0];
     return t ? t.object.userData : null;
   }
   const v3 = new T.Vector3();
@@ -777,6 +844,7 @@
     for (const id in Sim.FIGUREN) { const m = netz(dieFigur(id)), g = new T.Group(); m.rotation.y = .1; g.add(m); passend(g, 'f_' + id); }
     passend(netz(form([[new T.SphereGeometry(.4, 24, 12, 0, 6.29, 0, 1.57), F.rosa, 0, .42], [new T.SphereGeometry(.4, 24, 12, 0, 6.29, 1.57, 1.57), F.weiss, 0, .4], [zyl(.415, .06, 28), F.lila, 0, .41], [kugel(.07), F.gelb, 0, .41, .4]])), 'kapsel');
     for (const id in Sim.DEKO) passend(dekoTeil(id), id);
+    for (const id in Sim.ZIMMER) passend(zimmerTeil(id, 2), 'z_' + id);
     const blitz = new T.Shape([[.1, 1], [-.3, .4], [-.02, .4], [-.15, 0], [.32, .62], [.04, .62], [.3, 1]].map(p => new T.Vector2(...p)));
     passend(netz(form([[new T.ExtrudeGeometry(blitz, { depth: .16, bevelEnabled: true, bevelSize: .03, bevelThickness: .03, bevelSegments: 1 }), F.gelb]])), 'b_tempo');
     { const m = netz(form([[dreh([[.1, 0], [.14, .3], [.42, .75], [.38, .75], [.1, .32], [0, .3]]), F.heiss, 0, .5, 0, Math.PI / 2 - .2], [zyl(.13, .3, 16), F.weiss, 0, .47, -.14, Math.PI / 2 - .2], [zyl(.07, .5, 12), F.gelb, 0, .62, .42, Math.PI / 2 - .2], [box(.1, .4, .12), F.tinte, 0, .2, -.05, .2]])); m.rotation.y = -.25; const g = new T.Group(); g.add(m); passend(g, 'b_preis'); }
@@ -880,7 +948,7 @@
     const ma = MA(); if (ma && ma.version !== maVersion) { if (!maVersion) { ma.umgebung(ren); metall.envMap = ma.env; metall.metalness = .8; metall.needsUpdate = true; ma.stoffe.push(metall); W.nachbild && W.nachbild(); } maVersion = ma.version; }
     const kitZahl = s.drucker.filter(d => KIT[d.art]).length, kitFein = !!ma && ma.fein && kitZahl <= 3 && G.stufe < 2;
     uhr += dt; const zeit = ruhig ? 0 : uhr, stufe = Sim.stufe('slicer');
-    const ok = s.ort + JSON.stringify(s.look); if (ortGebaut !== ok) { baueRaum(s.ort); ortGebaut = ok; }
+    const ok = s.ort + JSON.stringify(s.look) + JSON.stringify(s.zimmer); if (ortGebaut !== ok) { baueRaum(s.ort); ortGebaut = ok; }
     if ((regalUhr -= dt) <= 0) { regalUhr = .5; baueRegal(s); }
     // Tageslicht
     const tz = (s.t % Sim.TAG) / Sim.TAG, nacht = Math.max(0, Math.min(1, (tz - .68) / .1)) * (1 - Math.max(0, Math.min(1, (tz - .92) / .08)));
@@ -950,7 +1018,7 @@
     for (const [id, k] of team) if (!wer.has(id)) { sz.remove(k.g); team.delete(id); }
 
     // Einrichtung und Drohne
-    const dk = s.ort + Object.keys(s.deko).join() + '|' + Object.keys(s.figuren).join() + JSON.stringify(s.dekoOrt); if (dk !== dekoKey) { dekoKey = dk; stelleDeko(s); }
+    const dk = s.ort + JSON.stringify(s.zimmer) + Object.keys(s.deko).join() + '|' + Object.keys(s.figuren).join() + JSON.stringify(s.dekoOrt); if (dk !== dekoKey) { dekoKey = dk; stelleDeko(s); }
     if (kugelnetz) kugelnetz.rotation.y = zeit * .4; if (schwanz) schwanz.rotation.z = Math.sin(zeit * 2) * .5;
     drohne = drohne || baueDrohne(); drohne.visible = !!s.drohne;
     if (s.drohne) {

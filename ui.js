@@ -13,11 +13,11 @@
   // Jede Tafel beginnt mit ihrer Übersicht, alles Weitere liegt auf eigenen Seiten mit Zurück-Knopf
   const HAUPT = { laden: 'drucker', auftraege: 'kunden', forschung: 'neu', material: 'lager', team: 'start', betrieb: 'lage', buch: 'start', info: 'start' }, reiter = { ...HAUPT };
   const UNTER = {
-    laden: { deko: 'Einrichtung', booster: 'Booster', sammlung: 'Sammlung' },
+    laden: { raeume: 'Räume', deko: 'Einrichtung', look: 'Wände und Boden', booster: 'Booster', sammlung: 'Sammlung' },
     auftraege: { projekte: 'Projekte', werke: 'Deine Werke', vertraege: 'Verträge', endlos: 'Endlosaufträge', woche: 'Wochenziele', aufgaben: 'Aufgaben', stamm: 'Stammkunden' },
     forschung: { besser: 'Verbesserungen', tuefteln: 'Tüfteln' }, material: { teile: 'Fertige Teile', kunde: 'Filamentkunde' }, team: { leute: 'Deine Leute' },
     betrieb: { zahlen: 'Zahlen', filialen: 'Filialen', markt: 'Markt', erfolge: 'Erfolge', patente: 'Patente', einstellungen: 'Einstellungen' },
-    buch: { auftraege: 'Aufträge und Farben', filament: 'Welches Filament?', sammeln: 'Kapseln und Splitter', lager: 'Lager und Vorrat', preise: 'Was bringt mehr Geld?', fehler: 'Fehldrucke und Wartung', helfer: 'Helfer und Förderbänder', wachsen: 'Ruf, Forschung, Umzug' },
+    buch: { auftraege: 'Aufträge und Farben', filament: 'Welches Filament?', sammeln: 'Kapseln und Splitter', lager: 'Lager und Vorrat', preise: 'Was bringt mehr Geld?', fehler: 'Fehldrucke und Wartung', helfer: 'Helfer und Förderbänder', raeume: 'Räume und Gemütlichkeit', wachsen: 'Ruf, Forschung, Umzug' },
   };
   const heute = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
   const AUFGABE = { teile: a => `Verkaufe ${zahl(a.n)}× ${S.PRODUKTE[a.p].n}`, auftrag: a => a.n > 1 ? `Erfülle ${a.n} Aufträge` : 'Erfülle einen Auftrag', hand: a => `Leere ${a.n} Drucker von Hand`, drohne: () => 'Fange eine Lieferdrohne', ausbau: a => a.n > 1 ? `Baue Drucker ${a.n}-mal aus` : 'Baue einen Drucker aus', umsatz: a => `Nimm ${eur(a.n)} ein`, fix: a => `Beseitige ${a.n} Fehldrucke` };
@@ -104,7 +104,9 @@
     else if (art === 'meister') { hinweis(`${P(d.p)}: Meisterstufe ${d.st}, Preis +4 %`, 'gut', true); }
     else if (art === 'ausgebaut') { const o = S.platzPos(d.d.platz); Welt.konfetti(o.x, 1.6, o.z, 26); }
     else if (art === 'armGebaut') { const o = S.platzPos(d.g.platz); Welt.konfetti(o.x, 1.6, o.z, 26); if (!S.nachbarn(d.g).length) hinweis('Hier hat der Greifarm keinen Nachbarn. Versetz ihn neben einen Drucker.'); }
-    else if (art === 'deko') { hinweis(`${S.DEKO[d.id].n} aufgestellt: ${S.DEKO[d.id].info}`, 'gut'); Welt.konfetti(); }
+    else if (art === 'deko') { hinweis(`${S.DEKO[d.id].n} aufgestellt${S.DEKO[d.id].info ? ': ' + S.DEKO[d.id].info : ''}`, 'gut'); Welt.konfetti(); }
+    else if (art === 'zimmer') { const o = S.zimmerOrt().find(z => z.id === d.id); hinweis(`${S.ZIMMER[d.id].n} ${d.st > 1 ? 'ausgebaut' : 'gebaut'}: ${S.zimmerInfo(d.id, d.st)}`, 'gut'); Welt.konfetti(o.x, 1.6, o.z, 40); klang.gross(); }
+    else if (art === 'gemuet') hinweis(`Deine Werkstatt ist jetzt: ${S.GEMUET[d.st][1]}`, 'gut');
     else if (art === 'booster') { hinweis(`${S.BOOSTER[d.id].n} läuft`, 'gut'); klang.gross(); }
     else if (art === 'drohne') hinweis(S.gemuetlich() ? 'Eine Lieferdrohne kreist über der Werkstatt. Tipp sie an, wenn du magst.' : 'Eine Lieferdrohne ist da. Fang sie, bevor sie wegfliegt!', '', S.gemuetlich());
     else if (art === 'gefangen') { const o = Welt.drohnenOrt && Welt.drohnenOrt(); if (o) Welt.konfetti(o.x, o.y, o.z, 40); hinweis(`Paket gefangen: ${d.geld ? '+' + eur(d.geld) : d.ruf ? `+${d.ruf} Ruf` : S.BOOSTER[d.booster].n}`, 'gut'); klang.geld(); }
@@ -281,6 +283,9 @@
     helfer: () => `<h3>Team</h3><p>Packer sammeln Teile ein und bringen sie zum Versand. Techniker reparieren und warten die Drucker. Ein Disponent nimmt passende Aufträge für dich an.</p>
       <h3>Greifarme</h3><p>Ein Greifarm leert nur die Drucker direkt links und rechts neben sich. Stell ihn also zwischen zwei Drucker.</p>
       <h3>Förderbänder</h3><p>Sie bringen die Teile von den Greifarmen zum Versand und ins Lager. Das Team muss dann weniger laufen.</p><div class="aktion"><button class="k" data-tafel="team">Zum Team</button></div>`,
+    raeume: () => `<h3>Gemütlichkeit</h3><p>Einrichtung, Räume und alles vor der Tür machen deine Werkstatt gemütlicher. Je höher die Stufe, desto öfter kommen neue Kunden, und ihre Aufträge bringen 2 % mehr je Stufe.</p><ol>${S.GEMUET.map(([p, n]) => `<li>${n}${p ? `, ab ${p} Punkten` : ''}</li>`).join('')}</ol>
+      <h3>Räume</h3><p>In der Garage ist Platz für einen Raum, nach jedem Umzug für einen mehr. Jeder Raum hat drei Ausbaustufen und zieht immer mit um.</p>${Object.values(S.ZIMMER).map(z => `<p><b>${z.n}:</b> ${z.info(Math.round(z.je * 100))} je Stufe</p>`).join('')}
+      <div class="aktion zwei"><button class="k h" data-akt="seite:laden:raeume">Zu den Räumen</button><button class="k" data-akt="seite:laden:deko">Zur Einrichtung</button></div>`,
     wachsen: () => `<h3>Ruf</h3><p>Ruf bekommst du für Aufträge und Projekte. Du gibst ihn nicht aus, er schaltet Forschung und größere Räume frei.</p>
       <h3>Forschung</h3><p>Hier kommen neue Produkte, Filamente und Drucker her. Erst wenn du etwas erforscht hast, bestellen Kunden es auch.</p>
       <h3>Umzug</h3><p>Ist die Werkstatt voll, ziehst du unter „Betrieb“ um. Drucker und Einrichtung kommen mit.</p>
@@ -300,6 +305,7 @@
     { id: 'projekt', t: 'Hilf bei einem Projekt', buch: 'auftraege', wenn: s => s.leben.auftraege >= 2 && !s.projekt && !s.leben.projekte && 'Unter „Aufträge“ braucht jemand mehrere Teile für etwas Schönes. Es gibt keine Frist, und die Farben suchst du aus.' },
     { id: 'nachfrage', t: 'Die Nachfrage sinkt', buch: 'preise', wenn: s => { const d = s.drucker.find(d => s.nachfrage[d.produkt] < .6); return d && `Du verkaufst gerade viel ${S.PRODUKTE[d.produkt].n}, darum sinkt der Preis. Druck zwischendurch etwas anderes, dann erholt er sich.`; } },
     { id: 'alt', t: 'Ein Drucker nutzt sich ab', buch: 'fehler', wenn: s => s.drucker.some(d => d.zust < .5) && 'Abgenutzte Drucker machen mehr Fehldrucke. Eine Wartung findest du am Drucker unter „Ausbau und Wartung“.' },
+    { id: 'raum', t: 'Platz für einen Raum', buch: 'raeume', wenn: s => S.zimmerPlatz() > 0 && !Object.keys(s.zimmer).length && s.geld >= 2500 && 'Neben der Werkstatt kannst du anbauen: Lagerraum, Pausenraum, Labor oder Verkaufsladen. Du findest sie im Shop unter „Räume“.' },
     { id: 'arm', t: 'Dein Greifarm', buch: 'helfer', wenn: s => s.arme.length > 0 && 'Er leert die Drucker direkt links und rechts neben sich. Am meisten bringt er zwischen zwei Druckern.' },
   ];
   let tipps = true, tipp = null, tippAb = 0;
@@ -371,13 +377,17 @@
       s.rivalen.map(r => `<div class="zeile"><i class="punkt" style="background:${S.RIVALEN[r.i].farbe}"></i><div><h4>${S.rivalName(r)}</h4><p><span data-live="mr${r.i}">${pz(r.kraft / summe)} %</span> Anteil</p></div>${s.ort < 3 ? '<span class="leise">Übernahme ab der Fabrik</span>' : knopf('uebernahme:' + r.i, `Übernehmen<br><span data-live="mp${r.i}">${eur(S.rivalPreis(r))}</span>`, s.geld >= S.rivalPreis(r))}</div>`).join('') + '<p class="leise">Jede Übernahme erhöht alle Preise um 3 %, bis du neu gründest. Der Markt bleibt nicht leer: Nach einer Weile tritt ein Nachfolger an.</p>';
   };
   const wochenTafel = s => `<p class="leise">Drei Ziele bis Sonntagnacht. Jedes bringt zwei Kapseln, alle zusammen noch drei und ein Patent. Montag kommen neue.</p>` + (s.woche ? s.woche.ziele.map((z, i) => { const w = Math.min(z.n, s.leben[z.art] - z.ab); return `<div class="zeile text"><div><h4>${S.WOCHE[z.art].replace('{n} €', eur(z.n)).replace('{n}', zahl(z.n))}</h4></div>${z.ok ? '<b class="plus">Geschafft</b>' : `<b data-live="wz${i}">${kurz(Math.max(0, Math.floor(w)))}/${kurz(z.n)}</b>`}${z.ok ? '' : bahn('wb' + i, Math.max(0, w / z.n * 100))}</div>`; }).join('') : '');
-  const lookTafel = s => '<h3>Wände und Boden</h3><p class="leise">Kostet nichts und bleibt auch nach einem Umzug.</p>' + Object.entries(S.LOOK).map(([k, l]) => `<div class="look"><b>${l.n}</b><div role="group" aria-label="${l.n}">${[['', ['Standard', '']], ...Object.entries(l.f)].map(([f, [n, c]]) => `<button data-akt="look:${k}:${f}" aria-pressed="${(s.look[k] || '') === f}"><i class="${f || 'ohne'}" style="${c ? '--f:' + c : ''}"></i>${n}</button>`).join('')}</div></div>`).join('');
+  const gemuetTafel = s => { const p = S.gemuetPunkte(), st = S.gemuet(), [ab, n] = S.GEMUET[st], z = S.GEMUET[st + 1]; return `<div class="gemuet"><p><b>${n}</b><span>${z ? `noch ${z[0] - p} ${z[0] - p === 1 ? 'Punkt' : 'Punkte'} bis „${z[1]}“` : 'höchste Stufe'}</span></p>${bahn('gm', z ? (p - ab) / (z[0] - ab) * 100 : 100)}<small>${st ? `Neue Kunden kommen ${st * 6} % öfter, ihre Aufträge bringen ${st * 2} % mehr.` : 'Je gemütlicher es ist, desto lieber kommen Kunden.'}</small></div>`; };
+  const raumTafel = s => { const platz = S.zimmerPlatz(); return gemuetTafel(s) + `<p class="leise">${platz ? `Neben der Werkstatt ist Platz für ${platz === 1 ? 'einen Raum' : platz + ' Räume'}.` : s.ort < 3 ? 'Hier ist alles bebaut. Nach dem nächsten Umzug passt ein Raum mehr.' : 'Alle Räume sind gebaut.'} Räume ziehen immer mit um.</p>` + Object.entries(S.ZIMMER).map(([id, z]) => { const st = s.zimmer[id] || 0, p = S.zimmerPreis(id), geht = st || platz; return `<div class="zeile">${bild('z_' + id)}<div><h4>${z.n}</h4>${st ? stufen(st, 3) : ''}<p>${st ? S.zimmerInfo(id, st) : S.zimmerInfo(id, 1)}</p>${st && st < 3 ? `<p>Ausgebaut: ${S.zimmerInfo(id, st + 1)}</p>` : ''}</div>${st >= 3 ? '<b class="plus">Fertig</b>' : geht ? knopf('zimmer:' + id, `${st ? 'Ausbauen' : 'Bauen'}<br>${eur(p)}`, s.geld >= p, `aria-label="${z.n} ${st ? 'ausbauen' : 'bauen'} für ${eur(p)}"`) : '<span class="leise">Kein Platz</span>'}</div>`; }).join(''); };
+  const lookTafel = s => '<p class="leise">Kostet nichts und bleibt auch nach einem Umzug.</p>' + Object.entries(S.LOOK).map(([k, l]) => `<div class="look"><b>${l.n}</b><div role="group" aria-label="${l.n}">${[['', ['Standard', '']], ...Object.entries(l.f)].map(([f, [n, c]]) => `<button data-akt="look:${k}:${f}" aria-pressed="${(s.look[k] || '') === f}"><i class="${f || 'ohne'}" style="${c ? '--f:' + c : ''}"></i>${n}</button>`).join('')}</div></div>`).join('');
   const STEUERUNG = `<p class="leise">${finger ? 'Ein Finger verschiebt. Zwei Finger zoomen und drehen. Halte einen Drucker gedrückt und streiche über die anderen, um alle Teile einzusammeln.</p><p class="leise" hidden>' : ''}Ziehen verschiebt, Mausrad oder zwei Finger zoomen, rechte Maustaste dreht. Gedrückt halten und über Drucker streichen sammelt alles ein. Tasten: Pfeile wählen Drucker, Eingabe sammelt ein, Leertaste pausiert, 1 bis 3 ändern das Tempo, F fängt die Drohne, U stellt um, Escape öffnet das Hauptmenü, Q und E drehen, Plus und Minus zoomen.</p>`;
   const INHALT = {
     laden(s) {
       const seite = reiter.laden;
-      if (seite === 'deko') return `<h3>Einrichtung</h3><p class="leise">Jedes Stück wirkt dauerhaft und zieht immer mit um.</p>` + fest('deko', Object.entries(S.DEKO).sort((a, b) => !!s.deko[a[0]] - !!s.deko[b[0]]), x => x[0]).map(([id, d]) =>
-        `<div class="zeile">${bild(id)}<div><h4>${d.n}</h4><p>${d.info}</p></div>${s.deko[id] ? '<b class="plus">Steht</b>' : knopf('deko:' + id, eur(d.preis), s.geld >= d.preis, `aria-label="${d.n} kaufen für ${eur(d.preis)}"`)}</div>`).join('') + `<div class="aktion"><button class="k" data-akt="umstellen">Einrichtung umstellen</button></div>` + lookTafel(s);
+      if (seite === 'raeume') return raumTafel(s);
+      if (seite === 'look') return lookTafel(s);
+      if (seite === 'deko') return gemuetTafel(s) + `<div class="aktion"><button class="k" data-akt="umstellen">Einrichtung umstellen</button></div>` + [['Für drinnen', d => !d.aussen && !d.art], ['Mit Bonus', d => d.art], ['Für draußen', d => d.aussen]].map(([t, f], i) => `<h3>${t}</h3>` + fest('deko' + i, Object.entries(S.DEKO).filter(x => f(x[1])).sort((a, b) => !!s.deko[a[0]] - !!s.deko[b[0]]), x => x[0]).map(([id, d]) =>
+        `<div class="zeile">${bild(id)}<div><h4>${d.n}</h4>${d.info ? `<p>${d.info}</p>` : ''}<p>+${d.g} Gemütlichkeit</p></div>${s.deko[id] ? '<b class="plus">Steht</b>' : knopf('deko:' + id, eur(d.preis), s.geld >= d.preis, `aria-label="${d.n} kaufen für ${eur(d.preis)}"`)}</div>`).join('')).join('');
       if (seite === 'booster') return `<p class="leise">Booster findest du auch in Aufgaben, Drohnen und Tagesgeschenken.</p>` + Object.entries(S.BOOSTER).map(([id, b]) =>
         `<div class="zeile">${bild('b_' + id)}<div><h4>${b.n}</h4><p>${b.info}, ${b.dauer} s lang</p><p><b>${s.booster[id]} auf Lager</b></p></div><div class="knoepfe" style="flex-direction:column">${s.booster[id] ? knopf('zuende:' + id, 'Einsetzen', true) : ''}<button class="k" data-akt="booster:${id}">Kaufen<br><span data-live="q">${eur(S.boosterPreis())}</span></button></div></div>`).join('');
       if (seite === 'sammlung') {
@@ -390,7 +400,7 @@
       const folge = Object.entries(S.DRUCKER).sort((a, b) => a[1].preis - b[1].preis), da = folge.filter(([a]) => S.druckerFrei(a)), zu = folge.filter(([a]) => !S.druckerFrei(a));
       const karte = ([a, d]) => `<div class="zeile">${bild(a)}<div><h4>${d.n}</h4><p>${d.info}</p><p><b>${zahl(d.tempo, 1)}× Tempo</b>${d.platte > 1 ? `, ${d.platte} Teile auf einmal` : ''}${d.tech === 'pla' ? `, ${S.BAURAUM[d.raum]}` : `, ${S.TECH[d.tech].n}`}</p><p>Je Ausbaustufe +${Math.round(d.stufe * 100)} %</p>${serie(s, a)}</div>${knopf('drucker:' + a, eur(d.preis), s.geld >= d.preis && frei, `aria-label="${d.n} kaufen für ${eur(d.preis)}"`)}</div>`;
       return buehne(`<div class="grundriss" style="--n:${O.sp}" aria-hidden="true">${Array.from({ length: S.plaetze() }, (_, i) => `<i class="${voll.has(i) ? 'an' : ''}"></i>`).join('')}</div>`, frei ? `${frei} ${frei > 1 ? 'Plätze' : 'Platz'} frei` : 'Alles belegt', frei ? `${O.n} mit ${S.plaetze()} Stellplätzen` : 'Bau Drucker aus, oder zieh unter „Betrieb“ um.') +
-        kacheln('laden', [['deko', 'Einrichtung', `${Object.keys(s.deko).length} von ${Object.keys(S.DEKO).length}`, bild('pflanze')], ['booster', 'Booster', `${Object.values(s.booster).reduce((a, b) => a + b, 0)} auf Lager`, bild('b_tempo')], ['sammlung', 'Sammlung', `${Object.keys(s.figuren).length} Figuren`, bild('kapsel'), s.kapseln]]) +
+        kacheln('laden', [['raeume', 'Räume', S.zimmerPlatz() > 0 ? 'Platz frei' : `${Object.keys(s.zimmer).length} gebaut`, bild('z_laden')], ['deko', 'Einrichtung', S.GEMUET[S.gemuet()][1], bild('sofa')], ['look', 'Wände und Boden', 'Gestalten', bild('uhr')], ['booster', 'Booster', `${Object.values(s.booster).reduce((a, b) => a + b, 0)} auf Lager`, bild('b_tempo')], ['sammlung', 'Sammlung', `${Object.keys(s.figuren).length} Figuren`, bild('kapsel'), s.kapseln]]) +
         `<h3>Drucker</h3>${da.map(karte).join('')}
         ${armFrei ? `<h3>Helfer</h3><div class="zeile">${bild('greifarm')}<div><h4>Greifarm</h4><p>${S.ARM.info}</p><p>Nachbardrucker werden <b>${Math.round(S.ARM.nachbar * 100)} % schneller</b>.</p></div>${knopf('armkauf', eur(S.armPreis()), s.geld >= S.armPreis() && frei, `aria-label="Greifarm kaufen für ${eur(S.armPreis())}"`)}</div>` : ''}
         ${zu.length ? `<h3>Später</h3><div class="spaeter">${zu.slice(0, 3).map(([a, d]) => { const f = S.FORSCHUNG.find(x => x.drucker === a); return `<button data-tafel="forschung">${bild(a)}<b>${d.n}</b><small>ab ${f.ruf} Ruf</small></button>`; }).join('')}</div><p class="leise">Neue Drucker schaltest du unter „Forschung“ frei.</p>` : ''}`;
@@ -436,7 +446,7 @@
     },
     buch(s) {
       const k = reiter.buch; if (BUCH[k]) return `<div class="buch">${BUCH[k](s)}</div>`;
-      const INFO = { auftraege: 'Was zählt für wen?', filament: 'Was passt wozu?', sammeln: 'Woher und wofür?', lager: 'Wann Vorrat hilft', preise: 'Farben, Nachfrage, Qualität', fehler: 'Was tun, wenn etwas schiefgeht?', helfer: 'Wer nimmt dir Arbeit ab?', wachsen: 'So geht es voran' };
+      const INFO = { auftraege: 'Was zählt für wen?', filament: 'Was passt wozu?', sammeln: 'Woher und wofür?', lager: 'Wann Vorrat hilft', preise: 'Farben, Nachfrage, Qualität', fehler: 'Was tun, wenn etwas schiefgeht?', helfer: 'Wer nimmt dir Arbeit ab?', raeume: 'Was eine schöne Werkstatt bringt', wachsen: 'So geht es voran' };
       return `<p class="leise">Hier kannst du alles in Ruhe nachlesen.</p>` + Object.entries(UNTER.buch).map(([id, n]) => weiter(id, n, INFO[id], false, 'buch')).join('');
     },
     material(s) {
@@ -700,6 +710,7 @@
     else if (a === 'tippweg') tippWeg(x);
     else if (a === 'nachschlagen') { schliesseMenue(); oeffne('buch'); }
     else if (a === 'app') app.los();
+    else if (a === 'zimmer') melde(S.baueZimmer(x));
     else if (a === 'look') S.setzeLook(x, y);
     else if (a === 'umstellen') umstellen(!umbau);
     else if (a === 'menue') oeffneMenue(x);
@@ -759,6 +770,7 @@
     if (!t) { if (tafel) schliesse(); return; }
     if (t.drohne) { S.fangeDrohne(); kopf(); return; }
     if (t.regal) { oeffne('material', 'teile'); return; }
+    if (t.zimmer) { oeffne('laden', 'raeume'); return; }
     if (t.kunde) { oeffne('auftraege'); return; }
     if (t.arm != null) { waehleArm(t.arm); return; }
     if (t.platz != null) { oeffne('laden'); platzWahl = t.platz; Welt.waehle(null, t.platz); return; }
