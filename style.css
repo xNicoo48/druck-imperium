@@ -306,6 +306,10 @@ body { touch-action: manipulation; -webkit-tap-highlight-color: transparent; ove
 @media (max-width: 380px) { #geld { font-size: 19px; } .wert b { font-size: 16px; } }
 @media (max-width: 340px) { #geld { font-size: 16px; } #promin { font-size: 12px; } .wert b { font-size: 15px; } }
 
+#anmelden { display: grid; gap: 6px; } #anmelden label { font-weight: 700; font-size: 15px; } #anmelden input { min-height: 48px; padding: 0 14px; border: 2px solid var(--linie); border-radius: 14px; background: #fff; color: var(--tinte); font: inherit; font-size: 17px; }
+#anmelden p { margin: 4px 0; } #anmelden .knoepfe { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; } #anmelden .k { flex: 1 1 auto; }
+.staende h3 { margin: 8px 0 -4px; font-size: 18px; font-weight: 800; } .staende .still { justify-self: start; }
+
 /* Alles einsammeln, Tipps und Nachschlagebuch */
 #alles { position: fixed; left: 50%; bottom: 100px; transform: translateX(-50%); z-index: 4; min-height: 52px; padding: 0 26px; border-radius: 26px; background: var(--heiss); color: var(--tinte); font-size: 17px; font-weight: 800; white-space: nowrap; }
 .im-menue #alles { visibility: hidden; } .sammelt #hinweise { bottom: 166px; }

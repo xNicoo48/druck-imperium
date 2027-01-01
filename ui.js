@@ -566,7 +566,10 @@
     staende: s => `<div class="blatt staende"><h2>Spielstände</h2>${neuling ? '<p>Lade einen gespeicherten Stand oder öffne eine Spielstand-Datei.</p>' : `<form id="sichern"><label for="spieler">Dein Name</label><div><input id="spieler" maxlength="20" autocomplete="nickname" autocapitalize="words" enterkeyhint="done" value="${rein(eingabe || name)}"><button class="k h">Speichern</button></div></form>`}
       <p class="notiz" role="status">${rein(notiz)}</p>${alleStaende().map(x => `<div class="stand"><div><b>${rein(x.name)}</b><small>${x.name === name ? 'Spielst du gerade' : x.text}</small></div>${x.name === name ? '' : `<button class="k h" data-akt="standlade:${x.key}" aria-label="${rein(x.name)} laden">Laden</button><button class="still" data-akt="standweg:${x.key}" aria-label="${rein(x.name)} löschen">Löschen</button>`}</div>`).join('')}
       <div class="datei">${neuling ? '' : '<button class="k" data-akt="standdatei">Als Datei sichern</button>'}<button class="k" data-akt="standauf">Datei öffnen</button></div>
-      <p class="leise">${name ? 'Dein Spiel wird unter deinem Namen automatisch weiter gespeichert. ' : ''}Spielstände liegen nur in diesem Browser. Für ein anderes Gerät sicherst du eine Datei und öffnest sie dort.</p></div>${zurueckKnopf}`,
+      <p class="leise">${name ? 'Dein Spiel wird unter deinem Namen automatisch weiter gespeichert. ' : ''}${Konto.ich() ? '' : 'Spielstände liegen nur in diesem Browser. Für ein anderes Gerät sicherst du eine Datei und öffnest sie dort.'}</p>${onlineTeil()}</div>${zurueckKnopf}`,
+    konto: () => `<div class="blatt staende"><h2>Online speichern</h2><p>Mit einem Konto spielst du auf jedem Gerät weiter.</p><form id="anmelden"><label for="kname">Name</label><input id="kname" maxlength="20" autocomplete="username" autocapitalize="words"><label for="kpass">Passwort</label><input id="kpass" type="password" maxlength="64" autocomplete="current-password">
+      <p class="notiz" id="kontonotiz" role="status"></p><div class="knoepfe"><button class="k h">Anmelden</button><button class="k" type="button" data-akt="kontoneu">Neues Konto anlegen</button></div></form>
+      <p class="leise">Nimm ein Passwort mit mindestens 8 Zeichen, das du sonst nirgends benutzt, und merk es dir gut. Ohne E-Mail-Adresse lässt es sich nicht zurücksetzen. Online liegen nur dein Name, dein Spielstand und das verschlüsselte Passwort. Du kannst das Konto jederzeit löschen.</p></div><button class="m klein" data-akt="menue:staende">Zurück</button>`,
     hilfe: () => `<div class="blatt"><h2>So geht’s</h2><p>Drucke Teile, sammle sie ein und steck das Geld in neue Drucker, Filament und Forschung. Aufträge zahlen mehr als der normale Verkauf. Mit Team, Greifarmen und Förderstraße läuft die Werkstatt irgendwann von allein.</p>${neuling ? '' : '<button class="k h" data-akt="nachschlagen">Nachschlagebuch öffnen</button>'}${STEUERUNG}</div>${zurueckKnopf}`,
   };
   function zeichneMenue() {
@@ -706,6 +709,10 @@
     else if (a === 'standweg') { const p = lies(decodeURIComponent(x)); if (p) frage('Spielstand löschen?', `${rein(p.name)}: ${stand2(p)}. Das lässt sich nicht rückgängig machen.`, [['Behalten'], ['Löschen', () => { localStorage.removeItem(STAND + p.name); notiz = `„${p.name}“ ist gelöscht.`; zeichneMenue(); }]]); }
     else if (a === 'standdatei') sichereDatei();
     else if (a === 'standauf') oeffneDatei();
+    else if (a === 'kontoneu') kontoStart(true);
+    else if (a === 'kontosync') { const k = Konto.ich(); notiz = ''; (k.version == null ? gleicheAb() : name === k.name ? sichereOnline().then(() => true) : Promise.resolve(true)).then(ok => { if (ok === false) notiz = 'Der Online-Speicher ist gerade nicht erreichbar.'; zeichneMenue(); }); }
+    else if (a === 'kontoab') sichereOnline().then(() => Konto.abmelden()).then(() => { notiz = 'Abgemeldet. Dein Spiel bleibt auf diesem Gerät.'; zeichneMenue(); });
+    else if (a === 'kontoweg') frage('Konto löschen?', 'Dein Konto und der Online-Stand werden endgültig gelöscht. Das Spiel auf diesem Gerät bleibt.', [['Behalten'], ['Konto löschen', () => Konto.loeschen().then(r => { notiz = r === true ? 'Dein Konto ist gelöscht.' : r; zeichneMenue(); })]]);
     else if (a === 'weiter') schliesseMenue();
     else if (a === 'los') neustart(+x);
     else if (a === 'neu') frage('Neues Spiel beginnen?', (name ? `„${rein(name)}“ bleibt unter Spielstände gespeichert.` : 'Dein jetziges Imperium wird gelöscht. Das lässt sich nicht rückgängig machen. Willst du es behalten, speichere es zuerst im Hauptmenü unter Spielstände.') + '<br><br><b>Gemütlich:</b> ohne Fristen und Strafen, alles wartet auf dich.<br><b>Hart:</b> mit Fristen, 60 % höhere Kosten, niedrigere Preise, mehr Fehldrucke. Wer drei Tage im Minus ist, geht pleite.', [['Neu, gemütlich', () => neustart(0)], ['Neu, hart', () => neustart(1)], ['Weiterspielen']]);
@@ -745,7 +752,7 @@
     if (!dlg.open) dlg.showModal();
     (function lauf(t) { if (aus || !dlg.open) return; const dt = Math.min(.05, Math.max(0, (t - los) / 1000)); los = t; x += r * dt * (.55 + .16 * runde) * (S.gemuetlich() ? .6 : 1); if (x > 1) { x = 1; r = -1; } if (x < 0) { x = 0; r = 1; } nadel.style.left = x * 100 + '%'; requestAnimationFrame(lauf); })(los);
   }
-  function neustart(hart) { speichere(); name = ''; S.neu(); S.stand().hart = hart ? 1 : 0; Welt.leereKunden(); tempo = 1; tutor = 0; tipp = null; zielKey = ''; neuling = false; offenSeit = 0; schliesse(); if (menue) schliesseMenue(); speichere(); kopf(); }
+  function neustart(hart) { speichere(); sichereOnline(); name = Konto.ich() && neuling && !lies(Konto.ich().name) ? Konto.ich().name : ''; S.neu(); S.stand().hart = hart ? 1 : 0; Welt.leereKunden(); tempo = 1; tutor = 0; tipp = null; zielKey = ''; neuling = false; offenSeit = 0; schliesse(); if (menue) schliesseMenue(); speichere(); kopf(); }
   function wisch(id, erster) {
     if (erster) { try { navigator.vibrate && navigator.vibrate(12); } catch {} if (tafel) schliesse(); hinweis('Jetzt über die Drucker streichen'); }
     bediene(id);
@@ -865,10 +872,49 @@
     eingabe = n; const da = n !== name && lies(n);
     if (da) frage('Name schon vergeben', `Unter „${rein(n)}“ liegt schon ein Spiel: ${stand2(da)}. Soll dein jetziges Spiel es ersetzen?`, [['Anderen Namen wählen'], ['Ersetzen', fertig]]); else fertig();
   }
-  function uebernimm(p) {
+  function uebernimm(p) { setzeStand(p); schliesseMenue(); }
+  function setzeStand(p) {
     S.lade(p.spiel); name = putze(p.name); tutor = p.tutor >= 0 && p.tutor < EINSTIEG.length ? p.tutor : -1;
     Welt.leereKunden(); neuling = false; tempo = 1; zielKey = ''; tipp = null; gewaehlt = null; armWahl = null; platzWahl = null; gemerkt = {}; letztesPla = S.stand().lager.pla; ansicht = true;
-    offenSeit = p.spiel.zuletzt || Date.now(); schliesseMenue();
+    offenSeit = menue ? p.spiel.zuletzt || Date.now() : 0; schliesse();
+  }
+
+  // ---- Online-Stand. Gesichert wird nur das Spiel, das so heißt wie das Konto.
+  const onlineTeil = () => {
+    const k = Konto.ich(); if (!Konto.geht) return '';
+    if (!k) return '<h3>Online speichern</h3><p>Mit einem Konto spielst du auf jedem Gerät weiter.</p><button class="k h" data-akt="menue:konto">Anmelden oder Konto anlegen</button>';
+    const d = k.zuletzt && new Date(k.zuletzt), wann = d && `${d.toDateString() === new Date().toDateString() ? 'heute' : d.toLocaleDateString('de-DE')} um ${d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}`;
+    return `<h3>Online als ${rein(k.name)}</h3><p>${k.version == null ? 'Noch nicht abgeglichen.' : name !== k.name ? `Online gesichert wird nur das Spiel „${rein(k.name)}“.` : wann ? `Zuletzt online gesichert ${wann}.` : 'Wird gleich online gesichert.'}</p><div class="datei"><button class="k ${k.version == null ? 'h' : ''}" data-akt="kontosync">${k.version == null ? 'Jetzt abgleichen' : 'Jetzt sichern'}</button><button class="k" data-akt="kontoab">Abmelden</button></div><button class="still" data-akt="kontoweg">Konto löschen</button>`;
+  };
+  let onlineLaeuft = false, onlineAb = 0;
+  const gut = o => o && taugt(o.daten) && sauber(o.daten);
+  async function sichereOnline(zumSchluss) {
+    const k = Konto.ich(); if (!k || neuling || name !== k.name || k.version == null || onlineLaeuft || S.stand().t === k.t) return;
+    onlineLaeuft = true; onlineAb = performance.now() + 60000;
+    try { const t = S.stand().t, v = await Konto.sichere(paket(), k.version, zumSchluss); if (v > 0) Konto.setze(v, t); else if (v === -1) { onlineLaeuft = false; await gleicheAb(); } } finally { onlineLaeuft = false; zeichneMenue(); }
+  }
+  // Holt den Online-Stand und fragt nur, wenn hier und dort Verschiedenes liegt
+  async function gleicheAb(still) {
+    const k = Konto.ich(); if (!k || onlineLaeuft || (still && !neuling && name !== k.name)) return true;
+    onlineLaeuft = true; let o;
+    try { if (still && k.version != null) { const v = await Konto.version(); if (v === undefined) return false; if (v === k.version) return true; } o = await Konto.hole(); } finally { onlineLaeuft = false; }
+    if (o === undefined) return false; if (Konto.ich() !== k && (!Konto.ich() || Konto.ich().id !== k.id)) return true;
+    const eigen = !neuling && (name === k.name || (!name && !lies(k.name))), hier = eigen ? paket() : lies(k.name);
+    const nimmHier = v => { if (!eigen) { if (name) speichere(); setzeStand(lies(k.name)); } name = k.name; speichere(); Konto.setze(v, null); onlineAb = 0; sichereOnline(); };
+    const nimmDort = () => { if (name && name !== k.name) speichere(); setzeStand({ ...o.daten, name: k.name }); speichere(); Konto.setze(o.version, o.daten.spiel.t); if (menue) { oeffneMenue('start'); } else hinweis('Dein Online-Stand ist geladen', 'gut'); };
+    if (!o) { if (hier) nimmHier(0); else { if (!neuling) { speichere(); name = k.name; speichere(); } Konto.setze(0, null); sichereOnline(); } zeichneMenue(); return true; }
+    if (!gut(o)) { notiz = 'Der Online-Stand lässt sich nicht lesen.'; zeichneMenue(); return true; }
+    if (!hier) { nimmDort(); return true; }
+    if (o.daten.geraet === Konto.geraet && eigen && name === k.name && k.version != null) { Konto.setze(o.version, o.daten.spiel.t); sichereOnline(); return true; }   // kam von hier, nur die Antwort ging verloren
+    if (hier.spiel.t === o.daten.spiel.t || (k.version != null && hier.spiel.t === k.t)) { nimmDort(); return true; }
+    if ($('dialog').open) return true;
+    frage('Welchen Stand möchtest du?', `Online und auf diesem Gerät liegen verschiedene Spiele. Der andere Stand wird ersetzt.<br><br><b>Online:</b> ${stand2(o.daten)}<br><b>Hier:</b> ${stand2(hier)}`, [['Online-Stand nehmen', nimmDort], ['Stand von hier nehmen', () => nimmHier(o.version)]]);
+    return true;
+  }
+  async function kontoStart(neu) {
+    const n = $('kname').value, p = $('kpass').value, sag = t => { const e = $('kontonotiz'); if (e) e.textContent = t; }; if (onlineLaeuft) return;
+    sag('Einen Moment …'); const r = await (neu ? Konto.anlegen(n, p) : Konto.anmelden(n, p)); if (r !== true) return sag(r);
+    notiz = `Angemeldet als „${Konto.ich().name}“.`; menue === 'konto' && (menue = 'staende'); const ok = await gleicheAb(); if (!ok) notiz = 'Angemeldet, aber der Online-Stand ist gerade nicht erreichbar.'; zeichneMenue();
   }
   function ladeStand(x) {
     const p = lies(decodeURIComponent(x)); if (!p) { notiz = 'Dieser Stand lässt sich nicht lesen.'; return zeichneMenue(); }
@@ -895,16 +941,16 @@
     };
     f.click();
   }
-  document.addEventListener('submit', e => { if (e.target.id === 'sichern') { e.preventDefault(); sichereAls($('spieler').value); } });
+  document.addEventListener('submit', e => { if (e.target.id === 'anmelden') { e.preventDefault(); kontoStart(false); } if (e.target.id === 'sichern') { e.preventDefault(); sichereAls($('spieler').value); } });
   document.addEventListener('input', e => { if (e.target.id === 'spieler') e.target.setAttribute('value', e.target.value); });
   function hole() { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } }
   function zurueck(sek) {
     const b = S.offline(sek);
     if (b > 0) frage('Willkommen zurück', `In ${S.bericht.sek >= 3600 ? zahl(S.bericht.sek / 3600, 1) + ' Stunden' : Math.round(S.bericht.sek / 60) + ' Minuten'} ist einiges passiert:<span class="bericht"><span>Gedruckte Teile, etwa</span><b>${kurz(S.bericht.teile)}</b><span>Im Einsatz</span><b>${[S.bericht.team && S.bericht.team + (S.bericht.team > 1 ? ' Leute' : ' Person'), S.bericht.arme && S.bericht.arme + (S.bericht.arme > 1 ? ' Greifarme' : ' Greifarm')].filter(Boolean).join(', ')}</b><span>Verdienst nach Kosten</span><b class="plus">${eur(b)}</b></span>${S.bericht.arme < 4 ? 'Jeder Greifarm erhöht den Verdienst in deiner Abwesenheit.' : ''}`, [['Weiter geht’s']]);
   }
-  addEventListener('pagehide', speichere);
+  addEventListener('pagehide', () => { speichere(); sichereOnline(true); });
   let wegSeit = 0;
-  document.addEventListener('visibilitychange', () => { if (document.hidden) { if (menue && !offenSeit && tempo) offenSeit = Date.now(); speichere(); wegSeit = menue ? 0 : Date.now(); if (ak) ak.suspend().catch(() => {}); } else if (wegSeit && tempo) { zurueck((Date.now() - wegSeit) / 1000); wegSeit = 0; } });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { if (menue && !offenSeit && tempo) offenSeit = Date.now(); speichere(); sichereOnline(true); wegSeit = menue ? 0 : Date.now(); if (ak) ak.suspend().catch(() => {}); } else if (wegSeit && tempo) { zurueck((Date.now() - wegSeit) / 1000); wegSeit = 0; } });
 
   // ---- Schleife
   let ansicht = false;
@@ -919,6 +965,7 @@
     addEventListener('resize', groesse); $('laden-text').remove(); kopf();
     if (!neuling) offenSeit = p.spiel.zuletzt || Date.now();
     if (d && d.spiel && !neuling) schliesseMenue(); else { $('menue').classList.add('druckt'); oeffneMenue(); }   // nach einem Update im laufenden Spiel ohne Umweg weiter
+    gleicheAb(true).then(zeichneMenue);
     let roh = performance.now(), ortZuletzt = -1, alt = roh, seitKopf = 0, seitSpeichern = 0;
     (function bild(jetzt) {
       requestAnimationFrame(bild);
@@ -933,7 +980,7 @@
       if ((seitKopf += dt) > .15) { seitKopf = 0; if (menue) zeichneMenue(); else { if (S.stand().stat.teile >= 20) S.pruefeWoche(wochenNr()); einstieg(); kopf(); zeichne(); } allesKnopf(); }
       zeige();
       if (ak) Klang.takt(ak, { werk: werk && !pause, musik: musik && !document.hidden, drucker: S.stand().still > 0 ? 0 : S.stand().drucker.filter(d => d.laeuft && !d.fehl).length, tempo, nacht: (S.stand().t % S.TAG) / S.TAG > .7 });
-      if ((seitSpeichern += dt) > 5) { seitSpeichern = 0; speichere(); }
+      if ((seitSpeichern += dt) > 5) { seitSpeichern = 0; speichere(); if (performance.now() > onlineAb) sichereOnline(); }
     })(alt);
   }
   const hot = window.claude && window.claude.hot;
