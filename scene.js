@@ -372,7 +372,7 @@
     const an = !!Sim.stufe('strasse'), b = an && Sim.bahnen(), sp = Sim.ORTE[s.ort].sp, reihen = an ? b.reihen.filter((z, i) => [...s.drucker, ...s.arme].some(d => Math.floor(d.platz / sp) === i)) : [], key = an ? s.ort + ':' + reihen.length + ':' + reihen[0] + ':' + reihen[reihen.length - 1] : '';
     if (key !== streckeKey) { streckeKey = key; if (strecke) { sz.remove(strecke); strecke.geometry.dispose(); strecke = null; } if (reihen.length) { strecke = netz(bahnForm(b, reihen), metall); sz.add(strecke); } }
     const n = Math.min(40, s.strecke.length); while (fracht.length < n) { const m = netz(paket, matte); sz.add(m); fracht.push(m); }
-    fracht.forEach((m, i) => { m.visible = i < n; if (i >= n) return; const t = s.strecke[i], [p, fil, , z] = t.was.split(':'), [x, zz] = Sim.bandPunkt(t); m.geometry = inFarbe(p, ton(s, p, fil, z && z.includes('b'))); m.scale.setScalar(.62); m.position.set(x, .265, zz); m.rotation.y = i; });
+    fracht.forEach((m, i) => { m.visible = i < n; if (i >= n) return; const t = s.strecke[i], [p, fil, , z] = t.was.split(':'), [x, zz] = Sim.bandPunkt(t); m.geometry = t.karton ? paket : inFarbe(p, ton(s, p, fil, z && z.includes('b'))); m.scale.setScalar(t.karton ? .8 : .62); m.position.set(x, .265, zz); m.rotation.y = i; });
   }
 
   // ---- Raum

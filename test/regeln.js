@@ -44,7 +44,7 @@ console.log('Regeln Teil 2 ok');
 s = neu(); s.ort = 2; s.geld = 1e6; s.f.greif = s.f.strasse = 1; S.kaufeDrucker('mini', 0); S.kaufeArm(1);
 const a1 = s.drucker[1], g1 = s.arme[0]; assert(S.stelleUm('d', a1.id, 1) === true && a1.platz === 1 && g1.platz === 0 && S.stelleUm('d', a1.id, 99) !== true);
 s.deko.pflanze = 1; const sp = S.platzPos(5); assert(S.stelleDeko('pflanze', sp.x, sp.z) !== true && S.stelleDeko('pflanze', S.raum().x0 + .8, 0) === true && S.stelleDeko('poster', 0, 0) !== true);
-a1.aus = 3; a1.fehl = false; ev = {}; const t0 = s.stat.teile; for (let i = 0; i < 200 && !s.leben.strasse; i++) { S.schritt(.25); for (const t of s.strecke) { const [x, z] = S.bandPunkt(t), r = S.raum(); assert(x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1); } }
+a1.aus = 3; a1.fehl = false; ev = {}; const t0 = s.stat.teile; for (let i = 0; i < 200 && s.leben.strasse < 3; i++) { S.schritt(.25); for (const t of s.strecke) { const [x, z] = S.bandPunkt(t), r = S.raum(); assert(x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1); } }
 assert(s.leben.strasse >= 3 && s.stat.teile >= t0 + 3); s.ruf = 999; s.geld = 1e9; S.ziehUm(); assert(!s.strecke.length && !Object.keys(s.dekoOrt).length);
 console.log('Regeln Teil 3 ok');
 // Gemütlich: keine Fristen und Strafen, alles wartet. Hart: wie gehabt
@@ -76,4 +76,13 @@ console.log('Regeln Teil 4 ok');
   drucke(100); d.produkt = 'topf'; drucke(50); assert.strictEqual(S.fertigVon(), 120);                // nie mehr als Platz
   const alt = JSON.parse(JSON.stringify(s)); delete alt.fertig; delete alt.vorrat; delete alt.regal; s = S.lade(alt); assert(S.fertigMax() === 80 && !S.fertigVon()); S.schritt(.1);
   console.log('Regeln Teil 5 ok');
+}
+
+// Teil 6: Packer beladen die Förderstraße direkt am Drucker und laufen nicht über die Bänder
+{
+  const s = S.neu(); s.geld = 1e9; s.ort = 2; s.f.strasse = 1; s.lager.pla = 160; s.bisEreignis = s.bisDrohne = 1e9;
+  for (let i = 0; i < 18; i++) S.kaufeDrucker('mini'); S.stelleEin('pack'); const b = S.bahnen(), w = s.team[0]; let stuecke = 0, drauf = 0;
+  for (let i = 0; i < 3000; i++) { S.schritt(.1); stuecke = Math.max(stuecke, s.strecke.length); if (w.x > b.x0 && b.reihen.some(z => Math.abs(w.z - z) < .4)) drauf++; }
+  assert(s.leben.strasse > 50 && stuecke > 3 && drauf === 0, [s.leben.strasse, stuecke, drauf].join());
+  console.log('Regeln Teil 6 ok');
 }

@@ -138,7 +138,7 @@
     { id: 'wartung', n: 'Wartungsplan',     preis: 700,  mal: 4,   max: 3, info: 'Drucker nutzen sich ein Viertel langsamer ab.' },
     { id: 'trocken', n: 'Filamenttrockner', preis: 800,  mal: 5,   max: 3, info: 'Ein Drittel weniger Feuchtigkeit im Filament. Stufe 3 beseitigt sie ganz.' },
     { id: 'fluss',   n: 'High-Flow-Düsen',  preis: 1200, mal: 3.4, max: 4, info: 'Schnelle Profile machen ein Viertel weniger zusätzliche Fehldrucke.' },
-    { id: 'strasse', n: 'Förderstraße',     preis: 24000,   ruf: 38,  info: 'Lange Bänder zwischen den Reihen bis zum Versand. Teile darauf bringen 12 % mehr, und Packer sparen sich den Weg.', bild: 'strasse' },
+    { id: 'strasse', n: 'Förderstraße',     preis: 24000,   ruf: 38,  info: 'Bänder hinter jeder Reihe bis zum Versand. Packer legen Teile direkt am Drucker aufs Band und laufen nicht mehr zum Versand. Teile vom Band bringen 12 % mehr.', bild: 'strasse' },
     { id: 'greif',   n: 'Greifarm',         preis: 1100,    ruf: 5,   info: 'Schaltet Roboterarm und Förderband frei. Sie räumen Nachbardrucker von selbst leer.', bild: 'greifarm' },
     { id: 'slicer',  n: 'Besserer Slicer',  preis: 350,  mal: 2.8, max: 8, info: 'Alle Drucker arbeiten 15 % schneller.' },
     { id: 'puffer',  n: 'Größere Ablage',   preis: 300,  mal: 3.5, max: 4, info: 'Jeder Drucker sammelt 4 Teile mehr, bevor er wartet.' },
@@ -660,15 +660,18 @@
   };
   S.setzeLook = (k, w) => { if (w) s.look[k] = w; else delete s.look[k]; return true; };
   // ---- Förderstraße: je Reihe ein Band zum Gang, dort weiter bis zum Versandtisch
-  const BANDV = 2.4;
-  S.bahnen = () => { const r = S.raum(), o = ORTE[s.ort], z = i => S.platzPos(i * o.sp).z + 1.72; return { x: r.gang - .55, ende: r.gang + 1.15, x0: r.x0 + .9, reihen: Array.from({ length: o.re }, (_, i) => z(i)), zL: z(o.re - 1) }; };
+  const BANDV = 2.4, BANDZ = 1.9;   // Tempo und Abstand hinter der Druckerreihe. Der Laufweg liegt davor bei GEHZ.
+  const GEHZ = () => lv('strasse') ? 1.2 : 1.35, GASSE = () => lv('strasse') ? S.raum().x0 + .5 : S.raum().gang;
+  S.bahnen = () => { const r = S.raum(), o = ORTE[s.ort], z = i => S.platzPos(i * o.sp).z + BANDZ; return { x: r.gang - .55, ende: r.gang + 1.15, x0: r.x0 + 1.1, reihen: Array.from({ length: o.re }, (_, i) => z(i)), zL: z(o.re - 1) }; };
   function aufsBand(was, n, x, z) {
     const b = S.bahnen(), zb = b.reihen.reduce((a, q) => Math.abs(q - z) < Math.abs(a - z) ? q : a);
-    s.strecke.push({ was, n, z: zb, rest: (Math.max(0, b.x - x) + Math.abs(b.zL - zb) + b.ende - b.x) / BANDV });
+    // Ein Stapel verteilt sich auf bis zu vier Stücke hintereinander
+    const k = Math.min(4, n), rest = (Math.max(0, b.x - x) + Math.abs(b.zL - zb) + b.ende - b.x) / BANDV;
+    for (let i = 0; i < k; i++) s.strecke.push({ was, n: Math.floor(n / k) + (i < n % k ? 1 : 0), z: zb, rest: rest + i * .5 / BANDV, karton: i ? 1 : 0 });
   }
   S.bandPunkt = t => { const b = S.bahnen(), w = t.rest * BANDV, a = b.ende - b.x, c = b.zL - t.z; return w < a ? [b.ende - w, b.zL] : w < a + c ? [b.x, b.zL - (w - a)] : [b.x - (w - a - c), t.z]; };
   const vomBand = t => { s.leben.strasse += t.n; ablegen(t.was, t.n, { x: S.bahnen().ende, z: S.bahnen().zL }, 1.12); };
-  const liefereArm = (g, was, n) => { const p = S.platzPos(g.platz); s.leben.arm += n; g.teile += n; if (lv('strasse')) aufsBand(was, n, p.x - 1, p.z + 1.72); else ablegen(was, n, { x: p.x + 1, z: p.z + .95 }); };
+  const liefereArm = (g, was, n) => { const p = S.platzPos(g.platz); s.leben.arm += n; g.teile += n; if (lv('strasse')) aufsBand(was, n, p.x - 1, p.z + BANDZ); else ablegen(was, n, { x: p.x + 1, z: p.z + .95 }); };
   function greife(g, dt) {
     for (const b of g.band) b.rest -= dt;
     while (g.band.length && g.band[0].rest <= 0) { const b = g.band.shift(); liefereArm(g, b.was, b.n); }
@@ -1012,7 +1015,7 @@
     const p = S.teamPreis(art), g = kostet(p); if (g !== true) return g;
     s.geld -= p;
     const r = S.raum();
-    s.team.push({ id: s.naechsteId++, art, x: r.dock.x, z: r.dock.z + .2, weg: [], ziel: null, last: {}, t: 0 });
+    s.team.push({ id: s.naechsteId++, art, x: lv('strasse') && art !== 'buero' ? GASSE() : r.dock.x, z: r.dock.z + .2, weg: [], ziel: null, last: {}, t: 0 });
     person(s.team[s.team.length - 1]);
     return true;
   };
@@ -1079,12 +1082,12 @@
 
   // ---- Team
   function geh(w, x, z) {
-    const g = S.raum().gang;
+    const g = GASSE();   // mit Förderstraße laufen alle links an den Bändern vorbei, statt über das Sammelband zu steigen
     w.weg = Math.abs(w.z - z) > .4 ? [[g, w.z], [g, z], [x, z]] : [[x, z]];
   }
   const traegt = w => Object.values(w.last).reduce((a, b) => a + b, 0);
   function liefere(w) {
-    for (const p in w.last) if (lv('strasse') && w.weg.length === 0) aufsBand(p, w.last[p], S.bahnen().x, w.z + .37); else ablegen(p, w.last[p], S.raum().dock);
+    for (const p in w.last) if (lv('strasse')) aufsBand(p, w.last[p], w.x, w.z + BANDZ - GEHZ()); else ablegen(p, w.last[p], S.raum().dock);
     w.last = {};
   }
   function arbeite(w, dt) {
@@ -1106,11 +1109,12 @@
       if (d) {
         const n = Math.min(d.aus, max - traegt(w));
         if (n > 0) { d.aus -= n; w.last[stapel(d)] = (w.last[stapel(d)] || 0) + n; w.t = .35; w.dir = Math.PI; }
+        if (lv('strasse') && traegt(w)) { lerne(w, 1 + traegt(w) / 10); liefere(w); w.dir = 0; }   // umdrehen und aufs Band
         w.ziel = null; return;
       }
-      const naechster = traegt(w) < max && s.drucker.filter(d => d.aus && !vergeben.has(d.id) && (d.aus >= S.ablage() || !S.armVon(d))).sort((a, b) => b.aus - a.aus)[0];
+      const naechster = traegt(w) < max && s.drucker.filter(d => d.aus && !vergeben.has(d.id) && (d.aus >= S.ablage() || !S.armVon(d))).sort((a, b) => b.aus - weit(w, b) - a.aus + weit(w, a))[0];
       if (naechster) { zu(w, naechster); return; }
-      if (traegt(w)) { const k = S.raum().dock; w.ziel = 'dock'; if (lv('strasse')) geh(w, S.raum().gang, w.z); else geh(w, k.x, k.z); }
+      if (traegt(w)) { const k = S.raum().dock; w.ziel = 'dock'; if (!lv('strasse')) geh(w, k.x, k.z); }
       else w.ziel = null;
     } else if (w.art === 'buero') {
       w.t = 2;
@@ -1128,7 +1132,9 @@
       if (k) zu(w, k);
     }
   }
-  function zu(w, d) { const p = S.platzPos(d.platz); w.ziel = d.id; geh(w, p.x, p.z + 1.35); }
+  function zu(w, d) { const p = S.platzPos(d.platz); w.ziel = d.id; geh(w, p.x, p.z + GEHZ()); }
+  // Mit Band lohnt es sich, erst die eigene Reihe abzulaufen
+  const weit = (w, d) => { if (!lv('strasse')) return 0; const p = S.platzPos(d.platz), g = GASSE(); return .25 * (Math.abs(w.z - p.z - GEHZ()) > .4 ? w.x - g + Math.abs(w.z - p.z) + p.x - g : Math.abs(w.x - p.x)); };
 
   // ---- Zeit
   S.schritt = dt => { while (dt > 0) { const h = Math.min(dt, .1); tick(h); dt -= h; } };
