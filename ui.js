@@ -1,6 +1,8 @@
 // Oberfläche: Tafeln, Eingaben, Speichern, Töne und die Spielschleife.
 (function () {
-  const $ = id => document.getElementById(id), S = Sim, KEY = 'druck-imperium-1';
+  const $ = id => document.getElementById(id), S = Sim, KEY = 'druck-imperium-1', STAND = KEY + ':stand:';
+  let name = '';   // Spielername des laufenden Spiels, leer heißt noch nicht benannt
+  const rein = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
   const zahl = (n, k = 0) => n.toLocaleString('de-DE', { maximumFractionDigits: k, minimumFractionDigits: 0 });
   const kurz = n => { const a = Math.abs(n); return a >= 1e9 ? zahl(n / 1e9, 2) + ' Mrd.' : a >= 1e6 ? zahl(n / 1e6, 2) + ' Mio.' : a >= 1e5 ? zahl(n / 1e3) + ' Tsd.' : zahl(a >= 100 ? Math.floor(n) : n, a >= 100 ? 0 : a % 1 > .005 ? 1 : 0); };
   const eur = n => kurz(n) + '\u00a0€';
@@ -410,7 +412,7 @@
       if (seite === 'zahlen') return `<h3>Ein Tag in der ${S.ORTE[s.ort].n}</h3><dl class="liste"><dt>Einnahmen, etwa</dt><dd data-live="lt">${eur(proTag)}</dd><dt>Miete</dt><dd>−${eur(k.miete)}</dd><dt>Strom</dt><dd>−${eur(k.strom)}</dd><dt>Löhne</dt><dd>−${eur(k.lohn)}</dd></dl>
         <h3>Bisher</h3><dl class="liste"><dt>Verkaufte Teile</dt><dd data-live="l1">${zahl(s.stat.teile)}</dd><dt>Erfüllte Aufträge</dt><dd data-live="l2">${zahl(s.stat.auftraege)}</dd><dt>Fertige Projekte</dt><dd>${zahl(s.leben.projekte)}</dd><dt>Fehldrucke</dt><dd data-live="l3">${zahl(s.stat.fehl)}</dd><dt>Umsatz</dt><dd data-live="l4">${eur(s.stat.umsatz)}</dd></dl>`;
       if (seite === 'einstellungen') return `<div class="aktion"><button class="k" data-akt="grafik">Grafik: ${GRAFIK[grafik]}</button></div>${[['ton', 'Effekte', ton], ['werk', 'Druckergeräusche', werk], ['musik', 'Musik', musik]].map(([a, n, an]) => kippe(a, an, n, '')).join('')}<h3>Steuerung</h3>${STEUERUNG}
-        <div class="aktion">${app.knopf()}<button class="k" data-akt="neu">Neues Spiel beginnen</button><p class="leise">Der Spielstand wird automatisch in diesem Browser gespeichert.${app.text()}</p></div>`;
+        <div class="aktion">${app.knopf()}<button class="k h" data-akt="menue:staende">Spielstände</button><button class="k" data-akt="neu">Neues Spiel beginnen</button><p class="leise">Der Spielstand wird automatisch in diesem Browser gespeichert.${app.text()}</p></div>`;
       const o = S.ORTE[s.ort + 1], gut = proTag - k.summe, hoch = Math.max(proTag, k.summe, 1), umzug = o && s.ruf >= o.ruf;
       return buehne(`<div class="saeulen" aria-hidden="true"><i style="height:${Math.round(proTag / hoch * 100)}%"></i><i class="kosten" style="height:${Math.round(k.summe / hoch * 100)}%"></i></div>`, `${gut < 0 ? '−' : '+'}${eur(Math.abs(gut))} am Tag`, `${eur(proTag)} kommen etwa rein, ${eur(k.summe)} gehen raus.<small>${S.ORTE[s.ort].n}${s.hart ? ', Schwierigkeit hart' : ''}, Tag ${S.tag()}</small>`, gut < 0 ? 'kaputt' : '') +
         kacheln('betrieb', [['zahlen', 'Zahlen', `${kurz(s.stat.teile)} Teile`, zeichen(Z.zahlen, '#2f6fd6')], ['erfolge', 'Erfolge', `${fertig} von ${S.ERFOLGE.length}`, zeichen(Z.pokal, '#d99a00')], ['markt', 'Markt', proz(S.anteil()), zeichen(Z.kuchen, '#e05a2a')], ['filialen', 'Filialen', s.ort < 3 ? 'Ab der Fabrik' : `${s.filialen} von ${S.FILIALEN.length}`, zeichen(Z.welt, '#2f9c95')], ['patente', 'Patente', gewinn ? `+${gewinn} möglich` : s.patente, zeichen(Z.patent, '#8a4fd0'), s.patente], ['einstellungen', 'Einstellungen', 'Ton und Grafik', zeichen(Z.regler, '#56657a')]]) +
@@ -483,17 +485,21 @@
 
   // ---- Hauptmenü: liegt über der eigenen Werkstatt, das Spiel steht solange
   // offenSeit: seit wann niemand spielt. Erst beim Weiterspielen wird daraus der Verdienst in Abwesenheit.
-  let menue = null, offenSeit = 0, neuling = false;
+  let menue = null, offenSeit = 0, neuling = false, notiz = '', eingabe = '';
   const stand = s => `${S.ORTE[s.ort].n}, Tag&nbsp;${S.tag()}, ${eur(s.geld)}`;
   const zurueckKnopf = '<button class="m klein" data-akt="menue:start">Zurück</button>';
   const schalter = (akt, n, an) => `<button class="schalter" data-akt="${akt}" aria-pressed="${an}"><span>${n}</span><b>${an ? 'an' : 'aus'}</b></button>`;
   const MENUE = {
     start: s => neuling
-      ? '<button class="m haupt" data-akt="menue:neu">Spiel starten</button><button class="m" data-akt="menue:einst">Einstellungen</button><button class="m" data-akt="menue:hilfe">So geht’s</button>'
-      : `<button class="m haupt" data-akt="weiter">Weiterspielen<small>${stand(s)}</small></button><button class="m" data-akt="menue:neu">Neues Spiel</button><button class="m" data-akt="menue:einst">Einstellungen</button><button class="m" data-akt="menue:hilfe">So geht’s</button>`,
-    neu: s => `<div class="blatt"><h2>Neues Spiel</h2>${neuling ? '<p>Du startest mit einem Drucker in der Garage. Wie schwer soll es werden?</p>' : `<p><b>Dein Imperium wird gelöscht:</b> ${stand(s)}. Das lässt sich nicht rückgängig machen.</p>`}
+      ? '<button class="m haupt" data-akt="menue:neu">Spiel starten</button><button class="m" data-akt="menue:staende">Spielstände</button><button class="m" data-akt="menue:einst">Einstellungen</button><button class="m" data-akt="menue:hilfe">So geht’s</button>'
+      : `<button class="m haupt" data-akt="weiter">Weiterspielen<small>${name ? rein(name) + ', ' : ''}${stand(s)}</small></button><button class="m" data-akt="menue:staende">Spielstände</button><button class="m" data-akt="menue:neu">Neues Spiel</button><button class="m" data-akt="menue:einst">Einstellungen</button><button class="m" data-akt="menue:hilfe">So geht’s</button>`,
+    neu: s => `<div class="blatt"><h2>Neues Spiel</h2>${neuling ? '<p>Du startest mit einem Drucker in der Garage. Wie schwer soll es werden?</p>' : name ? `<p>„${rein(name)}“ bleibt gespeichert. Du findest es unter Spielstände.</p>` : `<p><b>Dein Imperium wird gelöscht:</b> ${stand(s)}. Das lässt sich nicht rückgängig machen.</p><button class="k h" data-akt="menue:staende">Erst mit Namen speichern</button>`}
       <button class="schwer" data-akt="los:0"><b>Gemütlich</b>Ohne Fristen und Strafen. Alles wartet, bis du Zeit hast.</button><button class="schwer" data-akt="los:1"><b>Hart</b>Mit Fristen, 60 % höhere Kosten, niedrigere Preise, mehr Fehldrucke. Drei Tage im Minus heißt Pleite.</button></div>${zurueckKnopf}`,
     einst: () => `<div class="blatt"><h2>Einstellungen</h2>${schalter('ton', 'Effekte', ton)}${schalter('werk', 'Druckergeräusche', werk)}${schalter('musik', 'Musik', musik)}<button class="schalter" data-akt="grafik"><span>Grafik</span><b>${GRAFIK[grafik]}</b></button>${app.knopf()}<p class="leise">Der Spielstand wird automatisch in diesem Browser gespeichert.${app.text()}</p></div>${zurueckKnopf}`,
+    staende: s => `<div class="blatt staende"><h2>Spielstände</h2>${neuling ? '<p>Lade einen gespeicherten Stand oder öffne eine Spielstand-Datei.</p>' : `<form id="sichern"><label for="spieler">Dein Name</label><div><input id="spieler" maxlength="20" autocomplete="nickname" autocapitalize="words" enterkeyhint="done" value="${rein(eingabe || name)}"><button class="k h">Speichern</button></div></form>`}
+      <p class="notiz" role="status">${rein(notiz)}</p>${alleStaende().map(x => `<div class="stand"><div><b>${rein(x.name)}</b><small>${x.name === name ? 'Spielst du gerade' : x.text}</small></div>${x.name === name ? '' : `<button class="k h" data-akt="standlade:${x.key}" aria-label="${rein(x.name)} laden">Laden</button><button class="still" data-akt="standweg:${x.key}" aria-label="${rein(x.name)} löschen">Löschen</button>`}</div>`).join('')}
+      <div class="datei">${neuling ? '' : '<button class="k" data-akt="standdatei">Als Datei sichern</button>'}<button class="k" data-akt="standauf">Datei öffnen</button></div>
+      <p class="leise">${name ? 'Dein Spiel wird unter deinem Namen automatisch weiter gespeichert. ' : ''}Spielstände liegen nur in diesem Browser. Für ein anderes Gerät sicherst du eine Datei und öffnest sie dort.</p></div>${zurueckKnopf}`,
     hilfe: () => `<div class="blatt"><h2>So geht’s</h2><p>Drucke Teile, sammle sie ein und steck das Geld in neue Drucker, Filament und Forschung. Aufträge zahlen mehr als der normale Verkauf. Mit Team, Greifarmen und Förderstraße läuft die Werkstatt irgendwann von allein.</p>${STEUERUNG}</div>${zurueckKnopf}`,
   };
   function zeichneMenue() {
@@ -503,11 +509,11 @@
   }
   function oeffneMenue(seite = 'start') {
     if (!menue) {
-      if (umbau) umstellen(false); schliesse(); menue = seite; if (!offenSeit) speichere();
+      if (umbau) umstellen(false); schliesse(); menue = seite; notiz = eingabe = ''; if (!offenSeit) speichere();
       document.body.classList.add('im-menue'); $('menue').hidden = false; for (const e of MENUEAUS()) e.inert = true;
       Welt.menue(true); zeichneMenue(); $('menue').focus({ preventScroll: true }); return;
     }
-    menue = seite; $('menue').scrollTop = 0; zeichneMenue(); $('menue').focus({ preventScroll: true });
+    menue = seite; notiz = eingabe = ''; $('menue').scrollTop = 0; zeichneMenue(); $('menue').focus({ preventScroll: true });
   }
   const MENUEAUS = () => [$('welt'), document.querySelector('header'), $('links'), $('dock'), $('tafel')];
   function schliesseMenue() {
@@ -624,9 +630,13 @@
     else if (a === 'look') S.setzeLook(x, y);
     else if (a === 'umstellen') umstellen(!umbau);
     else if (a === 'menue') oeffneMenue(x);
+    else if (a === 'standlade') ladeStand(x);
+    else if (a === 'standweg') { const p = lies(decodeURIComponent(x)); if (p) frage('Spielstand löschen?', `${rein(p.name)}: ${stand2(p)}. Das lässt sich nicht rückgängig machen.`, [['Behalten'], ['Löschen', () => { localStorage.removeItem(STAND + p.name); notiz = `„${p.name}“ ist gelöscht.`; zeichneMenue(); }]]); }
+    else if (a === 'standdatei') sichereDatei();
+    else if (a === 'standauf') oeffneDatei();
     else if (a === 'weiter') schliesseMenue();
     else if (a === 'los') neustart(+x);
-    else if (a === 'neu') frage('Neues Spiel beginnen?', 'Dein jetziges Imperium wird gelöscht. Das lässt sich nicht rückgängig machen.<br><br><b>Gemütlich:</b> ohne Fristen und Strafen, alles wartet auf dich.<br><b>Hart:</b> mit Fristen, 60 % höhere Kosten, niedrigere Preise, mehr Fehldrucke. Wer drei Tage im Minus ist, geht pleite.', [['Neu, gemütlich', () => neustart(0)], ['Neu, hart', () => neustart(1)], ['Weiterspielen']]);
+    else if (a === 'neu') frage('Neues Spiel beginnen?', (name ? `„${rein(name)}“ bleibt unter Spielstände gespeichert.` : 'Dein jetziges Imperium wird gelöscht. Das lässt sich nicht rückgängig machen. Willst du es behalten, speichere es zuerst im Hauptmenü unter Spielstände.') + '<br><br><b>Gemütlich:</b> ohne Fristen und Strafen, alles wartet auf dich.<br><b>Hart:</b> mit Fristen, 60 % höhere Kosten, niedrigere Preise, mehr Fehldrucke. Wer drei Tage im Minus ist, geht pleite.', [['Neu, gemütlich', () => neustart(0)], ['Neu, hart', () => neustart(1)], ['Weiterspielen']]);
     zeichne(true); kopf(); zeichneMenue();
   }
   // Nach einer Auswahl zurück zum Drucker, dort sieht man gleich das Ergebnis
@@ -663,7 +673,7 @@
     if (!dlg.open) dlg.showModal();
     (function lauf(t) { if (aus || !dlg.open) return; const dt = Math.min(.05, Math.max(0, (t - los) / 1000)); los = t; x += r * dt * (.55 + .16 * runde) * (S.gemuetlich() ? .6 : 1); if (x > 1) { x = 1; r = -1; } if (x < 0) { x = 0; r = 1; } nadel.style.left = x * 100 + '%'; requestAnimationFrame(lauf); })(los);
   }
-  function neustart(hart) { S.neu(); S.stand().hart = hart ? 1 : 0; Welt.leereKunden(); tempo = 1; tutor = 0; zielKey = ''; neuling = false; offenSeit = 0; schliesse(); if (menue) schliesseMenue(); speichere(); kopf(); }
+  function neustart(hart) { speichere(); name = ''; S.neu(); S.stand().hart = hart ? 1 : 0; Welt.leereKunden(); tempo = 1; tutor = 0; zielKey = ''; neuling = false; offenSeit = 0; schliesse(); if (menue) schliesseMenue(); speichere(); kopf(); }
   function wisch(id, erster) {
     if (erster) { try { navigator.vibrate && navigator.vibrate(12); } catch {} if (tafel) schliesse(); hinweis('Jetzt über die Drucker streichen'); }
     bediene(id);
@@ -757,8 +767,55 @@
     }
     z.hidden = !p; if (p) z.style.transform = `translate(${Math.round(p.x)}px, ${Math.round(p.y)}px)`;
   }
-  const paket = () => { const s = S.stand(); s.zuletzt = offenSeit || Date.now(); return { spiel: s, ton, werk, musik, grafik, tutor }; };
-  function speichere() { if (neuling) return; try { localStorage.setItem(KEY, JSON.stringify(paket())); } catch {} }
+  const paket = () => { const s = S.stand(); s.zuletzt = offenSeit || Date.now(); return { spiel: s, ton, werk, musik, grafik, tutor, name }; };
+  // KEY hält immer das laufende Spiel. Mit Namen liegt es zusätzlich unter STAND + Name, dort bleibt es beim Wechseln stehen.
+  function speichere() { if (neuling) return false; try { const t = JSON.stringify(paket()); localStorage.setItem(KEY, t); if (name) localStorage.setItem(STAND + name, t); return true; } catch { return false; } }
+  const taugt = p => !!(p && p.spiel && p.spiel.v === 1 && Array.isArray(p.spiel.drucker) && p.spiel.drucker.length && p.spiel.drucker.every(d => d && S.DRUCKER[d.art] && S.PRODUKTE[d.produkt]) && S.ORTE[p.spiel.ort] && Number.isFinite(p.spiel.geld) && Number.isFinite(p.spiel.t));
+  function lies(n) { try { const p = JSON.parse(localStorage.getItem(STAND + n)); return taugt(p) ? { ...p, name: n } : null; } catch { return null; } }
+  const stand2 = p => `${S.ORTE[p.spiel.ort].n}, Tag&nbsp;${Math.floor(p.spiel.t / S.TAG) + 1}, ${eur(p.spiel.geld)}`;
+  function alleStaende() {
+    const l = []; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith(STAND)) { const p = lies(k.slice(STAND.length)); if (p) l.push({ name: p.name, key: encodeURIComponent(p.name), text: stand2(p) }); } } } catch {}
+    return l.sort((a, b) => (b.name === name) - (a.name === name) || a.name.localeCompare(b.name, 'de'));
+  }
+  const putze = n => String(n || '').replace(/[\p{C}<>"&:]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 20);
+  function sichereAls(roh) {
+    const n = putze(roh), fertig = () => { const alt = name; name = n; eingabe = ''; if (speichere()) notiz = `Gespeichert als „${n}“.`; else { name = alt; notiz = 'Speichern ging nicht. Der Browser lässt es nicht zu oder sein Speicher ist voll. Sichere dein Spiel als Datei.'; } zeichneMenue(); };
+    if (!n) { notiz = 'Gib einen Namen ein, dann kannst du speichern.'; zeichneMenue(); $('spieler').focus(); return; }
+    eingabe = n; const da = n !== name && lies(n);
+    if (da) frage('Name schon vergeben', `Unter „${rein(n)}“ liegt schon ein Spiel: ${stand2(da)}. Soll dein jetziges Spiel es ersetzen?`, [['Anderen Namen wählen'], ['Ersetzen', fertig]]); else fertig();
+  }
+  function uebernimm(p) {
+    S.lade(p.spiel); name = putze(p.name); tutor = p.tutor >= 0 && p.tutor < EINSTIEG.length ? p.tutor : -1;
+    Welt.leereKunden(); neuling = false; tempo = 1; zielKey = ''; gewaehlt = null; armWahl = null; platzWahl = null; gemerkt = {}; letztesPla = S.stand().lager.pla; ansicht = true;
+    offenSeit = p.spiel.zuletzt || Date.now(); schliesseMenue();
+  }
+  function ladeStand(x) {
+    const p = lies(decodeURIComponent(x)); if (!p) { notiz = 'Dieser Stand lässt sich nicht lesen.'; return zeichneMenue(); }
+    if (neuling || name) { speichere(); return uebernimm(p); }
+    frage('Erst dein Spiel speichern?', `Dein jetziges Spiel hat noch keinen Namen (${stand(S.stand())}). Wenn du „${rein(p.name)}“ lädst, geht es verloren.`, [['Erst speichern', () => { const f = $('spieler'); if (f) f.focus(); }], ['Trotzdem laden', () => uebernimm(p)]]);
+  }
+  function sichereDatei() {
+    const u = URL.createObjectURL(new Blob([JSON.stringify(paket())], { type: 'application/json' })), a = document.createElement('a');
+    a.href = u; a.download = `Druck-Imperium ${name || 'Spielstand'}.json`; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 9000);
+    notiz = 'Die Datei liegt bei deinen Downloads.'; zeichneMenue();
+  }
+  // Dateien können von anderen stammen: Texte aus dem Stand landen in der Anzeige, darum kommt nichts hinein, was wie HTML aussieht
+  const sauber = (w, tief = 0) => tief > 12 ? false : typeof w === 'string' ? !/[<>"&]/.test(w) : w && typeof w === 'object' ? Object.entries(w).every(([k, v]) => k !== '__proto__' && !/[<>"&]/.test(k) && sauber(v, tief + 1)) : true;
+  function oeffneDatei() {
+    const f = document.createElement('input'); f.type = 'file'; f.accept = '.json,application/json';
+    f.onchange = async () => {
+      let p = null; try { if (f.files[0].size < 5e6) p = JSON.parse(await f.files[0].text()); } catch {}
+      if (!taugt(p) || !sauber(p)) notiz = 'Das ist keine Spielstand-Datei von Druck-Imperium.';
+      else {
+        const wunsch = putze(p.name) || 'Spielstand'; let n = wunsch, i = 2; while (localStorage.getItem(STAND + n) != null) n = `${wunsch.slice(0, 16)} ${i++}`;
+        try { localStorage.setItem(STAND + n, JSON.stringify({ ...p, name: n })); notiz = `„${n}“ ist da. Tippe auf Laden.`; } catch { notiz = 'Der Speicher des Browsers ist voll. Lösche einen alten Stand.'; }
+      }
+      zeichneMenue();
+    };
+    f.click();
+  }
+  document.addEventListener('submit', e => { if (e.target.id === 'sichern') { e.preventDefault(); sichereAls($('spieler').value); } });
+  document.addEventListener('input', e => { if (e.target.id === 'spieler') e.target.setAttribute('value', e.target.value); });
   function hole() { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } }
   function zurueck(sek) {
     const b = S.offline(sek);
@@ -772,7 +829,7 @@
   let ansicht = false;
   function start(d) {
     const p = d && d.spiel ? d : hole();
-    if (p && p.spiel && p.spiel.v === 1) { S.lade(p.spiel); ton = p.ton !== false; werk = p.werk == null ? ton : p.werk; musik = p.musik == null ? ton : p.musik; if (GRAFIK[p.grafik]) grafik = p.grafik; if (p.tutor >= 0 && p.tutor < EINSTIEG.length) tutor = p.tutor; } else { S.neu(); tutor = 0; neuling = true; }
+    if (p && p.spiel && p.spiel.v === 1) { S.lade(p.spiel); ton = p.ton !== false; werk = p.werk == null ? ton : p.werk; musik = p.musik == null ? ton : p.musik; if (GRAFIK[p.grafik]) grafik = p.grafik; if (p.tutor >= 0 && p.tutor < EINSTIEG.length) tutor = p.tutor; name = putze(p.name); } else { S.neu(); tutor = 0; neuling = true; }
     letztesPla = S.stand().lager.pla;
     let warHoch = null;
     const groesse = () => { Welt.masse(innerWidth, innerHeight); platz(); const h = innerHeight > innerWidth; if (h !== warHoch) { warHoch = h; ansicht = true; } };

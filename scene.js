@@ -942,7 +942,7 @@
     // Team
     const wer = new Set();
     s.team.forEach((w, i) => {
-      let k = team.get(w.id); if (!k) team.set(w.id, k = baueMensch(w)); wer.add(w.id);
+      let k = team.get(w.id); if (k && k.art !== w.art) { sz.remove(k.g); k = null; } if (!k) { team.set(w.id, k = baueMensch(w)); k.art = w.art; } wer.add(w.id);
       const geht = w.weg.length > 0, v = (i % 3 - 1) * .18; k.g.position.set(w.x + v + (w.art === 'buero' ? .35 : 0), .02 + (geht ? Math.abs(Math.sin(uhr * 11)) * .04 : 0), w.z + (geht ? v : 0) - (w.art === 'buero' ? .9 : 0));
       let da2 = (w.dir || 0) - k.g.rotation.y; da2 = Math.atan2(Math.sin(da2), Math.cos(da2)); k.g.rotation.y += da2 * Math.min(1, dt * 12);
       const b = geht && laeuft ? Math.sin(uhr * 11 + i) * .7 : 0; k.l.rotation.x = b; k.r.rotation.x = -b; k.p.visible = w.art !== 'pack' || Object.keys(w.last).length > 0;
