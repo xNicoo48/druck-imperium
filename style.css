@@ -367,3 +367,6 @@ body { touch-action: manipulation; -webkit-tap-highlight-color: transparent; ove
 .bedarf { display: grid; gap: 6px; margin: 10px 0 4px; } .bedarf span { display: grid; grid-template-columns: 40px 1fr auto; align-items: center; gap: 8px; padding: 2px 12px 2px 4px; border-radius: 12px; background: #fff; } .bedarf img { width: 40px; height: 40px; } .bedarf b { font-size: 15px; } .bedarf small { font-size: 14px; color: var(--leise); } .bedarf .fertig small { color: var(--gut); font-weight: 700; }
 @media (max-height: 500px) { #tafel .zeile { margin: 0 10px 8px; } .spaeter img { width: 52px; height: 52px; } }
 .rezept button:last-child:nth-child(odd) { grid-column: 1 / -1; }
+/* Ruhige Listen: Zahlen gleich breit, Knöpfe und Bühne ändern ihre Größe nicht mit dem Wert */
+#tafel { font-variant-numeric: tabular-nums; } .zeile.spule .k { min-width: 84px; } #tafel .zeile > .k, #tafel .zeile > b.plus { min-width: 106px; text-align: center; justify-self: end; } #tafel .zeile.teil .knoepfe .k { flex: 1 1 0; } .zeile.spule p { white-space: nowrap; } .vorrat-buehne { min-height: 150px; }
+#tafel .zeile.teil p { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } #tafel .zeile.teil .k { white-space: nowrap; padding: 6px 8px; }
