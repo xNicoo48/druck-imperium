@@ -47,6 +47,7 @@ for (let l = 0; l < laeufe; l++) {
     if (s.ort && !s.team.some(w => w.art === 'buero')) S.stelleEin('buero');
     if (s.drucker.length > 2 && s.arme.length < 1 + s.ort && S.armPreis() < s.geld * .3 && S.plaetze() > s.drucker.length + s.arme.length) S.kaufeArm();
     for (const g of s.arme) { if (S.armStufenPreis(g) && S.armStufenPreis(g) < s.geld * .1) S.verbessereArm(g.id); if (!S.nachbarn(g).length && i % 60 === 0) S.versetzeArm(g.id, i % 120 ? 1 : -1, 0); }
+    if (s.ort && S.packmPreis() && S.packmPreis() < s.geld * .2) S.kaufePackm(); if (S.roboPreis() < s.geld * .2) S.kaufeRobo();
     const packer = s.team.filter(w => w.art === 'pack').length, tech = s.team.length - packer;
     if (packer < s.drucker.length / 4 && s.drucker.length > 2) S.stelleEin('pack');
     if (tech < s.drucker.length / 14 && s.drucker.length > 5) S.stelleEin('tech');

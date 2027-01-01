@@ -145,6 +145,9 @@
     { id: 'fluss',   n: 'High-Flow-Düsen',  preis: 1200, mal: 3.4, max: 4, info: 'Schnelle Profile machen ein Viertel weniger zusätzliche Fehldrucke.' },
     { id: 'strasse', n: 'Förderstraße',     preis: 60000,   ruf: 70,  info: 'Bänder hinter jeder Reihe bis zum Versand. Packer legen Teile direkt am Drucker aufs Band und laufen nicht mehr zum Versand. Teile vom Band bringen 12 % mehr.', bild: 'strasse' },
     { id: 'greif',   n: 'Greifarm',         preis: 9000,    ruf: 30,  info: 'Schaltet Roboterarm und Förderband frei. Sie räumen Nachbardrucker von selbst leer.', bild: 'greifarm' },
+    { id: 'packm',   n: 'Verpackungsmaschine', preis: 15000, ruf: 36,  info: 'Schaltet eine Maschine für den Versandtisch frei. Sie packt ein, was deine Helfer bringen.', bild: 'packm' },
+    { id: 'robo',    n: 'Fahrende Roboter', preis: 38000,   ruf: 50,  info: 'Schaltet kleine Roboter frei. Sie holen Teile an den Druckern ab und laden sich selbst auf.', bild: 'robo' },
+    { id: 'schlange', n: 'Druckplan',       preis: 400,  mal: 50,  max: 3, info: 'Plane je Drucker, was er nacheinander druckt: 3 Drucke, ab Stufe 2 sechs. Ab Stufe 3 plant dein Disponent normale Aufträge selbst ein.' },
     { id: 'slicer',  n: 'Besserer Slicer',  preis: 350,  mal: 2.8, max: 8, info: 'Alle Drucker arbeiten 8 % schneller.' },
     { id: 'puffer',  n: 'Größere Ablage',   preis: 300,  mal: 3.5, max: 4, info: 'Jeder Drucker sammelt 4 Teile mehr, bevor er wartet.' },
     { id: 'kalib',   n: 'Autokalibrierung', preis: 450,  mal: 3.2, max: 5, info: 'Ein Viertel weniger Fehldrucke.' },
@@ -164,6 +167,9 @@
     schliff: { n: 'Feinschliff',       info: 'Alle Teile verkaufen sich 1 % teurer. Endlos ausbaubar.' },
   }, PROJEKTSPLITTER = 2;
   const ARM = { n: 'Greifarm', preis: 1600, strom: 8, max: 3, nachbar: .1, hin: 2.25, her: 3.05, heim: 2.3, band: 7.2, info: 'Leert die Drucker links und rechts daneben und schickt die Teile übers Förderband in den Versand.' };
+  // Roboter brauchen keinen Arbeitsplatz und keinen Lohn, nur Strom. Alle paar Fahrten müssen sie laden.
+  const ROBO = { preis: 7000, mal: 2.2, strom: 14, traegt: 12, tempo: 2.4, weit: 70, max: [1, 2, 4, 6] };
+  const PACKM = { preis: [6000, 70000, 1400000], je: .04 };
   const TEAM = {
     pack: { n: 'Packer',    preis: 700, mal: 1.7, lohn: 45, info: 'Holt fertige Teile ab und bringt sie zum Versand.' },
     tech: { n: 'Techniker', preis: 900, mal: 1.7,  lohn: 70, info: 'Behebt Fehldrucke.' },
@@ -426,7 +432,7 @@
     s = {
       v: 1, geld: 320, ruf: 0, t: 0, ort: 0, naechsteId: 2, ziel: 0, filialen: 0, gewonnen: false,
       f: {}, lager: jeStoff(m => m === 'pla' ? 2 : 0), kurs: jeStoff(() => 1),
-      nachfrage: {}, trend: null, drucker: [neuerDrucker('mini', 4, 1)], team: [], angebote: [], auftraege: [], bisAngebot: 25,
+      nachfrage: {}, trend: null, drucker: [neuerDrucker('mini', 4, 1)], team: [], bots: [], packm: 0, angebote: [], auftraege: [], bisAngebot: 25,
       stat: { teile: 0, umsatz: 0, auftraege: 0, fehl: 0 }, kasse: [], zuletzt: Date.now(),
       tipps: {},   // schon gezeigte Tipps
       leben: { teile: 0, auftraege: 0, gross: 0, umsatz: 0, hand: 0, fix: 0, drohnen: 0, aufgaben: 0, silber: 0, gold: 0, fein: 0, vollgas: 0, umbau: 0, arm: 0, bunt: 0, recycelt: 0, wartung: 0, endlos: 0, wochen: 0, vertraege: 0, strasse: 0, ereignisse: 0, treu: 0, gekauft: 0, wunsch: 0, projekte: 0 }, arme: [],
@@ -442,7 +448,7 @@
     return s;
   };
   function neuerDrucker(art, platz, id) {
-    return { id, art, platz, produkt: Object.keys(PRODUKTE).find(p => PRODUKTE[p].tech === DRUCKER[art].tech), fort: 0, laeuft: false, fehl: false, fehlBei: 0, leer: false, aus: 0, st: 1, fil: DRUCKER[art].tech === 'pla' ? 'pla' : null, profil: 1, gh: 0, hz: 0, dh: 0, ...EINZEL };
+    return { id, art, platz, produkt: Object.keys(PRODUKTE).find(p => PRODUKTE[p].tech === DRUCKER[art].tech), fort: 0, laeuft: false, fehl: false, fehlBei: 0, leer: false, aus: 0, plan: [], jetzt: null, basis: null, st: 1, fil: DRUCKER[art].tech === 'pla' ? 'pla' : null, profil: 1, gh: 0, hz: 0, dh: 0, ...EINZEL };
   }
   const EINZEL = { farbe: '', zust: 1, inf: 1, stu: 0, bunt: 0, dt: 0, mm: 1 };
   S.lade = d => {
@@ -454,7 +460,7 @@
     const altF = s.farben || {}; s.drucker.forEach(x => { if (x.farbe == null) x.farbe = altF[x.produkt] || ''; });
     const neuF = {}; for (const k in s.fertig) { const t = k.split(':'); if (t.length < 5) { while (t.length < 4) t.push(''); t.push(altF[t[0]] || ''); } neuF[t.join(':')] = (neuF[t.join(':')] || 0) + s.fertig[k]; } s.fertig = neuF; s.farben = {};
     s.drucker.forEach(x => { for (const k in EINZEL) if (x[k] == null) x[k] = EINZEL[k]; });
-    s.team.forEach(w => { w.ziel = null; w.weg = []; if (!w.name) person(w); });
+    s.team.forEach(w => { w.ziel = null; w.weg = []; if (!w.name) person(w); }); s.bots.forEach(w => { w.ziel = null; w.weg = []; }); s.drucker.forEach(x => { x.plan = x.plan || []; });
     return s;
   };
   S.stand = () => s;
@@ -581,7 +587,7 @@
   S.teamPreis = a => Math.round(TEAM[a].preis * Math.pow(TEAM[a].mal, s.team.filter(w => w.art === a).length) / 10) * 10;
   S.lohn = a => TEAM[a].lohn * [1, 1.6, 4, 12][s.ort];
   S.tageskosten = () => {
-    const strom = s.drucker.reduce((a, d) => a + S.strom(d), s.arme.length * ARM.strom) * (1 - .15 * tf('strom')), lohn = s.team.reduce((a, w) => a + S.lohn(w.art) * (hat(w, 'sparsam') ? .5 : 1), 0);
+    const strom = s.drucker.reduce((a, d) => a + S.strom(d), s.arme.length * ARM.strom + s.bots.length * ROBO.strom) * (1 - .15 * tf('strom')), lohn = s.team.reduce((a, w) => a + S.lohn(w.art) * (hat(w, 'sparsam') ? .5 : 1), 0);
     const h = s.hart ? 1.6 : 1, miete = ORTE[s.ort].miete * h;
     return { miete, strom: strom * h, lohn: lohn * h, summe: miete + (strom + lohn) * h };
   };
@@ -812,8 +818,69 @@
     for (let i = 0; i < k; i++) s.strecke.push({ was, n: Math.floor(n / k) + (i < n % k ? 1 : 0), z: zb, rest: rest + i * .5 / BANDV, karton: i ? 1 : 0 });
   }
   S.bandPunkt = t => { const b = S.bahnen(), w = t.rest * BANDV, a = b.ende - b.x, c = b.zL - t.z; return w < a ? [b.ende - w, b.zL] : w < a + c ? [b.x, b.zL - (w - a)] : [b.x - (w - a - c), t.z]; };
-  const vomBand = t => { s.leben.strasse += t.n; ablegen(t.was, t.n, { x: S.bahnen().ende, z: S.bahnen().zL }, 1.12); };
-  const liefereArm = (g, was, n) => { const p = S.platzPos(g.platz); s.leben.arm += n; g.teile += n; if (lv('strasse')) aufsBand(was, n, p.x - 1, p.z + BANDZ); else ablegen(was, n, { x: p.x + 1, z: p.z + .95 }); };
+  // Die Verpackungsmaschine zählt nur für Teile, die Helfer bringen, nicht beim Einsammeln von Hand
+  S.packTakt = 0;
+  const verpackt = m => { S.packTakt++; return m * (1 + PACKM.je * s.packm); };
+  const vomBand = t => { s.leben.strasse += t.n; ablegen(t.was, t.n, { x: S.bahnen().ende, z: S.bahnen().zL }, verpackt(1.12)); };
+  S.packmPreis = () => PACKM.preis[s.packm] || 0;
+  S.kaufePackm = () => {
+    if (!lv('packm')) return 'Die Verpackungsmaschine musst du erst erforschen.'; if (s.packm >= 3) return 'Die Maschine ist voll ausgebaut.';
+    const p = S.packmPreis(), g = kostet(p); if (g !== true) return g;
+    s.geld -= p; s.packm++; melde('packm', { st: s.packm }); return true;
+  };
+  S.roboMax = () => ROBO.max[s.ort];
+  S.roboPreis = () => Math.round(ROBO.preis * Math.pow(ROBO.mal, s.bots.length) / 100) * 100;
+  // Ladeplätze hinten links an der Wand
+  S.ladePlatz = i => { const r = S.raum(); return { x: r.x0 + 1.6 + i * .85, z: r.z0 + .55 }; };
+  S.kaufeRobo = () => {
+    if (!lv('robo')) return 'Die Roboter musst du erst erforschen.'; if (s.bots.length >= S.roboMax()) return 'Hier ist kein Ladeplatz mehr frei. Am nächsten Standort gibt es mehr.';
+    const p = S.roboPreis(), g = kostet(p); if (g !== true) return g;
+    const l = S.ladePlatz(s.bots.length); s.geld -= p; s.bots.push({ id: s.naechsteId++, art: 'robo', x: l.x, z: l.z, dir: 0, weg: [], ziel: null, last: {}, t: 0, akku: 1, teile: 0 }); melde('robo', { n: s.bots.length }); return true;
+  };
+
+  // ---- Druckplan: je Drucker eine Liste { p, m, f, n, a }. Gewechselt wird erst, wenn die Ablage leer ist.
+  // jetzt ist der laufende Posten, basis das, was der Drucker ohne Plan druckt
+  S.planMax = () => [0, 3, 6, 6][lv('schlange')];
+  const planTot = j => j.n <= 0 || (j.a && !s.auftraege.some(a => a.id === j.a && a.da < a.n));
+  S.planWartet = d => !!d.aus && !d.laeuft && (d.jetzt ? planTot(d.jetzt) : !!(d.plan && d.plan.length));
+  const stelleAuf = (d, j) => { if (S.setzeProdukt(d.id, j.p) !== true) return false; if (d.fil && j.m && S.setzeFilament(d.id, j.m) !== true) return false; if (d.fil && j.f) d.bunt = 0; S.setzeFarbe(d.id, j.f || ''); return true; };
+  // Von Hand etwas anderes eingestellt: das gilt, der laufende Posten ist damit weg
+  const planPasst = d => d.produkt === d.jetzt.p && (!d.jetzt.m || d.fil === d.jetzt.m) && d.farbe === (d.jetzt.f || '');
+  function planWeiter(d) {
+    if (d.jetzt && !planPasst(d)) { d.jetzt = null; d.basis = null; }
+    if (d.jetzt ? !planTot(d.jetzt) : !d.plan.length) return false;
+    if (d.aus) return true;
+    d.jetzt = null;
+    while (d.plan.length) {
+      const j = d.plan.shift(); if (planTot(j)) continue;
+      const vor = d.basis || { p: d.produkt, m: d.fil, f: d.farbe, bunt: d.bunt };
+      if (stelleAuf(d, j)) { d.basis = vor; d.jetzt = j; return false; }
+      stelleAuf(d, vor);
+    }
+    if (d.basis) { const b = d.basis; d.basis = null; stelleAuf(d, b); d.bunt = b.bunt || 0; melde('planFertig', { d }); }
+    return false;
+  }
+  S.plane = (id, j) => {
+    const d = s.drucker.find(d => d.id === id); if (!d) return 'Den Drucker gibt es nicht mehr.';
+    if (!lv('schlange')) return 'Den Druckplan musst du erst erforschen.';
+    if (d.plan.length >= S.planMax()) return 'Der Plan für diesen Drucker ist voll.';
+    const k = S.kannProdukt(d, j.p); if (k !== true) return k;
+    if (j.m) { const q = S.kannFilament(d, j.m); if (q !== true) return q; }
+    d.plan.push({ p: j.p, m: j.m || null, f: j.f || '', n: klemm(Math.round(j.n) || 1, 1, 9999), a: j.a || null }); return true;
+  };
+  S.planWeg = (id, i) => { const d = s.drucker.find(d => d.id === id); if (!d) return false; if (i < 0) { if (d.jetzt) d.jetzt.n = 0; } else d.plan.splice(i, 1); return true; };
+  S.planVor = (id, i) => { const d = s.drucker.find(d => d.id === id); if (!d || !d.plan[i] || i < 1) return false; d.plan.splice(i - 1, 0, d.plan.splice(i, 1)[0]); return true; };
+  S.geplantBei = a => s.drucker.find(d => (d.jetzt && d.jetzt.a === a.id && !planTot(d.jetzt)) || d.plan.some(j => j.a === a.id));
+  // Der Drucker, der einen Auftrag am schnellsten fertig hätte
+  const planLast = d => [...(d.jetzt ? [d.jetzt] : []), ...d.plan].reduce((t, j) => t + Math.max(0, j.n) * PRODUKTE[j.p].zeit, 0) / S.tempo(d);
+  S.planbar = a => a.wunsch || a.endlos ? [] : s.drucker.filter(d => S.kannProdukt(d, a.p) === true && (!a.m || S.kannFilament(d, a.m) === true) && d.plan.length < S.planMax()).sort((x, y) => planLast(x) + a.n * PRODUKTE[a.p].zeit / S.tempo(x) - planLast(y) - a.n * PRODUKTE[a.p].zeit / S.tempo(y));
+  S.planeAuftrag = (aid, id) => {
+    const a = s.auftraege.find(a => a.id === aid); if (!a) return 'Diesen Auftrag gibt es nicht mehr.';
+    if (!lv('schlange')) return 'Den Druckplan musst du erst erforschen.'; if (S.geplantBei(a)) return 'Der Auftrag ist schon eingeplant.';
+    const l = S.planbar(a), d = id ? l.find(d => d.id === id) : l[0]; if (!d) return 'Gerade hat kein passender Drucker Platz im Plan.';
+    const r = S.plane(d.id, { p: a.p, m: a.m, f: a.f, n: a.n - a.da, a: a.id }); if (r === true) melde('geplant', { a, d }); return r;
+  };
+  const liefereArm = (g, was, n) => { const p = S.platzPos(g.platz); s.leben.arm += n; g.teile += n; if (lv('strasse')) aufsBand(was, n, p.x - 1, p.z + BANDZ); else ablegen(was, n, { x: p.x + 1, z: p.z + .95 }, verpackt(1)); };
   function greife(g, dt) {
     for (const b of g.band) b.rest -= dt;
     while (g.band.length && g.band[0].rest <= 0) { const b = g.band.shift(); liefereArm(g, b.was, b.n); }
@@ -1184,7 +1251,7 @@
     // Reihe und Spalte bleiben gleich, damit Greifarme ihre Nachbarn behalten
     const spAlt = ORTE[s.ort - 1].sp; for (const x of [...s.drucker, ...s.arme]) x.platz = Math.floor(x.platz / spAlt) * o.sp + x.platz % spAlt;
     const r = S.raum();
-    s.team.forEach((w, i) => { w.x = r.dock.x; w.z = r.dock.z - i * .5; w.weg = []; w.ziel = null; });
+    s.team.forEach((w, i) => { w.x = r.dock.x; w.z = r.dock.z - i * .5; w.weg = []; w.ziel = null; }); s.bots.forEach((b, i) => { const l = S.ladePlatz(i); Object.assign(b, { x: l.x, z: l.z, weg: [], ziel: null }); });
     melde('umzug', {});
     return true;
   };
@@ -1229,7 +1296,8 @@
     if (m) { a.m = m; a.ruf += 1 + s.ort; }
     if (s.stat.auftraege && Math.random() < .4) { a.f = wahl(Object.keys(FARBEN)); a.lohn = Math.round(a.lohn * 1.25 / 5) * 5; a.ruf++; }
     a.ruf = Math.round(a.ruf * (1 + bonus('ruf') + .2 * pat('ruf') + .1 * tf('karte')));
-    if (s.ort && Math.random() < .16) { a.gross = true; a.n = Math.round(a.n * 2.2); a.lohn = Math.round(a.lohn * 2.9 / 5) * 5; a.ruf *= 3; a.frist = Math.round(a.frist * 1.9 / 10) * 10; }
+    // Großaufträge lohnen sich über die Menge. Je Teil zahlen sie etwas weniger als normale.
+    if (s.ort && Math.random() < .16) { a.gross = true; a.n = Math.round(a.n * 2.2); a.lohn = Math.round(a.lohn * 2 / 5) * 5; a.ruf = Math.round(a.ruf * 1.8); a.frist = Math.round(a.frist * 1.9 / 10) * 10; }
     a.lohn = Math.round(a.lohn * (1 + .02 * S.gemuet()) / 5) * 5;
     if (treu) a.lohn = Math.round(a.lohn * (1 + .05 * treu) / 5) * 5;
     if (s.team.some(w => w.art === 'buero' && hat(w, 'charme'))) a.ruf = Math.round(a.ruf * 1.1);
@@ -1290,7 +1358,7 @@
   }
   const traegt = w => Object.values(w.last).reduce((a, b) => a + b, 0);
   function liefere(w) {
-    for (const p in w.last) if (lv('strasse')) aufsBand(p, w.last[p], w.x, w.z + BANDZ - GEHZ()); else ablegen(p, w.last[p], S.raum().dock);
+    for (const p in w.last) if (lv('strasse')) aufsBand(p, w.last[p], w.x, w.z + BANDZ - GEHZ()); else ablegen(p, w.last[p], S.raum().dock, verpackt(1));
     w.last = {};
   }
   function arbeite(w, dt) {
@@ -1305,7 +1373,7 @@
     }
     if (w.t > 0) { w.t -= dt; return; }
     const d = w.ziel && s.drucker.find(d => d.id === w.ziel);
-    const vergeben = new Set(s.team.map(x => x !== w && x.ziel).filter(Boolean));
+    const vergeben = new Set([...s.team, ...s.bots].map(x => x !== w && x.ziel).filter(Boolean));
     if (w.art === 'pack') {
       const max = 10 + 8 * lv('wagen') + (hat(w, 'stark') ? 8 : 0);
       if (w.ziel === 'dock') { lerne(w, 1 + traegt(w) / 10); liefere(w); w.ziel = null; w.t = .3; return; }
@@ -1323,6 +1391,10 @@
       w.t = 2;
       const a = S.normale().length < 3 && s.angebote.filter(a => !a.wunsch && S.druckenFuer(a)).sort((a, b) => b.ruf - a.ruf)[0];
       if (a) { S.nimmAn(a.id); lerne(w, 12); melde('disponent', { a }); }
+      else if (lv('schlange') > 2) {   // plant ein, was noch keiner druckt. Groß- und Wunschaufträge bleiben dir.
+        const neu = a => !a.gross && !a.wunsch && !a.endlos && !S.druckenFuer(a) && S.planbar(a).some(d => !d.plan.length), da = S.normale().find(a => neu(a) && !S.geplantBei(a)), b = !da && S.normale().length < 3 && s.angebote.filter(neu).sort((a, b) => b.ruf - a.ruf)[0];
+        if (b) { S.nimmAn(b.id); lerne(w, 12); melde('disponent', { a: b }); } if (da || b) S.planeAuftrag((da || b).id);
+      }
     } else {
       if (d) {
         if (d.fehl && !w.schraubt) { w.schraubt = true; w.t = 2; w.dir = Math.PI; return; }
@@ -1336,6 +1408,30 @@
     }
   }
   function zu(w, d) { const p = S.platzPos(d.platz); w.ziel = d.id; geh(w, p.x, p.z + GEHZ()); }
+  // ---- Roboter: holen ab wie Packer, fahren zum Laden aber links herum an die Wand
+  function rolle(b, i, dt) {
+    const l = S.ladePlatz(i), links = S.raum().x0 + 1, daheim = Math.abs(b.z - l.z) < .05 && Math.abs(b.x - l.x) < .05;
+    if (b.weg.length) {
+      const [x, z] = b.weg[0], dx = x - b.x, dz = z - b.z, w = Math.hypot(dx, dz), eng = s.team.some(t => Math.hypot(t.x - b.x, t.z - b.z) < .75), v = Math.min(w, dt * ROBO.tempo * (eng ? .5 : 1));   // neben Leuten fährt er langsam
+      if (w) { b.x += dx / w * v; b.z += dz / w * v; b.dir = Math.atan2(dx, dz); } b.akku = Math.max(0, b.akku - v / ROBO.weit); if (w - v < 1e-4) b.weg.shift(); return;
+    }
+    if (b.t > 0) { b.t -= dt; return; }
+    const voll = traegt(b), fahre = (x, z) => { if (b.z < l.z + .3) b.weg = [[links, b.z], [links, z], [x, z]]; else geh(b, x, z); };
+    if (b.ziel === 'dock') { b.teile += voll; liefere(b); b.ziel = null; b.t = .4; return; }
+    if (b.ziel === 'laden') { b.dir = 0; b.akku = Math.min(1, b.akku + dt / 14); if (b.akku < .95) return; b.ziel = null; }
+    const d = b.ziel && s.drucker.find(d => d.id === b.ziel);
+    if (d) {
+      const n = Math.min(d.aus, ROBO.traegt - voll); if (n > 0) { d.aus -= n; b.last[stapel(d)] = (b.last[stapel(d)] || 0) + n; b.t = .6; }
+      if (lv('strasse') && traegt(b)) { b.teile += traegt(b); liefere(b); } b.ziel = null; return;
+    }
+    b.ziel = null;
+    const vergeben = new Set([...s.team, ...s.bots].map(x => x !== b && x.ziel).filter(Boolean)), fern = d => { const p = S.platzPos(d.platz); return .15 * (Math.abs(p.x - b.x) + Math.abs(p.z - b.z)); };
+    const k = b.akku > .15 && voll < ROBO.traegt && s.drucker.filter(d => d.aus && !vergeben.has(d.id) && (d.aus >= S.ablage() || S.planWartet(d) || !S.armVon(d))).sort((x, y) => y.aus - fern(y) - x.aus + fern(x))[0];
+    if (k) { const p = S.platzPos(k.platz); b.ziel = k.id; fahre(p.x, p.z + GEHZ()); return; }
+    if (voll) { const o = S.raum().dock; b.ziel = 'dock'; if (!lv('strasse')) fahre(o.x, o.z); return; }
+    if (daheim) { if (b.akku < .95) b.ziel = 'laden'; else b.dir = 0; return; }
+    b.ziel = 'laden'; b.weg = [[links, b.z], [links, l.z], [l.x, l.z]];
+  }
   // Mit Band lohnt es sich, erst die eigene Reihe abzulaufen
   const weit = (w, d) => { if (!lv('strasse')) return 0; const p = S.platzPos(d.platz), g = GASSE(); return .25 * (Math.abs(w.z - p.z - GEHZ()) > .4 ? w.x - g + Math.abs(w.z - p.z) + p.x - g : Math.abs(w.x - p.x)); };
 
@@ -1350,26 +1446,26 @@
     if (s.still > 0) s.still -= dt;
     for (const d of s.still > 0 ? [] : s.drucker) {
       if (d.fehl || d.id === wartet) continue;
-      const p = PRODUKTE[d.produkt];
       if (!d.laeuft) {
         d.leer = false;
-        if (d.aus >= ablage) continue;
+        if (d.plan.length || d.jetzt) { if (planWeiter(d)) continue; } if (d.aus >= ablage) continue;
         const m = S.stoff(d); const kg = S.kg(d); if (s.lager[m] < kg) { d.leer = true; continue; }
-        d.je = Math.min(DRUCKER[d.art].platte, Math.floor(s.lager[m] / kg + 1e-9));
+        d.je = Math.min(DRUCKER[d.art].platte, Math.floor(s.lager[m] / kg + 1e-9), d.jetzt ? Math.max(1, d.jetzt.n) : 1e9);
         s.lager[m] = Math.max(0, s.lager[m] - kg * d.je);
         d.laeuft = true; d.fort = 0;
         d.fehlBei = s.stat.teile >= 12 && Math.random() < S.fehler(d) ? rnd(.25, .8) : 0;
       }
-      d.fort += dt * S.tempo(d) / p.zeit / (d.je || 1);
+      d.fort += dt * S.tempo(d) / PRODUKTE[d.produkt].zeit / (d.je || 1);
       d.zust = Math.max(0, d.zust - dt / 1100 * [.8, 1, 1.3, 2][d.profil] * (s.hart ? 1.4 : .6) * (1 - .25 * lv('wartung')) * (d.fil && FILAMENTE[d.fil].hart && !S.gehaertet(d) ? 2 : 1));
       if (d.fehlBei && d.fort >= d.fehlBei) { d.fehl = true; d.grund = ursache(d); s.stat.fehl++; melde('fehldruck', { d }); }
-      else if (d.fort >= 1) { d.fort = 1; d.laeuft = false; d.aus += d.je || 1; const r = S.routine(d); d.teile = (d.teile || 0) + (d.je || 1); melde('fertig', { d }); if (S.routine(d) > r) melde('routine', { d, r: r + 1 }); }
+      else if (d.fort >= 1) { d.fort = 1; d.laeuft = false; d.aus += d.je || 1; if (d.jetzt && planPasst(d)) d.jetzt.n -= d.je || 1; const r = S.routine(d); d.teile = (d.teile || 0) + (d.je || 1); melde('fertig', { d }); if (S.routine(d) > r) melde('routine', { d, r: r + 1 }); }
     }
     for (const g of s.arme) greife(g, dt);
     for (const t of s.strecke) t.rest -= dt;
     if (S.zumLager.length) { for (const t of S.zumLager) t.rest -= dt; S.zumLager = S.zumLager.filter(t => t.rest > 0); }
     if (s.strecke.length && s.strecke.some(t => t.rest <= 0)) { const l = s.strecke.filter(t => t.rest <= 0); s.strecke = s.strecke.filter(t => t.rest > 0); l.forEach(vomBand); }
     if (s.teamPause > 0) s.teamPause -= dt; else for (const w of s.team) arbeite(w, dt);
+    s.bots.forEach((b, i) => rolle(b, i, dt));
     if (s.feuchtZeit > 0) s.feuchtZeit -= dt;
     if (s.kampf && (s.kampf.rest -= dt) <= 0) s.kampf = null;
     if (s.ereignis) { if (s.hart && (s.ereignis.rest -= dt) <= 0) S.entscheide(EREIGNISSE[s.ereignis.id].wahl.length - 1); }
@@ -1440,12 +1536,12 @@
   // Gutschrift für die Zeit, in der das Spiel zu war: anfangs höchstens zwei Stunden und 40 % des Tempos
   S.offline = sek => {
     sek = Math.min(7200 * (1 + pat('offline')), sek);
-    if (sek < 60 || !(s.team.length + s.arme.length)) return 0;
-    let b = Math.max(0, S.proMinute() / 60 - S.tageskosten().summe / TAG) * sek * (.4 + .12 * pat('offline') + Math.min(.2, .05 * s.arme.length));
+    if (sek < 60 || !(s.team.length + s.arme.length + s.bots.length)) return 0;
+    let b = Math.max(0, S.proMinute() / 60 - S.tageskosten().summe / TAG) * sek * (.4 + .12 * pat('offline') + Math.min(.2, .05 * (s.arme.length + s.bots.length)));
     sek *= RUHE; b *= RUHE; s.geld += b; S.bericht = { sek: sek / RUHE, geld: b, teile: Math.round(s.drucker.reduce((a, d) => a + S.tempo(d) / PRODUKTE[d.produkt].zeit, 0) * sek * .4), team: s.team.length, arme: s.arme.length, kosten: S.tageskosten().summe / TAG * sek }; return b;
   };
 
-  Object.assign(S, { RUHE, TECH, STOFF, FILAMENTE, BAURAUM, PROFILE, UMBAU, GRUND, PRODUKTE, DRUCKER, ORTE, FORSCHUNG, TUEFTEL, PROJEKTSPLITTER, ARM, EINZEL, LOOK, STAMM, PROJEKTE, ANLASS, TREUE, RIVALEN, TALENTE, STUFEN, EREIGNISSE, INFILL, PREISE, EINST, WOCHE, TEAM, FILIALEN, ZIELE, ZIMMER, GEMUET, DEKO, BOOSTER, PATENTE, MEISTER, ROUTINE, ERFOLGE, FARBEN, PROBE, SERIE, FIGUREN, SELTEN, STERNE, MESSE, TAG, proFiliale: filialProS });
+  Object.assign(S, { RUHE, TECH, STOFF, FILAMENTE, BAURAUM, PROFILE, UMBAU, GRUND, PRODUKTE, DRUCKER, ORTE, FORSCHUNG, TUEFTEL, PROJEKTSPLITTER, ARM, EINZEL, ROBO, PACKM, LOOK, STAMM, PROJEKTE, ANLASS, TREUE, RIVALEN, TALENTE, STUFEN, EREIGNISSE, INFILL, PREISE, EINST, WOCHE, TEAM, FILIALEN, ZIELE, ZIMMER, GEMUET, DEKO, BOOSTER, PATENTE, MEISTER, ROUTINE, ERFOLGE, FARBEN, PROBE, SERIE, FIGUREN, SELTEN, STERNE, MESSE, TAG, proFiliale: filialProS });
   root.Sim = S;
   if (typeof module !== 'undefined') module.exports = S;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -314,6 +314,11 @@ body { touch-action: manipulation; -webkit-tap-highlight-color: transparent; ove
 #anmelden p { margin: 4px 0; } #anmelden .knoepfe { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; } #anmelden .k { flex: 1 1 auto; }
 .staende h3 { margin: 8px 0 -4px; font-size: 18px; font-weight: 800; } .staende .still { justify-self: start; }
 
+/* Druckplan */
+#tafel .planwahl { grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); } #tafel .planwahl button { min-width: 0; hyphens: auto; overflow-wrap: anywhere; display: grid; justify-items: center; align-content: start; gap: 2px; padding: 6px 4px 8px; text-align: center; font-size: 13px; line-height: 1.2; } #tafel .planwahl img { width: 52px; height: 52px; margin: 0; }
+.tupfen { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 4px; padding: 8px 16px; } .tupfen button { display: grid; place-items: center; height: 44px; border-radius: 12px; background: none; } .tupfen i { width: 30px; height: 30px; border-radius: 50%; border: 2px solid var(--tinte); background: repeating-linear-gradient(45deg, #fff 0 4px, var(--linie) 4px 8px); } .tupfen [aria-pressed=true] { background: var(--gold); }
+#tafel .planende .stell { margin-bottom: 8px; } #tafel .planende .stell .k { flex: 0 0 56px; width: 56px; } .planende .stell b { white-space: nowrap; } .knoepfe.spalte { flex-direction: column; }
+
 /* Tipps und Nachschlagebuch */
 .rat { display: inline-block; padding: 1px 8px; border-radius: 9px; background: #0c7a4e; color: #fff; font-size: 13px; font-style: normal; font-weight: 700; vertical-align: 1px; }
 .buch { padding: 0 20px 20px; line-height: 1.45; } .sorte { display: flex; gap: 14px; align-items: center; padding: 10px 14px; margin-bottom: 8px; border-radius: 16px; background: var(--feld); } .sorte.gesperrt { background: none; box-shadow: inset 0 0 0 2px var(--feld); } .sorte img { width: 48px; height: 48px; flex: none; } .sorte h4 { margin: 0; font-size: 17px; } .buch .sorte p { margin: 0; font-size: 15px; }

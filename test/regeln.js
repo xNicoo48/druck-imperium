@@ -188,3 +188,40 @@ console.log('Regeln Teil 4 ok');
   const alt = JSON.parse(JSON.stringify(s)); delete alt.zimmer; S.lade(alt); A.deepEqual(S.stand().zimmer, {}); A.ok(S.gemuet() >= 0);
   console.log('Regeln Teil 13 ok');
 }
+// Teil 14: Druckplan, Roboter, Verpackungsmaschine
+{
+  const A = require('assert'); S.neu(); const s = S.stand(); s.geld = 1e9; s.ruf = 999; s.lager.pla = 1e3; s.bisAngebot = s.bisWunsch = s.bisEreignis = s.bisDrohne = 1e9; for (const f of ['topf', 'vase']) S.forsche(f);
+  const d = s.drucker[0], dreh = (n, f) => { for (let i = 0; i < n * 10; i++) { S.schritt(.1); s.lager.pla = 1e3; if (d.fehl) S.repariere(d.id); f && f(); } };
+  A.equal(typeof S.plane(d.id, { p: 'vase', n: 3 }), 'string'); A.equal(S.forsche('schlange'), true);
+  S.setzeProdukt(d.id, 'anhaenger'); S.sammle(d.id);
+  A.equal(S.plane(d.id, { p: 'vase', f: 'rosa', n: 2 }), true); A.equal(S.plane(d.id, { p: 'topf', n: 3 }), true); A.equal(S.plane(d.id, { p: 'topf', n: 3 }), true); A.equal(typeof S.plane(d.id, { p: 'topf', n: 3 }), 'string'); S.planWeg(d.id, 2);
+  dreh(200); A.ok(S.planWartet(d) && d.produkt === 'anhaenger', 'wartet, bis die Ablage leer ist');
+  const v = s.verkauft.vase || 0, t = s.verkauft.topf || 0; dreh(500, () => S.sammle(d.id));
+  A.equal(s.verkauft.vase - v, 2); A.equal(s.verkauft.topf - t, 3); A.ok(d.produkt === 'anhaenger' && !d.farbe && !d.jetzt && !d.basis);   // danach wieder wie vorher
+  // Auftrag einplanen: passt nach dem Wechsel, und der Posten endet mit dem Auftrag
+  s.angebote = [{ id: 901, p: 'vase', f: 'blau', n: 4, da: 0, kunde: 'Test', frist: 1e6, bis: 1e6, lohn: 100, ruf: 1 }]; S.nimmAn(901); A.equal(S.planeAuftrag(901), true); A.equal(typeof S.planeAuftrag(901), 'string'); A.equal(S.geplantBei(s.auftraege[0]), d);
+  dreh(500, () => S.sammle(d.id)); A.ok(!s.auftraege.some(a => a.id === 901) && d.produkt === 'anhaenger');
+  // Von Hand umstellen beendet den laufenden Posten
+  S.plane(d.id, { p: 'vase', n: 50 }); dreh(40, () => S.sammle(d.id)); A.equal(d.produkt, 'vase'); S.setzeProdukt(d.id, 'topf'); dreh(40, () => S.sammle(d.id)); A.ok(d.produkt === 'topf' && !d.jetzt);
+  // Roboter bringt Teile weg und lädt
+  A.equal(typeof S.kaufeRobo(), 'string'); S.forsche('robo'); A.equal(S.kaufeRobo(), true); A.equal(typeof S.kaufeRobo(), 'string'); const b = s.bots[0]; let lud = 0; const takt = S.packTakt;
+  dreh(700, () => { if (b.ziel === 'laden' && !b.weg.length) lud = 1; A.ok(b.akku >= 0 && isFinite(b.x + b.z)); }); A.ok(b.teile > 10 && lud && S.packTakt > takt, 'Roboter ' + b.teile);
+  S.forsche('packm'); for (let i = 0; i < 3; i++) A.equal(S.kaufePackm(), true); A.equal(typeof S.kaufePackm(), 'string');
+  S.ziehUm(); S.ziehUm(); S.forsche('strasse'); A.equal(S.kaufeRobo(), true); const g = b.teile; for (const x of s.drucker) S.setzeProdukt(x.id, 'topf'); dreh(300); A.ok(b.teile + s.bots[1].teile > g, 'mit Band');
+  // Disponent plant ab Stufe 3 selbst, aber keine Großaufträge
+  S.forsche('schlange'); S.forsche('schlange'); S.stelleEin('buero'); const o = { da: 0, n: 3, kunde: 'Test', frist: 1e6, bis: 1e6, lohn: 9, ruf: 1 }; s.angebote = [{ ...o, id: 902, p: 'vase', gross: true }, { ...o, id: 903, p: 'vase', f: 'gelb' }]; dreh(5);
+  A.ok(s.angebote.some(a => a.id === 902) && !s.angebote.some(a => a.id === 903)); dreh(400); A.ok(!s.auftraege.some(a => a.id === 903), 'Auftrag von allein fertig');
+  const alt = JSON.parse(JSON.stringify(s)); delete alt.bots; delete alt.packm; alt.drucker.forEach(x => { delete x.plan; delete x.jetzt; delete x.basis; }); S.lade(alt); S.schritt(20); A.deepEqual(S.stand().bots, []);
+  console.log('Regeln Teil 14 ok');
+}
+// Teil 15: Großaufträge bringen insgesamt mehr, je Teil aber nicht mehr Geld oder Ruf als normale
+{
+  const A = require('assert'), sum = { n: [0, 0, 0, 0], g: [0, 0, 0, 0] };
+  for (let k = 0; k < 20; k++) {
+    S.neu(); const s = S.stand(); s.ort = 2; s.ruf = 200; s.stat.teile = 500; s.leben.auftraege = 50; s.stat.auftraege = 20; s.bisWunsch = 1e9;
+    for (let i = 0; i < 300; i++) { s.angebote = []; s.bisAngebot = 0; S.schritt(.1); for (const a of s.angebote) if (!a.wunsch && !a.endlos) { const x = sum[a.gross ? 'g' : 'n']; x[0]++; x[1] += a.lohn / (S.stueckpreis(a.p, a.m || 'pla', 1) * a.n); x[2] += a.ruf / a.n; x[3] += a.lohn / S.stueckpreis(a.p, a.m || 'pla', 1); } }
+  }
+  const je = (q, i) => sum[q][i] / sum[q][0]; A.ok(sum.g[0] > 200);
+  for (const i of [1, 2]) A.ok(je('g', i) < je('n', i) && je('g', i) > je('n', i) * .6, 'je Teil ' + i); A.ok(je('g', 3) > je('n', 3) * 1.5, 'insgesamt mehr');
+  console.log('Regeln Teil 15 ok');
+}

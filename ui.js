@@ -106,6 +106,9 @@
     else if (art === 'armGebaut') { const o = S.platzPos(d.g.platz); Welt.konfetti(o.x, 1.6, o.z, 26); if (!S.nachbarn(d.g).length) hinweis('Hier hat der Greifarm keinen Nachbarn. Versetz ihn neben einen Drucker.'); }
     else if (art === 'deko') { hinweis(`${S.DEKO[d.id].n} aufgestellt${S.DEKO[d.id].info ? ': ' + S.DEKO[d.id].info : ''}`, 'gut'); Welt.konfetti(); }
     else if (art === 'zimmer') { const o = S.zimmerOrt().find(z => z.id === d.id); hinweis(`${S.ZIMMER[d.id].n} ${d.st > 1 ? 'ausgebaut' : 'gebaut'}: ${S.zimmerInfo(d.id, d.st)}`, 'gut'); Welt.konfetti(o.x, 1.6, o.z, 40); klang.gross(); }
+    else if (art === 'geplant') hinweis(`${d.a.n - d.a.da}× ${P(d.a.p)} eingeplant bei ${S.DRUCKER[d.d.art].n}`, 'gut', true);
+    else if (art === 'robo') { const o = S.ladePlatz(d.n - 1); hinweis('Dein Roboter ist startklar', 'gut'); Welt.konfetti(o.x, 1, o.z, 26); klang.gross(); }
+    else if (art === 'packm') { const o = S.raum().dock; hinweis(d.st > 1 ? 'Verpackungsmaschine ausgebaut' : 'Die Verpackungsmaschine steht am Versandtisch', 'gut'); Welt.konfetti(o.x + 1.3, 1.6, o.z, 26); klang.gross(); }
     else if (art === 'gemuet') hinweis(`Deine Werkstatt ist jetzt: ${S.GEMUET[d.st][1]}`, 'gut');
     else if (art === 'booster') { hinweis(`${S.BOOSTER[d.id].n} läuft`, 'gut'); klang.gross(); }
     else if (art === 'drohne') hinweis(S.gemuetlich() ? 'Eine Lieferdrohne kreist über der Werkstatt. Tipp sie an, wenn du magst.' : 'Eine Lieferdrohne ist da. Fang sie, bevor sie wegfliegt!', '', S.gemuetlich());
@@ -174,8 +177,8 @@
   const druckzeit = d => S.PRODUKTE[d.produkt].zeit / S.tempo(d) / S.RUHE;
   const schritt3 = (k, v, um, ab) => `<div class="stell"><button class="k" data-akt="einz:${k}:${ab}" aria-label="weniger">−</button><b>${v}</b><button class="k" data-akt="einz:${k}:${um}" aria-label="mehr">+</button></div>`;
   // ---- Drucker: eine kurze Übersicht, jede Auswahl hat ihre eigene Seite
-  const SEITEN = { produkt: 'Produkt', filament: 'Filament', farbe: 'Farbe', qualitaet: 'Qualität', preis: 'Preis und Vorrat', technik: 'Ausbau und Wartung' };
-  let teilBild = null, projektBild = null;
+  const SEITEN = { plan: 'Druckplan', produkt: 'Produkt', filament: 'Filament', farbe: 'Farbe', qualitaet: 'Qualität', preis: 'Preis und Vorrat', technik: 'Ausbau und Wartung' };
+  let teilBild = null, projektBild = null, planNeu = { p: '', f: '', n: 10 };
   const proz = x => Math.round(x * 100) + '\u00a0%';
   // Was eine Einstellung in einer echten Minute bringt, Material und Fehldrucke abgezogen
   const proMin = (d, anders) => { const x = { ...d, ...anders }; return 60 / druckzeit(x) * (S.stueckpreis(x.produkt, x.fil, x.profil, S.zusatz(x), S.farbeVon(x)) * (1 - S.fehler(x, x.fil, x.profil)) - S.kg(x) * S.kgPreis(S.stoff(x))); };
@@ -185,7 +188,8 @@
     start(s, d) {
       const D = S.DRUCKER[d.art], P = S.PRODUKTE[d.produkt], Fi = S.FILAMENTE[d.fil], G = S.GRUND[d.grund] || S.GRUND.haftung, gleich = s.drucker.filter(x => x.art === d.art).length;
       const b = teilBild ? teilBild(d) : { src: bilder[d.produkt] || '', o: 15, u: 85, lage: 'none' }, fort = d.fehl || d.leer ? 0 : !d.laeuft && d.aus ? 1 : d.fort, farbe = S.farbeVon(d);
-      const stand = d.fehl ? `<b>Fehldruck: ${G.n}</b>${G.tipp}` : d.leer ? `<b>${S.STOFF[S.stoff(d)].n} ist leer</b>Der Drucker wartet auf Nachschub.` : !d.laeuft && d.aus ? '<b>Ablage voll</b>Sammle die Teile ein, dann geht es weiter.' : `<b>${eur(S.stueckpreis(d.produkt, d.fil, d.profil, S.zusatz(d), farbe))} je Teil</b>${(k => k > 1 ? `${k} Stück in ${zahl(druckzeit(d) * k, 1)} s` : `${zahl(druckzeit(d), 1)} s Druckzeit`)(d.laeuft && d.je || S.DRUCKER[d.art].platte)}<small>Pausiert, solange du hier bist</small>`;
+      const postenText = j => `${S.PRODUKTE[j.p].n}${j.f ? ' in ' + S.FARBEN[j.f].n : ''}`, naechst = d.plan[0] || d.basis, geplant = d.plan.length + (d.jetzt ? 1 : 0);
+      const stand = S.planWartet(d) && !d.fehl ? `<b>Gleich geht es weiter</b>Sobald die Ablage leer ist${naechst ? `, folgt ${postenText(naechst)}` : ''}.` : d.fehl ? `<b>Fehldruck: ${G.n}</b>${G.tipp}` : d.leer ? `<b>${S.STOFF[S.stoff(d)].n} ist leer</b>Der Drucker wartet auf Nachschub.` : !d.laeuft && d.aus ? '<b>Ablage voll</b>Sammle die Teile ein, dann geht es weiter.' : `<b>${eur(S.stueckpreis(d.produkt, d.fil, d.profil, S.zusatz(d), farbe))} je Teil</b>${(k => k > 1 ? `${k} Stück in ${zahl(druckzeit(d) * k, 1)} s` : `${zahl(druckzeit(d), 1)} s Druckzeit`)(d.laeuft && d.je || S.DRUCKER[d.art].platte)}<small>Pausiert, solange du hier bist</small>`;
       const knopfreihe = d.fehl ? '<button class="k h" data-akt="rette">Selbst reparieren</button><button class="k" data-akt="fix">Nur abräumen</button>' : d.leer ? '<button class="k h" data-tafel="material">Material kaufen</button>' : '';
       const einsammeln = d.aus && !d.fehl ? `<button class="k h" data-akt="sammle"><span data-live="aus">${d.aus}</span> ${d.aus > 1 ? 'Teile' : 'Teil'} einsammeln</button>` : '';
       const kachel = (seite, n, wert, zeichen) => `<button data-akt="reiter:info:${seite}">${zeichen}<span><small>${n}</small>${wert}</span></button>`;
@@ -194,8 +198,22 @@
         ${knopfreihe || einsammeln ? `<div class="aktion ${d.fehl ? 'zwei' : ''}">${knopfreihe}${einsammeln}</div>` : ''}${fuerWen(s, d)}
         <div class="rezept">${kachel('produkt', 'Produkt', P.n, bild(d.produkt))}${Fi ? kachel('filament', 'Filament', Fi.n, bild('s_' + d.fil)) : ''}${kachel('farbe', 'Farbe', d.bunt ? 'Bunt' : d.farbe ? S.FARBEN[d.farbe].n : 'Natur', `<i class="klecks ${d.bunt ? 'bunt' : ''}" style="${!d.bunt && farbe ? `background:${S.FARBEN[farbe].f}` : ''}"></i>`)}${kachel('qualitaet', 'Qualität', rest.n, `<i class="schichten s${d.profil}"></i>`)}${Fi ? '' : kachel('preis', 'Preis und Vorrat', S.PREISE[S.preisStufe(d.produkt)].n, '<i class="klecks geld">€</i>')}</div>
         ${!Fi ? '' : weiter('preis', 'Preis und Vorrat', `${['Günstiger', 'Normaler', 'Hoher'][S.preisStufe(d.produkt)]} Preis, ${vor ? `${zahl(S.vorratZiel(d.produkt))} auf Vorrat` : 'kein Vorrat'}`)}
+        ${S.planMax() ? weiter('plan', 'Druckplan', d.jetzt ? `Noch ${zahl(Math.max(0, d.jetzt.n))}× ${postenText(d.jetzt)}${d.plan.length ? `, danach ${d.plan.length} weitere` : ''}` : geplant ? `${geplant} geplant` : 'Nacheinander Verschiedenes drucken') : ''}
         ${weiter('technik', 'Ausbau und Wartung', d.zust < .5 ? `Abgenutzt: Zustand ${proz(d.zust)}` : `Stufe ${d.st} von 5, Zustand ${proz(d.zust)}`, d.zust < .5)}
         ${gleich > 1 ? `<div class="aktion unten"><button class="k" data-akt="alle">Alle ${gleich} ${D.n} so einstellen</button><p class="leise">Produkt${Fi ? ', Filament' : ''} und Qualität. Die Farben bleiben.</p></div>` : ''}`;
+    },
+    plan(s, d) {
+      const max = S.planMax(), was = j => `${S.PRODUKTE[j.p].n}${j.m && j.m !== 'pla' ? ' aus ' + S.FILAMENTE[j.m].n : ''}${j.f ? ' in ' + tupf(j.f) : ''}`, fuer = j => { const a = j.a && s.auftraege.find(a => a.id === j.a); return a ? `<p>Für ${S.STAMM[a.kunde] ? S.STAMM[a.kunde].wer : esc(a.kunde)}</p>` : ''; };
+      if (!max) return '<p class="leise">Den Druckplan schaltest du unter „Forschung“ bei den Verbesserungen frei.</p><div class="aktion"><button class="k h" data-akt="seite:forschung:besser">Zu den Verbesserungen</button></div>';
+      const l = Object.keys(S.PRODUKTE).filter(p => S.kannProdukt(d, p) === true); if (!l.includes(planNeu.p)) planNeu = { p: d.produkt, f: '', n: 10 };
+      const voll = d.plan.length >= max, auf = s.auftraege.filter(a => S.fehltFuer(d, a).length && !S.geplantBei(a) && S.planbar(a).includes(d));
+      return '<p class="leise">Der Drucker arbeitet die Liste ab und wechselt, sobald seine Ablage leer ist.</p>' + (d.jetzt ? `<h3>Gerade</h3><div class="zeile">${bild(d.jetzt.p)}<div><h4>${was(d.jetzt)}</h4><p>noch <b data-live="pn">${zahl(Math.max(0, d.jetzt.n))}</b> Stück</p>${fuer(d.jetzt)}</div><button class="k" data-akt="planweg:-1">Beenden</button></div>` : '') +
+        (d.plan.length ? `<h3>Danach</h3>${d.plan.map((j, i) => `<div class="zeile">${bild(j.p)}<div><h4>${zahl(j.n)}× ${was(j)}</h4>${fuer(j)}</div><div class="knoepfe spalte">${i ? `<button class="k" data-akt="planvor:${i}">Früher</button>` : ''}<button class="k" data-akt="planweg:${i}">Entfernen</button></div></div>`).join('')}` : '') +
+        (d.jetzt || d.plan.length ? `<p class="leise">Zum Schluss druckt er wieder ${d.basis ? was(d.basis) : was({ p: d.produkt, m: d.fil, f: d.farbe })}.</p>` : '') +
+        (voll ? '<p class="leise">Der Plan ist voll.</p>' : (auf.length ? `<h3>Aufträge einplanen</h3>${auf.map(a => `<div class="zeile">${bild(a.p)}<div><h4>${a.n - a.da}× ${was(a)}</h4><p>Für ${S.STAMM[a.kunde] ? S.STAMM[a.kunde].wer : esc(a.kunde)}</p></div>${knopf('planauf:' + a.id + ':' + d.id, 'Einplanen', true)}</div>`).join('')}` : '') +
+          `<h3>Selbst planen</h3><div class="auswahl planwahl" role="group" aria-label="Produkt">${l.map(p => `<button data-akt="planp:${p}" aria-pressed="${planNeu.p === p}">${bild(p)}<b>${S.PRODUKTE[p].n}</b></button>`).join('')}</div>
+          <div class="tupfen" role="group" aria-label="Farbe">${[['', { n: 'Natur', f: '' }], ...Object.entries(S.FARBEN)].map(([f, x]) => `<button data-akt="planf:${f}" aria-pressed="${planNeu.f === f}" aria-label="${x.n}" title="${x.n}"><i style="${f ? 'background:' + x.f : ''}"></i></button>`).join('')}</div>
+          <div class="aktion planende"><div class="stell"><button class="k" data-akt="plann:-5" aria-label="weniger">−</button><b>${planNeu.n} Stück</b><button class="k" data-akt="plann:5" aria-label="mehr">+</button></div><button class="k h" data-akt="plandazu">${S.PRODUKTE[planNeu.p].n}${planNeu.f ? ' in ' + S.FARBEN[planNeu.f].n : ''} einplanen</button></div>`);
     },
     produkt(s, d) {
       const D = S.DRUCKER[d.art], l = Object.entries(S.PRODUKTE).filter(([p, x]) => x.tech === D.tech && S.produktFrei(p)).map(([p, x]) => {
@@ -263,6 +281,7 @@
   const BUCH = {
     auftraege: () => `<h3>So zählt ein Teil für einen Auftrag</h3><ol><li>Nimm die Anfrage unter „Aufträge“ an.</li><li>Tippe auf einen Drucker und wähle das bestellte Produkt.</li><li>Steht eine Farbe dabei, stell am Drucker genau diese Farbe ein. Steht ein Filament dabei, dann auch das.</li></ol>
       <p>Ohne Farbe oder Filament im Auftrag ist beides egal. Am Drucker steht in Grün „Zählt für“, wenn alles passt. Sonst sagt er dir, was noch fehlt.</p>
+      <h3>Großaufträge</h3><p>Hier sind mehr Teile auf einmal bestellt. Unterm Strich gibt es dafür mehr Geld und Ruf, je Teil aber etwas weniger als bei normalen Aufträgen.</p>
       <h3>Wunschaufträge</h3><p>Hier beschreibt der Kunde nur, was das Teil aushalten soll. Welches Filament passt, findest du selbst heraus. Dafür gibt es zusätzlich eine Kapsel.</p>
       <h3>Projekte</h3><p>Du hilfst jemandem mit mehreren Teilen und hast beliebig viel Zeit. Die Farben suchst du dir selbst aus.</p>`,
     filament: () => `<p>Jedes Filament kann etwas anderes. Am Drucker ist unter „Filament“ eines als empfohlen markiert. Der Grund steht darüber.</p>` + Object.entries(S.FILAMENTE).map(([m, f]) => {
@@ -282,7 +301,10 @@
     fehler: () => `<p>Geht ein Druck schief, tippst du auf den Drucker. Du kannst ihn selbst reparieren oder abräumen.</p>` + Object.values(S.GRUND).map(g => `<h3>${g.n}</h3><p>${g.tipp}</p>`).join(''),
     helfer: () => `<h3>Team</h3><p>Packer sammeln Teile ein und bringen sie zum Versand. Techniker reparieren und warten die Drucker. Ein Disponent nimmt passende Aufträge für dich an.</p>
       <h3>Greifarme</h3><p>Ein Greifarm leert nur die Drucker direkt links und rechts neben sich. Stell ihn also zwischen zwei Drucker.</p>
-      <h3>Förderbänder</h3><p>Sie bringen die Teile von den Greifarmen zum Versand und ins Lager. Das Team muss dann weniger laufen.</p><div class="aktion"><button class="k" data-tafel="team">Zum Team</button></div>`,
+      <h3>Förderbänder</h3><p>Sie bringen die Teile von den Greifarmen zum Versand und ins Lager. Das Team muss dann weniger laufen.</p>
+      <h3>Druckplan</h3><p>Damit druckt ein Drucker nacheinander Verschiedenes, zum Beispiel erst 10 Vasen und dann einen Auftrag. Er wechselt, sobald seine Ablage leer ist. Wer leert, treibt also auch den Plan voran. Ab Stufe 3 plant dein Disponent normale Aufträge selbst ein. Großaufträge, Wunschaufträge und Projekte bleiben bei dir.</p>
+      <h3>Roboter</h3><p>Sie holen Teile ab wie Packer, brauchen aber nur Strom. Zwischendurch fahren sie zum Laden hinten links an die Wand.</p>
+      <h3>Verpackungsmaschine</h3><p>Was Team, Greifarme und Roboter bringen, wird verpackt und bringt im freien Verkauf mehr. Von Hand Eingesammeltes zählt nicht dazu.</p><div class="aktion"><button class="k" data-tafel="team">Zum Team</button></div>`,
     raeume: () => `<h3>Gemütlichkeit</h3><p>Einrichtung, Räume und alles vor der Tür machen deine Werkstatt gemütlicher. Je höher die Stufe, desto öfter kommen neue Kunden, und ihre Aufträge bringen 2 % mehr je Stufe.</p><ol>${S.GEMUET.map(([p, n]) => `<li>${n}${p ? `, ab ${p} Punkten` : ''}</li>`).join('')}</ol>
       <h3>Räume</h3><p>In der Garage ist Platz für einen Raum, nach jedem Umzug für einen mehr. Jeder Raum hat drei Ausbaustufen und zieht immer mit um.</p>${Object.values(S.ZIMMER).map(z => `<p><b>${z.n}:</b> ${z.info(Math.round(z.je * 100))} je Stufe</p>`).join('')}
       <div class="aktion zwei"><button class="k h" data-akt="seite:laden:raeume">Zu den Räumen</button><button class="k" data-akt="seite:laden:deko">Zur Einrichtung</button></div>`,
@@ -306,6 +328,7 @@
     { id: 'nachfrage', t: 'Die Nachfrage sinkt', buch: 'preise', wenn: s => { const d = s.drucker.find(d => s.nachfrage[d.produkt] < .6); return d && `Du verkaufst gerade viel ${S.PRODUKTE[d.produkt].n}, darum sinkt der Preis. Druck zwischendurch etwas anderes, dann erholt er sich.`; } },
     { id: 'alt', t: 'Ein Drucker nutzt sich ab', buch: 'fehler', wenn: s => s.drucker.some(d => d.zust < .5) && 'Abgenutzte Drucker machen mehr Fehldrucke. Eine Wartung findest du am Drucker unter „Ausbau und Wartung“.' },
     { id: 'raum', t: 'Platz für einen Raum', buch: 'raeume', wenn: s => S.zimmerPlatz() > 0 && !Object.keys(s.zimmer).length && s.geld >= 2500 && 'Neben der Werkstatt kannst du anbauen: Lagerraum, Pausenraum, Labor oder Verkaufsladen. Du findest sie im Shop unter „Räume“.' },
+    { id: 'plan', t: 'Dein Druckplan', buch: 'helfer', wenn: () => S.planMax() > 0 && 'Tippe auf einen Drucker und dann auf „Druckplan“. Dort legst du fest, was er nacheinander druckt. Aufträge kannst du auch direkt auf ihrer Karte einplanen.' },
     { id: 'arm', t: 'Dein Greifarm', buch: 'helfer', wenn: s => s.arme.length > 0 && 'Er leert die Drucker direkt links und rechts neben sich. Am meisten bringt er zwischen zwei Druckern.' },
   ];
   let tipps = true, tipp = null, tippAb = 0;
@@ -345,10 +368,11 @@
   const mangel = (d, a) => S.fehltFuer(d, a).map(x => MANGEL[x](d, a)).join(' und ');
   // Welcher Drucker könnte das übernehmen? Am liebsten einer, auf den gerade kein Auftrag wartet.
   const umsteller = p => { const s = S.stand(), zu = d => s.auftraege.some(a => a.p === d.produkt && !S.fehltFuer(d, a).length) ? 1 : 0; return s.drucker.filter(d => S.kannProdukt(d, p) === true).sort((a, b) => zu(a) - zu(b))[0]; };
+  const planKnopf = a => { const d = S.planMax() && S.geplantBei(a); return d ? `<p class="plus">Eingeplant bei ${S.DRUCKER[d.art].n}</p>` : S.planMax() && S.planbar(a).length ? `<button class="k h" data-akt="planauf:${a.id}">Einplanen</button>` : ''; };
   const passend = a => {
-    const n = S.druckenFuer(a); if (n) return `<p class="plus">${n > 1 ? `${n} Drucker drucken` : 'Ein Drucker druckt'} passend</p>`;
+    const n = S.druckenFuer(a); if (n) return `<p class="plus">${n > 1 ? `${n} Drucker drucken` : 'Ein Drucker druckt'} passend</p>`; if (S.planMax() && S.geplantBei(a)) return planKnopf(a); const plan = planKnopf(a);
     const d = S.stand().drucker.filter(d => d.produkt === a.p).sort((x, y) => S.fehltFuer(x, a).length - S.fehltFuer(y, a).length)[0];
-    return d ? `<p class="fehlt">${S.PRODUKTE[a.p].n} wird gedruckt, zählt aber nicht. Der Drucker braucht noch ${mangel(d, a)}.</p>` : umsteller(a.p) ? `<p>Das kannst du schon drucken, gerade tut es keiner.</p><p><button class="still" data-akt="umstell:${a.p}">Drucker dafür umstellen</button></p>` : '<p class="fehlt">Dafür fehlt dir gerade der passende Drucker.</p>';
+    return d ? `<p class="fehlt">${S.PRODUKTE[a.p].n} wird gedruckt, zählt aber nicht. Der Drucker braucht noch ${mangel(d, a)}.</p>${plan}` : umsteller(a.p) ? `<p>Das kannst du schon drucken, gerade tut es keiner.</p><p>${plan} <button class="still" data-akt="umstell:${a.p}">${plan ? 'Selbst umstellen' : 'Drucker dafür umstellen'}</button></p>` : '<p class="fehlt">Dafür fehlt dir gerade der passende Drucker.</p>';
   };
   // Am Drucker: wohin gehen seine Teile?
   const fuerWen = (s, d) => {
@@ -402,7 +426,9 @@
       return buehne(`<div class="grundriss" style="--n:${O.sp}" aria-hidden="true">${Array.from({ length: S.plaetze() }, (_, i) => `<i class="${voll.has(i) ? 'an' : ''}"></i>`).join('')}</div>`, frei ? `${frei} ${frei > 1 ? 'Plätze' : 'Platz'} frei` : 'Alles belegt', frei ? `${O.n} mit ${S.plaetze()} Stellplätzen` : 'Bau Drucker aus, oder zieh unter „Betrieb“ um.') +
         kacheln('laden', [['raeume', 'Räume', S.zimmerPlatz() > 0 ? 'Platz frei' : `${Object.keys(s.zimmer).length} gebaut`, bild('z_laden')], ['deko', 'Einrichtung', S.GEMUET[S.gemuet()][1], bild('sofa')], ['look', 'Wände und Boden', 'Gestalten', bild('uhr')], ['booster', 'Booster', `${Object.values(s.booster).reduce((a, b) => a + b, 0)} auf Lager`, bild('b_tempo')], ['sammlung', 'Sammlung', `${Object.keys(s.figuren).length} Figuren`, bild('kapsel'), s.kapseln]]) +
         `<h3>Drucker</h3>${da.map(karte).join('')}
-        ${armFrei ? `<h3>Helfer</h3><div class="zeile">${bild('greifarm')}<div><h4>Greifarm</h4><p>${S.ARM.info}</p><p>Nachbardrucker werden <b>${Math.round(S.ARM.nachbar * 100)} % schneller</b>.</p></div>${knopf('armkauf', eur(S.armPreis()), s.geld >= S.armPreis() && frei, `aria-label="Greifarm kaufen für ${eur(S.armPreis())}"`)}</div>` : ''}
+        ${armFrei || S.stufe('packm') || S.stufe('robo') ? '<h3>Helfer</h3>' : ''}${armFrei ? `<div class="zeile">${bild('greifarm')}<div><h4>Greifarm</h4><p>${S.ARM.info}</p><p>Nachbardrucker werden <b>${Math.round(S.ARM.nachbar * 100)} % schneller</b>.</p></div>${knopf('armkauf', eur(S.armPreis()), s.geld >= S.armPreis() && frei, `aria-label="Greifarm kaufen für ${eur(S.armPreis())}"`)}</div>` : ''}
+        ${S.stufe('robo') ? `<div class="zeile">${bild('robo')}<div><h4>Fahrender Roboter</h4><p>Holt Teile an Druckern ab und lädt sich selbst auf. Braucht keinen Arbeitsplatz und keinen Lohn.</p><p><b>${s.bots.length} von ${S.roboMax()}</b> im Einsatz</p></div>${s.bots.length >= S.roboMax() ? '<b class="plus">Alle da</b>' : knopf('robo', eur(S.roboPreis()), s.geld >= S.roboPreis(), `aria-label="Roboter kaufen für ${eur(S.roboPreis())}"`)}</div>` : ''}
+        ${S.stufe('packm') ? `<div class="zeile">${bild('packm')}<div><h4>Verpackungsmaschine</h4>${s.packm ? stufen(s.packm, 3) : ''}<p>Verpackt, was deine Helfer zum Versand bringen. Im freien Verkauf bringt das <b>${(s.packm || 1) * 4} % mehr</b>${s.packm && s.packm < 3 ? `, nach dem Ausbau ${(s.packm + 1) * 4} %` : ''}.</p></div>${s.packm > 2 ? '<b class="plus">Fertig</b>' : knopf('packm', `${s.packm ? 'Ausbauen<br>' : ''}${eur(S.packmPreis())}`, s.geld >= S.packmPreis(), `aria-label="Verpackungsmaschine ${s.packm ? 'ausbauen' : 'kaufen'} für ${eur(S.packmPreis())}"`)}</div>` : ''}
         ${zu.length ? `<h3>Später</h3><div class="spaeter">${zu.slice(0, 3).map(([a, d]) => { const f = S.FORSCHUNG.find(x => x.drucker === a); return `<button data-tafel="forschung">${bild(a)}<b>${d.n}</b><small>ab ${f.ruf} Ruf</small></button>`; }).join('')}</div><p class="leise">Neue Drucker schaltest du unter „Forschung“ frei.</p>` : ''}`;
     },
     auftraege(s) {
@@ -483,7 +509,7 @@
         return `<div class="zeile text"><div><h4>${e.n}</h4><p>${e.info}</p></div><b class="${da ? 'plus' : ''}">${da ? 'Geschafft' : `<span data-live="e${e.id}">${kurz(Math.floor(w))}/${kurz(e.max)}</span>`}</b>${da ? '' : bahn('x' + e.id, w / e.max * 100)}</div>`;
       }).join('');
       if (seite === 'patente') return buehne(`<div class="werk">${zeichen(Z.patent, '#ffc53d')}</div>`, `${s.patente} ${s.patente === 1 ? 'Patent' : 'Patente'}`, 'Gründe neu und behalte dauerhafte Vorteile.') + `<div class="aktion">${knopf('gruenden', gewinn ? `Neu gründen für ${gewinn} ${gewinn > 1 ? 'Patente' : 'Patent'}` : 'Eröffne zuerst eine Filiale', gewinn > 0)}</div>
-        <p class="leise"><b>Bleibt:</b> Einrichtung, Figuren, Werke, Farben, Booster, Erfolge, Meisterstufen, Patente.<br><b>Beginnt neu:</b> Geld, Ruf, Drucker, Team, Forschung, Sterne, Filialen.</p><h3>Patente einlösen</h3>` + Object.entries(S.PATENTE).map(([id, x]) => { const l = S.patent(id); return `<div class="zeile text"><div><h4>${x.n}</h4><p>${x.info}</p>${stufen(l, x.max)}</div>${l >= x.max ? '<b class="plus">Voll</b>' : knopf('patent:' + id, `${l + 1} ${l ? 'Patente' : 'Patent'}`, s.patente > l)}</div>`; }).join('');
+        <p class="leise"><b>Bleibt:</b> Einrichtung, Figuren, Werke, Farben, Booster, Erfolge, Meisterstufen, Patente.<br><b>Beginnt neu:</b> Geld, Ruf, Drucker, Team, Räume, Helfer, Forschung, Sterne, Filialen.</p><h3>Patente einlösen</h3>` + Object.entries(S.PATENTE).map(([id, x]) => { const l = S.patent(id); return `<div class="zeile text"><div><h4>${x.n}</h4><p>${x.info}</p>${stufen(l, x.max)}</div>${l >= x.max ? '<b class="plus">Voll</b>' : knopf('patent:' + id, `${l + 1} ${l ? 'Patente' : 'Patent'}`, s.patente > l)}</div>`; }).join('');
       if (seite === 'filialen') return (s.ort < 3 ? '<p class="leise">Sobald du eine Fabrik hast, eröffnest du hier Filialen in aller Welt.</p>' : S.FILIALEN.map((f, i) => i > s.filialen ? '' : `<div class="zeile text"><div><h4>${f.n}</h4><p>Bringt <b>${eur(S.proFiliale(f) * 60 * S.RUHE)}</b> pro Minute</p></div>${i < s.filialen ? '<b class="plus">Eröffnet</b>' : knopf('filiale', eur(f.preis), s.geld >= f.preis)}</div>`).join('')) + (s.gewonnen ? `<div class="zeile text"><div><h4>Expansion ${s.imp + 1}</h4><p>Alle Filialen verdienen dauerhaft ein Viertel mehr.</p></div>${knopf('erweitern', eur(S.impPreis()), s.geld >= S.impPreis())}</div>` : '');
       if (seite === 'zahlen') return `<h3>Ein Tag in der ${S.ORTE[s.ort].n}</h3><dl class="liste"><dt>Einnahmen, etwa</dt><dd data-live="lt">${eur(proTag)}</dd><dt>Miete</dt><dd>−${eur(k.miete)}</dd><dt>Strom</dt><dd>−${eur(k.strom)}</dd><dt>Löhne</dt><dd>−${eur(k.lohn)}</dd></dl>
         <h3>Bisher</h3><dl class="liste"><dt>Verkaufte Teile</dt><dd data-live="l1">${zahl(s.stat.teile)}</dd><dt>Erfüllte Aufträge</dt><dd data-live="l2">${zahl(s.stat.auftraege)}</dd><dt>Fertige Projekte</dt><dd>${zahl(s.leben.projekte)}</dd><dt>Fehldrucke</dt><dd data-live="l3">${zahl(s.stat.fehl)}</dd><dt>Umsatz</dt><dd data-live="l4">${eur(s.stat.umsatz)}</dd></dl>`;
@@ -710,6 +736,15 @@
     else if (a === 'tippweg') tippWeg(x);
     else if (a === 'nachschlagen') { schliesseMenue(); oeffne('buch'); }
     else if (a === 'app') app.los();
+    else if (a === 'robo') melde(S.kaufeRobo());
+    else if (a === 'packm') melde(S.kaufePackm());
+    else if (a === 'planp') planNeu.p = x;
+    else if (a === 'planf') planNeu.f = x;
+    else if (a === 'plann') planNeu.n = Math.min(200, Math.max(5, planNeu.n + +x * (planNeu.n >= 50 && +x > 0 || planNeu.n > 50 ? 5 : 1)));
+    else if (a === 'plandazu') { if (melde(S.plane(gewaehlt, planNeu))) klang.kauf(); }
+    else if (a === 'planauf') melde(S.planeAuftrag(+x, y ? +y : undefined));
+    else if (a === 'planweg') S.planWeg(gewaehlt, +x);
+    else if (a === 'planvor') S.planVor(gewaehlt, +x);
     else if (a === 'zimmer') melde(S.baueZimmer(x));
     else if (a === 'look') S.setzeLook(x, y);
     else if (a === 'umstellen') umstellen(!umbau);
