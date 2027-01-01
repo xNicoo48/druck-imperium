@@ -311,3 +311,7 @@ body { touch-action: manipulation; -webkit-tap-highlight-color: transparent; ove
 #hinweise div { animation: sanft .5s ease-out; } @keyframes sanft { from { opacity: 0; } }
 /* Was links wartet, drängelt nicht: nur Eiliges im harten Modus ist orange */
 #schnell button { background: #1c2b3fd9; color: #fff; } #schnell button.eilt { background: var(--heiss); color: var(--tinte); }
+/* Lager für fertige Teile */
+.wahl.vorrat { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; } .wahl.vorrat button { min-height: 44px; padding: 4px 2px; align-items: center; font-size: 14px; }
+.zeile.teil .wahlzeile, .zeile.teil .knoepfe { grid-column: 1 / -1; } .zeile.teil .wahl { padding: 4px 0; } .zeile.teil .knoepfe { justify-content: stretch; } .zeile.teil .knoepfe .k { flex: 1; }
+.zeile p.plus { color: var(--plus, #1d7a46); font-weight: 700; }

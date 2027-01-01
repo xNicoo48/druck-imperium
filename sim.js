@@ -359,7 +359,7 @@
       hart: 0, hartEcht: 0, minus: 0, einst: 0, preise: {}, endlos: 1, endlosPause: 0, imp: 0, woche: null,
       stamm: {}, vertraege: [], vertragAngebote: [], bisVertrag: 30, rivalen: RIVALEN.map((r, i) => ({ i, kraft: 40 * (i + 1) })), gekauft: 0, ereignis: null, bisEreignis: 200, strecke: [], dekoOrt: {}, look: {}, still: 0, teamPause: 0, feuchtZeit: 0, kampf: null, filamente: {},
       verkauft: {}, erfolge: {}, deko: {}, booster: { tempo: 1, preis: 0, team: 0 }, aktiv: {}, aufgaben: [], drohne: null, bisDrohne: 75,
-      geschenk: { tag: '', n: 0 }, pat: {}, patente: 0, neu: 0,
+      geschenk: { tag: '', n: 0 }, pat: {}, patente: 0, neu: 0, fertig: {}, vorrat: {}, regal: 0,
       farben: {}, probe: {}, entdeckt: {}, vorlieben: {}, figuren: {}, splitter: 0, kapseln: 1, sterne: {}, messe: null,
     };
     for (const p in PRODUKTE) { s.nachfrage[p] = 1; s.vorlieben[p] = Object.keys(FARBEN).sort(() => Math.random() - .5).slice(0, 3); }
@@ -507,6 +507,7 @@
   }
   // Ein Stapel trägt Produkt, Filament und Profil im Namen, etwa 'topf:petg:1'
   const stapel = d => [d.produkt, d.fil || '', d.profil, S.zusatz(d)].join(':');
+  const jeTeil = p => .5 * ERHOLUNG / (PRODUKTE[p].markt * ORTE[s.ort].markt * (1 + .4 * lv('marke')) * (1 + bonus('markt'))) * PREISE[S.preisStufe(p)].druck;   // so viel Nachfrage kostet ein verkauftes Teil
   function verkaufe(was, n, ort, mal = 1) {
     const [p, m, prText, zus] = was.split(':'), pr = prText ? +prText : 1;
     if (FILAMENTE[m]) s.filamente[m] = (s.filamente[m] || 0) + n;
@@ -531,8 +532,7 @@
       } else if ((v = s.vertraege.find(v => v.p === p && v.da < v.n))) { v.da++; imAuftrag++; }
       else {
         summe += S.stueckpreis(p, m, pr, zus);
-        const kap = PRODUKTE[p].markt * ORTE[s.ort].markt * (1 + .4 * lv('marke')) * (1 + bonus('markt'));
-        s.nachfrage[p] = Math.max(.3, s.nachfrage[p] - .5 * ERHOLUNG / kap * PREISE[S.preisStufe(p)].druck);
+        s.nachfrage[p] = Math.max(.3, s.nachfrage[p] - jeTeil(p));
       }
     }
     summe *= mal; if (summe) einnahme(summe);
@@ -540,6 +540,51 @@
     melde('verkauf', { p, n, summe, imAuftrag, ort });
   }
   const ERHOLUNG = .02;
+
+  // ---- Lager für fertige Teile. fertig: Stapel (Produkt:Filament:Profil:Zusatz) -> Anzahl, vorrat: Produkt -> Stufe in VORRAT
+  const VORRAT = [0, .1, .25, .5, 1], REGAL = [80, 300, 1200, 5000], REGALPREIS = [200, 3000, 60000, 1500000];
+  S.VORRAT = VORRAT; S.REGALSTUFEN = 3;
+  S.fertigMax = () => Math.round(REGAL[s.ort] * (1 + .5 * s.regal));
+  S.fertigVon = (p, m) => Object.entries(s.fertig).reduce((a, [k, n]) => { const t = k.split(':'); return a + ((!p || t[0] === p) && (!m || t[1] === m) ? n : 0); }, 0);
+  S.vorratZiel = (p, i = s.vorrat[p] || 0) => Math.round(S.fertigMax() * VORRAT[i]);
+  S.regalPreis = () => REGALPREIS[s.ort] * Math.pow(3, s.regal);
+  const nimmt = (a, p, m) => a.p === p && (!a.m || a.m === m) && a.da < a.n;
+  const bedarf = (p, m) => [...s.auftraege, ...s.vertraege].reduce((a, x) => a + (nimmt(x, p, m) ? x.n - x.da : 0), 0);
+  const stapelWert = k => { const [p, m, pr, x] = k.split(':'); return S.zusatzWert(x) * S.wert(p, m, pr ? +pr : 1); };
+  const ausRegal = (k, n) => { if ((s.fertig[k] -= n) <= 0) delete s.fertig[k]; };
+  // Frisch gedruckt: erst die Kunden, dann der gewünschte Vorrat, der Rest geht in den Verkauf
+  function ablegen(was, n, ort, mal) {
+    const [p, m] = was.split(':'), frei = Math.min(S.vorratZiel(p) - S.fertigVon(p), S.fertigMax() - S.fertigVon());
+    const rein = Math.max(0, Math.min(n - bedarf(p, m), frei));
+    if (rein) { s.fertig[was] = (s.fertig[was] || 0) + rein; melde('eingelagert', { p, n: rein, ort }); }
+    if (n > rein) verkaufe(was, n - rein, ort, mal);
+  }
+  // Offene Aufträge und Verträge holen sich passende Teile aus dem Regal, einfache zuerst
+  function ausLager() {
+    for (const k of Object.keys(s.fertig).sort((a, b) => stapelWert(a) - stapelWert(b))) {
+      const [p, m] = k.split(':'), n = Math.min(s.fertig[k], bedarf(p, m));
+      if (n > 0) { ausRegal(k, n); verkaufe(k, n, S.raum().dock); }
+    }
+  }
+  const besteZuerst = p => Object.keys(s.fertig).filter(k => k.split(':')[0] === p).sort((a, b) => stapelWert(b) - stapelWert(a));
+  const lagerMal = () => lv('strasse') ? 1.12 : 1;
+  // Was ein Verkauf aus dem Lager einbringt. Die Nachfrage sinkt dabei mit jedem Teil.
+  S.lagerErloes = (p, n) => {
+    let q = s.nachfrage[p], summe = 0; const weg = jeTeil(p);
+    for (const k of besteZuerst(p)) { const [, m, pr, x] = k.split(':'), voll = S.stueckpreis(p, m, pr ? +pr : 1, x) / s.nachfrage[p]; for (let i = Math.min(n, s.fertig[k]); i > 0; i--, n--) { summe += voll * q; q = Math.max(.3, q - weg); } }
+    return summe * lagerMal();
+  };
+  S.verkaufeLager = (p, n) => {
+    if (!S.fertigVon(p)) return 'Davon liegt nichts im Lager.';
+    for (const k of besteZuerst(p)) { const w = Math.min(n, s.fertig[k]); if (w > 0) { n -= w; ausRegal(k, w); verkaufe(k, w, S.raum().dock, lagerMal()); } }
+    return true;
+  };
+  S.setzeVorrat = (p, i) => { if (!PRODUKTE[p] || VORRAT[i] == null) return 'Das geht nicht.'; if (i) s.vorrat[p] = i; else delete s.vorrat[p]; return true; };
+  S.baueRegal = () => {
+    if (s.regal >= S.REGALSTUFEN) return 'Das Regal ist voll ausgebaut.';
+    const g = kostet(S.regalPreis()); if (g !== true) return g;
+    s.geld -= S.regalPreis(); s.regal++; return true;
+  };
 
   // ---- Aktionen; liefern true oder einen Grund als Text
   const kostet = b => s.geld >= b ? true : 'Dafür fehlt dir noch Geld.';
@@ -622,8 +667,8 @@
     s.strecke.push({ was, n, z: zb, rest: (Math.max(0, b.x - x) + Math.abs(b.zL - zb) + b.ende - b.x) / BANDV });
   }
   S.bandPunkt = t => { const b = S.bahnen(), w = t.rest * BANDV, a = b.ende - b.x, c = b.zL - t.z; return w < a ? [b.ende - w, b.zL] : w < a + c ? [b.x, b.zL - (w - a)] : [b.x - (w - a - c), t.z]; };
-  const vomBand = t => { s.leben.strasse += t.n; verkaufe(t.was, t.n, { x: S.bahnen().ende, z: S.bahnen().zL }, 1.12); };
-  const liefereArm = (g, was, n) => { const p = S.platzPos(g.platz); s.leben.arm += n; g.teile += n; if (lv('strasse')) aufsBand(was, n, p.x - 1, p.z + 1.72); else verkaufe(was, n, { x: p.x + 1, z: p.z + .95 }); };
+  const vomBand = t => { s.leben.strasse += t.n; ablegen(t.was, t.n, { x: S.bahnen().ende, z: S.bahnen().zL }, 1.12); };
+  const liefereArm = (g, was, n) => { const p = S.platzPos(g.platz); s.leben.arm += n; g.teile += n; if (lv('strasse')) aufsBand(was, n, p.x - 1, p.z + 1.72); else ablegen(was, n, { x: p.x + 1, z: p.z + .95 }); };
   function greife(g, dt) {
     for (const b of g.band) b.rest -= dt;
     while (g.band.length && g.band[0].rest <= 0) { const b = g.band.shift(); liefereArm(g, b.was, b.n); }
@@ -935,7 +980,7 @@
     const d = s.drucker.find(d => d.id === id); if (!d || !d.aus) return false;
     const n = d.aus; d.aus = 0;
     if (vonHand) { s.leben.hand++; zaehle('hand', 1); }
-    verkaufe(stapel(d), n, S.platzPos(d.platz));
+    ablegen(stapel(d), n, S.platzPos(d.platz));
     return true;
   };
   S.repariere = id => {
@@ -1039,7 +1084,7 @@
   }
   const traegt = w => Object.values(w.last).reduce((a, b) => a + b, 0);
   function liefere(w) {
-    for (const p in w.last) if (lv('strasse') && w.weg.length === 0) aufsBand(p, w.last[p], S.bahnen().x, w.z + .37); else verkaufe(p, w.last[p], S.raum().dock);
+    for (const p in w.last) if (lv('strasse') && w.weg.length === 0) aufsBand(p, w.last[p], S.bahnen().x, w.z + .37); else ablegen(p, w.last[p], S.raum().dock);
     w.last = {};
   }
   function arbeite(w, dt) {
@@ -1149,6 +1194,7 @@
     s.angebote = s.angebote.filter(a => a.bis > 0);
     if ((s.bisAngebot -= dt) <= 0) { s.bisAngebot = rnd(22, 40); if (s.angebote.length < 4) neuesAngebot(); else if (!s.hart) { s.angebote.shift(); neuesAngebot(); } }
 
+    ausLager();
     if (s.trend && (s.trend.rest -= dt) <= 0) s.trend = null;
     if (lv('auto')) for (const m in s.lager) {
       const max = S.lagerMax();

@@ -7,7 +7,7 @@
   const zeit = t => { t = Math.max(0, Math.ceil(t / S.RUHE));   // Spielsekunden in echte
     return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); };
   const esc = t => String(t).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
-  const TAFELN = { laden: 'Shop', auftraege: 'Aufträge', forschung: 'Forschung', material: 'Material', team: 'Team', betrieb: 'Betrieb' };
+  const TAFELN = { laden: 'Shop', auftraege: 'Aufträge', forschung: 'Forschung', material: 'Lager', team: 'Team', betrieb: 'Betrieb' };
   const reiter = { laden: 'drucker', auftraege: 'kunden', betrieb: 'lage', material: 'lager', info: 'druck' };
   const heute = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
   const AUFGABE = { teile: a => `Verkaufe ${zahl(a.n)}× ${S.PRODUKTE[a.p].n}`, auftrag: a => a.n > 1 ? `Erfülle ${a.n} Aufträge` : 'Erfülle einen Auftrag', hand: a => `Leere ${a.n} Drucker von Hand`, drohne: () => 'Fange eine Lieferdrohne', ausbau: a => a.n > 1 ? `Baue Drucker ${a.n}-mal aus` : 'Baue einen Drucker aus', umsatz: a => `Nimm ${eur(a.n)} ein`, fix: a => `Beseitige ${a.n} Fehldrucke` };
@@ -68,6 +68,7 @@
   const grundZuletzt = {};
   S.beiEreignis((art, d) => {
     const P = p => S.PRODUKTE[p].n;
+    if (art === 'eingelagert' && selbst) flug(`${d.n}× ins Lager`, d.ort.x, d.ort.z);
     if (art === 'verkauf') { if (d.summe) erloes(d.summe, d.ort.x, d.ort.z); else if (selbst) flug(`${d.imAuftrag}× Auftrag`, d.ort.x, d.ort.z); }
     else if (art === 'auftragFertig') { hinweis(`Auftrag für ${d.a.kunde} erfüllt: +${eur(d.a.lohn)}, +${d.a.ruf} Ruf`, 'gut'); klang.gross(); }
     else if (art === 'auftragWeg') hinweis(`Auftrag für ${d.a.kunde} verpasst: −2 Ruf`, 'schlecht');
@@ -155,6 +156,17 @@
   };
   const gesicht = n => `<i class="kopf" style="--f:${['#ff5a1f', '#2f9c95', '#8a4fd0', '#2f6fd6', '#3f9d57', '#d93a3a', '#b98a4a'][[...n].reduce((a, c) => a + c.charCodeAt(0), 0) % 7]}" aria-hidden="true">${n.replace(/^(Frau|Herr|Dr\.|Direktor) /, '')[0]}</i>`;
   const abgeben = id => S.gemuetlich() ? `<p><button class="still" data-akt="gibab:${id}">Doch lieber abgeben</button></p>` : '';
+  // Lager für fertige Teile
+  const vorratWahl = (s, p) => `<div class="wahl vorrat" role="group" aria-label="Vorrat ${S.PRODUKTE[p].n}">${S.VORRAT.map((v, i) => `<button data-akt="vorrat:${p}:${i}" aria-pressed="${(s.vorrat[p] || 0) === i}">${i ? zahl(S.vorratZiel(p, i)) : 'Keiner'}</button>`).join('')}</div>`;
+  const imLager = (p, m, n) => { const da = S.fertigVon(p, m); return da ? `<p class="plus">${da >= n ? 'Alles schon im Lager' : `${zahl(da)} davon im Lager`}</p>` : ''; };
+  const teileTafel = s => {
+    const da = S.fertigVon(), max = S.fertigMax(), druckt = p => s.drucker.some(d => d.produkt === p);
+    const liste = Object.keys(S.PRODUKTE).filter(p => S.fertigVon(p) || s.vorrat[p] || druckt(p)).sort((a, b) => S.fertigVon(b) - S.fertigVon(a));
+    return `<p class="leise">Hier liegen Drucke, die du noch nicht verkaufst. Stell je Produkt einen Vorrat ein. Neue Aufträge und Verträge holen sich passende Teile sofort von hier, alles über dem Vorrat wird verkauft.</p>
+      <div class="zeile text"><div><h4><span data-live="fm">${zahl(da)}</span> von ${zahl(max)} Plätzen belegt</h4><p>${s.regal < S.REGALSTUFEN ? `Ausbau auf ${zahl(Math.round(max / (1 + .5 * s.regal) * (1.5 + .5 * s.regal)))} Plätze` : 'Voll ausgebaut'}</p></div>${s.regal < S.REGALSTUFEN ? knopf('regal', `Ausbauen<br>${eur(S.regalPreis())}`, s.geld >= S.regalPreis()) : ''}${bahn('fb', da / max * 100)}</div>` +
+      liste.map(p => { const n = S.fertigVon(p), teil = Math.ceil(n / 2); return `<div class="zeile teil">${bild(p)}<div><h4>${S.PRODUKTE[p].n}</h4><p><b data-live="ft${p}">${zahl(n)}</b> im Lager${druckt(p) ? '' : ', wird gerade nicht gedruckt'}</p><p>Nachfrage <span data-live="fn${p}">${Math.round(s.nachfrage[p] * 100)} %</span>${s.trend && s.trend.p === p ? ', <b class="plus">liegt im Trend</b>' : ''}</p></div><span></span>
+        <div class="wahlzeile"><p>Vorrat</p>${vorratWahl(s, p)}</div>${n ? `<div class="knoepfe">${n > 1 ? `<button class="k" data-akt="ausverkauf:${p}:halb">Hälfte verkaufen<br><span data-live="fh${p}">${eur(S.lagerErloes(p, teil))}</span></button>` : ''}<button class="k" data-akt="ausverkauf:${p}:alle">Alle verkaufen<br><span data-live="fa${p}">${eur(S.lagerErloes(p, n))}</span></button></div>` : ''}</div>`; }).join('');
+  };
   const vertragsTafel = s => `<p class="leise">Firmen wollen jeden Tag eine feste Menge. Schaffst du sie, gibt es Tageslohn und am Ende einen Bonus. ${S.gemuetlich() ? 'Schaffst du sie mal nicht, gibt es einen Teil des Lohns und der Vertrag läuft einfach einen Tag länger.' : 'Verfehlst du sie zweimal, ist der Vertrag weg.'}</p>` + (s.ort < 2 ? '<p class="leise">Firmen melden sich, sobald du in der Halle arbeitest.</p>' : `<h3>${s.vertraege.length} von ${S.vertragMax()} Verträgen</h3>` + (s.vertraege.map(v => `<div class="zeile">${bild(v.p)}<div><h4>${v.firma}</h4><p>${zahl(v.n)}× ${S.PRODUKTE[v.p].n} am Tag, noch ${v.rest} ${v.rest > 1 ? 'Tage' : 'Tag'}</p><p><b>${eur(v.lohn)}</b> am Tag${v.patzer ? ', <span class="minus">einmal verfehlt</span>' : ''}</p>${abgeben(v.id)}</div><b data-live="vz${v.id}">${zahl(v.da)}/${zahl(v.n)}</b>${bahn('vb' + v.id, v.da / v.n * 100)}</div>`).join('') || '<p class="leise">Noch keiner.</p>') + '<h3>Angebote</h3>' + (s.vertragAngebote.map(v => `<div class="zeile">${bild(v.p)}<div><h4>${v.firma}</h4><p>${zahl(v.n)}× ${S.PRODUKTE[v.p].n} am Tag, ${v.tage} Tage lang</p><p><b>${eur(v.lohn)}</b> am Tag, am Ende <b>${eur(v.lohn * v.tage * .3)}</b> und <b>${v.ruf} Ruf</b></p></div>${knopf('vertrag:' + v.id, 'Zusagen', s.vertraege.length < S.vertragMax())}</div>`).join('') || '<p class="leise">Gerade kein Angebot. Bald meldet sich eine Firma.</p>'));
   const stammTafel = s => '<h3>Stammkunden</h3><p class="leise">Wer oft gut bedient wird, zahlt mehr.' + (S.gemuetlich() ? '' : ' Geplatzte Aufträge kosten Treue.') + '</p>' + Object.entries(S.STAMM).map(([k, c]) => { const t = S.treue(k), n = s.stamm[k] || 0, z = S.TREUE[t]; return `<div class="zeile">${gesicht(c.wer)}<div><h4>${c.wer}, ${k}</h4><p>„${c.satz}“</p><p>Mag ${c.mag.filter(S.produktFrei).map(p => S.PRODUKTE[p].n).join(', ') || 'Dinge, die du noch nicht druckst'}</p>${stufen(t, 5)}</div><b>${t ? `+${t * 5} %` : ''}${z ? `<small class="leise">${n}/${z}</small>` : ''}</b></div>`; }).join('');
   const marktTafel = s => {
@@ -195,8 +207,8 @@
       if (reiter.auftraege === 'woche') return kopf + wochenTafel(s);
       if (reiter.auftraege === 'aufgaben') return kopf + `<p class="leise">Drei Aufgaben laufen immer gleichzeitig. Die Belohnung kommt von selbst, danach folgt eine neue.</p>` + (s.aufgaben.map(a =>
         `<div class="zeile text"><div><h4>${AUFGABE[a.art](a)}</h4><p><b>${eur(a.geld)}</b> und <b>${a.ruf} Ruf</b>${a.booster ? `, dazu <b>${S.BOOSTER[a.booster].n}</b>` : a.kapsel ? ', dazu <b>eine Kapsel</b>' : ''}</p></div><b data-live="z${a.id}">${zahl(Math.min(a.da, a.n))}/${zahl(a.n)}</b>${bahn('w' + a.id, Math.min(100, a.da / a.n * 100))}</div>`).join('') || '<p class="leise">Verkaufe zuerst 5 Teile, dann geht es hier los.</p>');
-      const z = (a, neu) => `<div class="zeile">${bild(a.p)}<div><h4>${a.n}× ${S.PRODUKTE[a.p].n}${a.m ? ` in ${S.FILAMENTE[a.m].n}` : ''}</h4><p>${a.gross ? '<b class="gross">Großauftrag</b> ' : a.endlos ? `<b class="gross">Endlos, Stufe ${a.endlos}</b> ` : ''}${S.STAMM[a.kunde] ? `${S.STAMM[a.kunde].wer}, ` : ''}${esc(a.kunde)}${S.treue(a.kunde) ? `, Treue ${S.treue(a.kunde)}` : ''}</p><p><b>${eur(a.lohn)}</b> und <b>${a.ruf} Ruf</b></p><p>${neu ? S.gemuetlich() ? 'Ohne Frist, das Angebot wartet auf dich' : `${zeit(a.frist)} Zeit, Angebot gilt noch <span data-live="b${a.id}">${zeit(a.bis)}</span>` : `<span data-live="d${a.id}">${a.da}</span> von ${a.n} geliefert${S.gemuetlich() && !a.endlos ? '' : `, noch <span data-live="r${a.id}">${zeit(a.rest)}</span>`}`}</p>${neu ? '' : abgeben(a.id)}</div>${neu ? `<div class="knoepfe" style="flex-direction:column">${knopf('nimm:' + a.id, 'Annehmen', s.auftraege.filter(a => !a.endlos).length < 3)}<button class="k" data-akt="ab:${a.id}">Ablehnen</button></div>` : '<span></span>'}</div>`;
-      return kopf + `<p class="leise">Aufträge zahlen mehr als der Markt und bringen Ruf. Passende Teile gehen automatisch zuerst an deine Kunden. Steht ein Filament dabei, zählen nur Teile daraus.</p>
+      const z = (a, neu) => `<div class="zeile">${bild(a.p)}<div><h4>${a.n}× ${S.PRODUKTE[a.p].n}${a.m ? ` in ${S.FILAMENTE[a.m].n}` : ''}</h4><p>${a.gross ? '<b class="gross">Großauftrag</b> ' : a.endlos ? `<b class="gross">Endlos, Stufe ${a.endlos}</b> ` : ''}${S.STAMM[a.kunde] ? `${S.STAMM[a.kunde].wer}, ` : ''}${esc(a.kunde)}${S.treue(a.kunde) ? `, Treue ${S.treue(a.kunde)}` : ''}</p><p><b>${eur(a.lohn)}</b> und <b>${a.ruf} Ruf</b></p><p>${neu ? S.gemuetlich() ? 'Ohne Frist, das Angebot wartet auf dich' : `${zeit(a.frist)} Zeit, Angebot gilt noch <span data-live="b${a.id}">${zeit(a.bis)}</span>` : `<span data-live="d${a.id}">${a.da}</span> von ${a.n} geliefert${S.gemuetlich() && !a.endlos ? '' : `, noch <span data-live="r${a.id}">${zeit(a.rest)}</span>`}`}</p>${neu ? imLager(a.p, a.m, a.n) : abgeben(a.id)}</div>${neu ? `<div class="knoepfe" style="flex-direction:column">${knopf('nimm:' + a.id, 'Annehmen', s.auftraege.filter(a => !a.endlos).length < 3)}<button class="k" data-akt="ab:${a.id}">Ablehnen</button></div>` : '<span></span>'}</div>`;
+      return kopf + `<p class="leise">Aufträge zahlen mehr als der Markt und bringen Ruf. Passende Teile gehen automatisch zuerst an deine Kunden. Mit einem Vorrat im Lager kannst du sofort liefern. Steht ein Filament dabei, zählen nur Teile daraus.</p>
         ${s.auftraege.length ? '<h3>Angenommen</h3>' + s.auftraege.map(a => z(a)).join('') : ''}<h3>Angebote</h3>${s.angebote.map(a => z(a, true)).join('') || '<p class="leise">Gerade fragt niemand an. Bald meldet sich jemand.</p>'}${stammTafel(s)}`;
     },
     forschung(s) {
@@ -208,7 +220,8 @@
       return `<h3>Neue Drucker und Produkte</h3>${offen.slice(0, 4).map(z).join('')}${offen.length > 4 ? `<p class="leise">${offen.length - 4} weitere folgen danach.</p>` : ''}${fertig ? `<p class="leise">${offen.length ? fertig + ' bereits erforscht.' : 'Alles erforscht.'}</p>` : ''}<h3>Verbesserungen</h3>${S.FORSCHUNG.filter(f => f.max).map(z).join('')}`;
     },
     material(s) {
-      const max = S.lagerMax(), kopf = reihe('material', [['lager', 'Lager'], ['kunde', 'Filamentkunde']]);
+      const max = S.lagerMax(), kopf = reihe('material', [['teile', 'Fertige Teile'], ['lager', 'Material'], ['kunde', 'Filamentkunde']]);
+      if (reiter.material === 'teile') return kopf + teileTafel(s);
       if (reiter.material === 'kunde') return kopf + `<p class="leise">Jedes Filament hat Stärken und Ansprüche. Der Preisfaktor gilt für jedes Teil daraus. Temperaturen sind übliche Richtwerte.</p>` + Object.entries(S.FILAMENTE).map(([m, f]) => {
         const frei = S.filamentFrei(m), fo = S.FORSCHUNG.find(x => x.filament === m);
         return `<div class="zeile stoff ${frei ? '' : 'gesperrt'}">${bild('s_' + m)}<div><h4>${f.n}</h4><p>${f.info}</p></div><b>${zahl(f.wert, 2)}×</b><dl><dt>Stark</dt><dd>${f.plus}</dd><dt>Schwach</dt><dd>${f.minus}</dd><dt>Bauraum</dt><dd>${S.BAURAUM[f.raum]}</dd><dt>Düse und Bett</dt><dd>${f.duese} °C, ${f.bett} °C</dd><dt>Tempo</dt><dd>${Math.round(f.tempo * 100)} %, höchstens „${S.PROFILE[f.voll].n}“</dd>${f.hart ? '<dt>Außerdem</dt><dd>gehärtete Düse</dd>' : ''}${f.feucht >= .05 ? `<dt>Feuchtigkeit</dt><dd>${f.feucht > .1 ? 'sehr empfindlich' : 'empfindlich'}, Trockner hilft</dd>` : ''}${frei ? '' : `<dt>Freischalten</dt><dd>Forschung ab ${fo.ruf} Ruf</dd>`}</dl></div>`;
@@ -270,7 +283,7 @@
       if (tab === 'filament') return kopf + `<p class="leise">Für ${P.n}. Bauraum dieses Druckers: <b>${S.BAURAUM[S.bauraum(d)]}</b>.</p>` + Object.entries(S.FILAMENTE).filter(([m]) => S.filamentFrei(m)).sort((a, b) => S.filamenteFuer(d, d.produkt).includes(b[0]) - S.filamenteFuer(d, d.produkt).includes(a[0])).map(([m, f]) => {
         const k = S.kannFilament(d, m), passt = !P.nur || P.nur.includes(m), pr = Math.min(d.profil, f.voll), ri = S.risiko(d, m, pr), warn = ['warping', 'duese', 'feucht'].filter(g => ri[g] >= .03);
         return `<div class="zeile ${k === true && passt ? '' : 'gesperrt'}">${bild('s_' + m)}<div><h4>${f.n}</h4>${k !== true ? `<p>${k}</p>` : !passt ? `<p>Nicht geeignet für ${P.n}.</p>` : `<p><b><span data-live="fp${m}">${eur(S.stueckpreis(d.produkt, m, pr))}</span></b> je Teil, Tempo ${proz(f.tempo)}</p><p class="${S.fehler(d, m, pr) > .15 ? 'minus' : ''}">${proz(S.fehler(d, m, pr))} Fehldrucke${warn.length ? ': ' + warn.map(g => S.GRUND[g].n).join(', ') : ''}</p>${P.passt === m ? '<p class="plus">Kunden wünschen sich genau das: +20\u00a0%</p>' : ''}`}</div>${d.fil === m ? '<b class="plus">Eingelegt</b>' : k === true && passt ? `<button class="k h" data-akt="filament:${m}" aria-label="${f.n} einlegen">Einlegen</button>` : '<span></span>'}</div>`;
-      }).join('') + (Object.keys(S.FILAMENTE).some(m => !S.filamentFrei(m)) ? '<p class="leise">Weitere Filamente schaltest du unter „Forschung“ frei. Was sie können, steht unter „Material“ in der Filamentkunde.</p>' : '') + alle;
+      }).join('') + (Object.keys(S.FILAMENTE).some(m => !S.filamentFrei(m)) ? '<p class="leise">Weitere Filamente schaltest du unter „Forschung“ frei. Was sie können, steht im Lager in der Filamentkunde.</p>' : '') + alle;
       if (tab === 'farbe') return kopf + `<h3>Farbe für ${S.PRODUKTE[d.produkt].n}</h3><div class="farben" role="group">${[['', { n: 'Ohne', f: '' }], ...Object.entries(S.FARBEN)].map(([f, x]) => { const w = f && S.entdeckt(d.produkt, f) ? S.farbWert(d.produkt, f) : null; return `<button data-akt="farbe:${f}" aria-pressed="${(s.farben[d.produkt] || '') === f}"><i style="${f ? 'background:' + x.f : ''}"></i>${x.n}<small>${!f ? 'neutral' : w == null ? 'unbekannt' : w ? `+${Math.round(w * 100)} %` : '±0 %'}</small></button>`; }).join('')}</div>
         <div class="block"><span class="leise">${s.farben[d.produkt] && !S.entdeckt(d.produkt, s.farben[d.produkt]) ? `Farbtest läuft: <b data-live="ft">${s.probe[d.produkt + ':' + s.farben[d.produkt]] || 0}</b> von ${S.PROBE} Teilen verkauft.` : 'Kunden haben zu jedem Produkt eine Lieblingsfarbe und zwei gute.'} Die Farbe gilt für alle Drucker mit diesem Produkt.</span></div>`;
       if (tab === 'technik') return kopf + `<div class="zeile text"><div><h4>Ausbau Stufe ${d.st}</h4><p>${d.st < 5 ? `Stufe ${d.st + 1}: 15 % mehr Grundtempo, weniger Fehldrucke` : 'Voll ausgebaut'}</p>${stufen(d.st, 5)}</div>${d.st < 5 ? knopf('ausbau', eur(S.stufenPreis(d)), s.geld >= S.stufenPreis(d), 'aria-label="Drucker ausbauen"') : ''}</div>
@@ -288,7 +301,8 @@
         <h3>Druckprofil</h3><div class="wahl profil">${S.PROFILE.map((x, i) => { const geht = !Fi || i <= Fi.voll; return `<button data-akt="profil:${i}" aria-pressed="${d.profil === i}" class="${geht ? '' : 'zu-kalt'}">${x.n}<small>${x.schicht} mm, Tempo ${proz(x.tempo)}</small><small>Preis ${proz(x.wert)}</small><small>${geht ? proz(S.fehler(d, d.fil, i)) + ' Fehldrucke' : 'Zu schnell für ' + Fi.n}</small></button>`; }).join('')}</div>
         ${Fi ? einstTafel(s, d) : ''}
         <h3>Preis für ${P.n}</h3><div class="wahl drei">${S.PREISE.map((x, i) => `<button data-akt="preis:${i}" aria-pressed="${S.preisStufe(d.produkt) === i}">${x.n}<small>${proz(x.preis)} vom Marktpreis</small><small>${['Nachfrage sinkt nur halb so schnell', 'Ausgewogen', 'Nachfrage sinkt fast doppelt so schnell'][i]}</small></button>`).join('')}</div>
-        <p class="leise">Der Preis gilt für alle Drucker mit diesem Produkt. Fein lohnt sich, wenn die Nachfrage sinkt: weniger Teile, aber jedes bringt mehr. Schnell lohnt sich bei Aufträgen mit knapper Zeit.</p>${alle}
+        <p class="leise">Der Preis gilt für alle Drucker mit diesem Produkt. Fein lohnt sich, wenn die Nachfrage sinkt: weniger Teile, aber jedes bringt mehr. Schnell lohnt sich bei Aufträgen mit knapper Zeit.</p>
+        <h3>Vorrat im Lager</h3>${vorratWahl(s, d.produkt)}<p class="leise">So viele Teile hältst du für Aufträge und bessere Preise zurück. Gerade im Lager: <b data-live="fv">${zahl(S.fertigVon(d.produkt))}</b>.</p>${alle}
         <div class="block"><span class="leise">Verkaufst du viel vom Gleichen, sinkt der Preis. Er erholt sich mit der Zeit. Jede Meisterstufe erhöht den Preis dauerhaft um 4 %, die nächste kommt bei ${zahl(S.MEISTER[Math.min(4, S.meister(d.produkt))])} verkauften Teilen.</span></div>`;
     },
   };
@@ -427,6 +441,9 @@
     else if (a === 'ab') S.lehneAb(+x);
     else if (a === 'gibab') melde(S.gibAb(+x));
     else if (a === 'forsche') melde(S.forsche(x));
+    else if (a === 'vorrat') melde(S.setzeVorrat(x, +y));
+    else if (a === 'ausverkauf') melde(S.verkaufeLager(x, y === 'alle' ? 1e9 : Math.ceil(S.fertigVon(x) / 2)));
+    else if (a === 'regal') melde(S.baueRegal());
     else if (a === 'stoff') melde(S.kaufeMaterial(x, +y));
     else if (a === 'einstellen') melde(S.stelleEin(x));
     else if (a === 'entlassen') melde(S.entlasse(x));
@@ -514,6 +531,7 @@
   function klick(t) {
     if (!t) { if (tafel) schliesse(); return; }
     if (t.drohne) { S.fangeDrohne(); kopf(); return; }
+    if (t.regal) { reiter.material = 'teile'; oeffne('material'); return; }
     if (t.kunde) { reiter.auftraege = 'kunden'; oeffne('auftraege'); return; }
     if (t.arm != null) { waehleArm(t.arm); return; }
     if (t.platz != null) { reiter.laden = 'drucker'; oeffne('laden'); platzWahl = t.platz; Welt.waehle(null, t.platz); return; }
@@ -528,7 +546,7 @@
     if (e.detail) b.blur(); // nach Mausklick gehört die Leertaste wieder der Pause
     if (b.dataset.akt) tue(b.dataset.akt);
     else if (b.dataset.tempo) { tempo = +b.dataset.tempo; kopf(); }
-    else { platzWahl = null; tafel === b.dataset.tafel ? schliesse() : oeffne(b.dataset.tafel); }
+    else { platzWahl = null; if (b.dataset.tafel === 'material' && !b.closest('#dock')) reiter.material = 'lager'; tafel === b.dataset.tafel ? schliesse() : oeffne(b.dataset.tafel); }
   });
   addEventListener('keydown', e => {
     if ($('dialog').open || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -576,7 +594,7 @@
   const EINSTIEG = [
     { t: 'Willkommen in deiner Garage!', x: s => voll(s) ? `Das erste Teil ist fertig. ${tippen} auf den Drucker, um es einzusammeln und zu verkaufen.` : 'Dein erster Drucker läuft schon. Gleich ist ein Schlüsselanhänger fertig.', ok: s => s.leben.hand > 0, wo: zumDrucker },
     { t: 'Mehr Drucker, mehr Geld', x: s => s.geld >= S.DRUCKER.mini.preis ? 'Kauf im Shop einen zweiten Krümel Mini.' : `Ein zweiter kostet ${eur(S.DRUCKER.mini.preis)}. Sammle weiter ein, bis es reicht.`, ok: s => s.drucker.length > 1, wo: s => s.geld >= S.DRUCKER.mini.preis ? inTafel('laden', 'drucker:mini', 'drucker') : zumDrucker(s) },
-    { t: 'Nachschub besorgen', x: s => s.geld >= S.kgPreis('pla') ? 'Ohne Filament steht alles still. Kauf unter Material etwas nach.' : 'Ohne Filament steht alles still. Sammle Teile ein, dann kaufst du etwas nach.', ok: s => s.lager.pla > letztesPla + .2, wo: s => s.geld >= S.kgPreis('pla') ? inTafel('material', 'stoff:pla', 'lager') : zumDrucker(s) },
+    { t: 'Nachschub besorgen', x: s => s.geld >= S.kgPreis('pla') ? 'Ohne Filament steht alles still. Kauf im Lager unter Material etwas nach.' : 'Ohne Filament steht alles still. Sammle Teile ein, dann kaufst du etwas nach.', ok: s => s.lager.pla > letztesPla + .2, wo: s => s.geld >= S.kgPreis('pla') ? inTafel('material', 'stoff:pla', 'lager') : zumDrucker(s) },
     { t: 'Dein erster Kunde', x: s => s.angebote.length ? 'Vor der Garage wartet jemand. Nimm den Auftrag an, er zahlt mehr als der normale Verkauf.' : 'Aufträge zahlen mehr als der normale Verkauf. Gleich kommt jemand vorbei.', ok: s => s.auftraege.length || s.stat.auftraege, wo: s => s.angebote.length ? inTafel('auftraege', 'nimm:', 'kunden') : zumDrucker(s) },
     { t: 'Das war’s schon!', x: () => `Fertige Teile zählen von selbst für den Auftrag. Ab jetzt zeigt dir das gelbe Feld hier dein nächstes Ziel. ${finger ? 'Zwei Finger zoomen und drehen die Ansicht.' : 'Mit dem Mausrad zoomst du, mit der rechten Maustaste drehst du.'}`, ende: true },
   ];

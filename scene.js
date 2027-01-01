@@ -444,6 +444,30 @@
     sonne.target.position.copy(W.mitte); sonne.position.copy(W.mitte).add(new T.Vector3(14, 26, 12)); sz.add(sonne.target);
     lampe.position.set(mx, h + 1.5, mz); lampe.distance = W.radius * 4;
   }
+  // ---- Regal für fertige Teile an der offenen Seite, gut zu sehen. Je Produkt ein Musterteil, die Menge zeigen Kartons.
+  let regal = null, regalSig = '', regalUhr = 0, regalKlick = null;
+  function baueRegal(s) {
+    const r = Sim.raum(s.ort), je = [5, 6, 8, 10][s.ort], W1 = .62, L = je * W1 + .1, H = [1.2, .68, .16], max = Sim.fertigMax(), fach = je * 3, plaetze = [];
+    const arten = {}; for (const k in s.fertig) { const [p, m, , x] = k.split(':'), a = arten[p] || (arten[p] = { n: 0, f: ton(s, p, m, (x || '').includes('b')) }); a.n += s.fertig[k]; }
+    for (const p of Object.keys(arten).sort((a, b) => arten[b].n - arten[a].n)) { const a = arten[p], n = Math.max(1, Math.round(a.n / max * fach)); for (let i = 0; i < n && plaetze.length < fach; i++) plaetze.push([p, a.f, i === 0 && plaetze.filter(x => x[2]).length < 8]); }
+    const sig = s.ort + '|' + plaetze.join(); if (sig === regalSig) return; regalSig = sig;
+    if (regal) { sz.remove(regal); regal.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }
+    regal = new T.Group(); regal.position.set(r.x1 + .62, -.32, r.z0 + .5 + L / 2); regal.rotation.y = Math.PI / 2;
+    const t = [[box(L, 1.75, .05), F.weiss, 0, .87, -.27], ...H.map(y => [box(L, .06, .56), F.holz, 0, y, 0])];
+    for (const x of [-L / 2, 0, L / 2]) for (const q of [-.25, .25]) t.push([box(.08, 1.8, .08), F.blau, x, .9, q]);
+    const pos = [], nor = [], col = [], c = new T.Color();
+    plaetze.forEach(([p, f, muster], i) => {
+      const g = inFarbe(p, f), x = (i % je - (je - 1) / 2) * W1, y = H[Math.floor(i / je)] + .03, P = g.attributes.position.array, N = g.attributes.normal.array, C = g.attributes.color.array;
+      if (!muster) { const k = ((i * 7) % 5 - 2) * .03; c.setRGB(C[0], C[1], C[2]); t.push([box(.46, .34, .42), i % 2 ? 0xd9aa74 : 0xcb9a63, x, y + .17, 0, 0, k], [box(.13, .345, .425), c.getHex(), x, y + .17, 0, 0, k]); return; }
+      if (!g.boundingBox) g.computeBoundingBox(); const b = g.boundingBox, m = Math.min(.42 / (b.max.y - b.min.y), .48 / (b.max.z - b.min.z), .5 / (b.max.x - b.min.x));
+      for (let k = 0; k < P.length; k += 3) { pos.push((P[k] - (b.min.x + b.max.x) / 2) * m + x, (P[k + 1] - b.min.y) * m + y, (P[k + 2] - (b.min.z + b.max.z) / 2) * m); nor.push(N[k], N[k + 1], N[k + 2]); col.push(C[k], C[k + 1], C[k + 2]); }
+    });
+    regal.add(netz(form(t)));
+    if (pos.length) { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(nor, 3)); g.setAttribute('color', new T.Float32BufferAttribute(col, 3)); regal.add(netz(g, matte, false)); }
+    W.regalDreiecke = pos.length / 9;
+    regalKlick = new T.Mesh(box(L, 1.8, .7)); regalKlick.position.y = .9; regalKlick.visible = false; regalKlick.userData = { regal: 1 }; regal.add(regalKlick);
+    sz.add(regal);
+  }
   // ---- Einrichtung
   const blatt = (a, h, l) => [new T.SphereGeometry(.16, 10, 8).scale(.5, .12, l), h > .9 ? 0x3f9d57 : 0x2f7d46, Math.cos(a) * .22, h, Math.sin(a) * .22, -.6 * Math.sin(a), -a + Math.PI / 2, .6 * Math.cos(a)];
   const DEKO = {
@@ -640,7 +664,7 @@
   function treffer(e) {
     const b = ren.domElement.getBoundingClientRect(); maus.set((e.clientX - b.left) / b.width * 2 - 1, 1 - (e.clientY - b.top) / b.height * 2);
     strahl.setFromCamera(maus, cam);
-    const t = strahl.intersectObjects([...(drohne && drohne.visible ? [drohne.userData.klick] : []), ...[...kunden.values()].map(k => k.klick), ...[...drucker.values()].map(k => k.klick), ...[...arme.values()].map(z => z.klick), ...felder.filter(f => f.visible).map(f => f.userData.klick)], false)[0];
+    const t = strahl.intersectObjects([...(regalKlick ? [regalKlick] : []), ...(drohne && drohne.visible ? [drohne.userData.klick] : []), ...[...kunden.values()].map(k => k.klick), ...[...drucker.values()].map(k => k.klick), ...[...arme.values()].map(z => z.klick), ...felder.filter(f => f.visible).map(f => f.userData.klick)], false)[0];
     return t ? t.object.userData : null;
   }
   const v3 = new T.Vector3();
@@ -753,6 +777,7 @@
     const kitZahl = s.drucker.filter(d => KIT[d.art]).length, kitFein = !!ma && ma.fein && kitZahl <= 3 && G.stufe < 2;
     uhr += dt; const zeit = ruhig ? 0 : uhr, stufe = Sim.stufe('slicer');
     const ok = s.ort + JSON.stringify(s.look); if (ortGebaut !== ok) { baueRaum(s.ort); ortGebaut = ok; }
+    if ((regalUhr -= dt) <= 0) { regalUhr = .5; baueRegal(s); }
     // Tageslicht
     const tz = (s.t % Sim.TAG) / Sim.TAG, nacht = Math.max(0, Math.min(1, (tz - .68) / .1)) * (1 - Math.max(0, Math.min(1, (tz - .92) / .08)));
     sz.background.copy(cA).lerp(cB, nacht); himmel.intensity = 1.5 - nacht * .95; sonne.intensity = 2.6 - nacht * 2.1; lampe.intensity = nacht * W.radius * 2.6; if (ma) ma.licht(1 - nacht * .7);

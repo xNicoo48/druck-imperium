@@ -58,3 +58,22 @@ for (const hart of [0, 1]) {
 // Gewitterluft erhöht das Risiko
 s = neu(); { const vor = S.fehler(s.drucker[0]); s.feuchtZeit = 60; assert(S.fehler(s.drucker[0]) > vor); }
 console.log('Regeln Teil 4 ok');
+
+// Teil 5: Lager für fertige Teile
+{
+  let s = S.neu(); s.geld = 1e6; s.bisEreignis = s.bisDrohne = s.bisAngebot = 1e9; s.angebote = []; const d = s.drucker[0];
+  const drucke = n => { d.aus = n; S.sammle(d.id, true); };
+  let g = s.geld; drucke(5); assert(s.geld > g && S.fertigVon() === 0);                              // ohne Vorrat wie bisher
+  assert(S.setzeVorrat('anhaenger', 1)); assert.strictEqual(S.vorratZiel('anhaenger'), 8);
+  g = s.geld; const v = s.leben.teile; drucke(5); assert(s.geld === g && S.fertigVon('anhaenger') === 5 && s.leben.teile === v);
+  drucke(5); assert(S.fertigVon() === 8 && s.leben.teile === v + 2 && s.geld > g);                   // der Überschuss wird verkauft
+  s.angebote = [{ id: 900, p: 'anhaenger', n: 6, da: 0, kunde: 'x', frist: 100, bis: 100, lohn: 77, ruf: 2 }];
+  assert(S.nimmAn(900) === true); S.schritt(.05); assert(!s.auftraege.length && S.fertigVon() === 2 && s.stat.auftraege === 1);
+  s.auftraege = [{ id: 901, p: 'anhaenger', m: 'petg', n: 2, da: 0, kunde: 'x', rest: 100, lohn: 1, ruf: 0 }]; S.schritt(.05); assert.strictEqual(S.fertigVon(), 2);   // falsches Filament bleibt liegen
+  s.auftraege = []; s.vertraege = [{ id: 902, p: 'anhaenger', n: 3, da: 0, rest: 3, tage: 3, lohn: 10, ruf: 1, patzer: 0 }]; S.schritt(.05); assert(s.vertraege[0].da === 2 && !S.fertigVon());
+  s.vertraege = []; drucke(8); const soll = S.lagerErloes('anhaenger', 99); g = s.geld; assert(S.verkaufeLager('anhaenger', 99)); assert(Math.abs(s.geld - g - soll) < .01 && !S.fertigVon());
+  assert(S.baueRegal() === true && S.fertigMax() === 120); for (const p of ['anhaenger', 'topf']) S.setzeVorrat(p, 4);
+  drucke(100); d.produkt = 'topf'; drucke(50); assert.strictEqual(S.fertigVon(), 120);                // nie mehr als Platz
+  const alt = JSON.parse(JSON.stringify(s)); delete alt.fertig; delete alt.vorrat; delete alt.regal; s = S.lade(alt); assert(S.fertigMax() === 80 && !S.fertigVon()); S.schritt(.1);
+  console.log('Regeln Teil 5 ok');
+}
