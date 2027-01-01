@@ -41,6 +41,9 @@ Neue Spiele starten mit einem kurzen Tutorial (`EINSTIEG` in `ui.js`). Jeder Sch
 - Gemütlich (Standard) oder hart. Gemütlich gibt es keine Fristen und Strafen, alles wartet. Hart hat Fristen, und drei Tage im Minus heißen Pleite.
 - Grundtakt: `RUHE` in `sim.js`. Eine echte Sekunde bei 1× sind 0,5 Spielsekunden, `ui.js` rechnet Zeiten und Einnahmen für die Anzeige um.
 - Lager für fertige Teile: `fertig`, `vorrat` und `regal` in `sim.js`. Neue Drucke gehen erst an Aufträge und Verträge, dann in den eingestellten Vorrat, der Rest wird verkauft (`ablegen`). Offene Aufträge bedienen sich selbst (`ausLager`).
+- Farbe gilt je Drucker (`d.farbe`) und steckt im Stapel (Produkt:Filament:Profil:Zusatz:Farbe). Aufträge können eine Farbe verlangen, alle vier Tage wechselt die Modefarbe (`s.mode`).
+- Wunschaufträge (`WUENSCHE`): Der Kunde beschreibt den Zweck, Filament und Profil sucht man selbst. Der Disponent nimmt sie nicht an.
+- Ein Drucker wartet, solange seine Tafel offen ist (`S.halte`).
 - Meldungen: immer nur eine gleichzeitig, leise Meldungen nur nach 30 Sekunden Ruhe (`hinweis` in `ui.js`).
 - Stammkunden mit Treue, Firmenverträge, Rivalen mit Marktanteilen, Ereignisse mit Entscheidungen, Team mit Erfahrung und Talenten.
 - Verschleiß und Wartung, Fehldrucke selbst reparieren, Recycler, Mehrfarbdruck, Druckeinstellungen in drei Tiefen.

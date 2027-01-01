@@ -315,3 +315,6 @@ body { touch-action: manipulation; -webkit-tap-highlight-color: transparent; ove
 .wahl.vorrat { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; } .wahl.vorrat button { min-height: 44px; padding: 4px 2px; align-items: center; font-size: 14px; }
 .zeile.teil .wahlzeile, .zeile.teil .knoepfe { grid-column: 1 / -1; } .zeile.teil .wahl { padding: 4px 0; } .zeile.teil .knoepfe { justify-content: stretch; } .zeile.teil .knoepfe .k { flex: 1; }
 .zeile p.plus { color: var(--plus, #1d7a46); font-weight: 700; }
+/* Farben an Aufträgen und im Farbwähler */
+.tupf { display: inline-block; width: .8em; height: .8em; margin: 0 .25em 0 .05em; border-radius: 50%; box-shadow: 0 0 0 1px #1d2a3f55; vertical-align: -.05em; }
+.farben .marke { color: var(--tinte); font-weight: 700; }

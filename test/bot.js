@@ -36,10 +36,11 @@ for (let l = 0; l < laeufe; l++) {
     while (s.kapseln) S.oeffneKapsel();
     if (S.kapselPreis() < s.geld * .05 && Object.keys(s.figuren).length < 12) S.kaufeKapsel();
     for (const k in S.FIGUREN) if (!s.figuren[k]) S.baueFigur(k);
-    for (const p of new Set(s.drucker.map(d => d.produkt))) {      // Farben der Reihe nach testen
-      const f = s.farben[p], alle = Object.keys(S.FARBEN);
-      if (f && S.entdeckt(p, f) && S.farbWert(p, f) < .2) S.setzeFarbe(p, alle.find(x => !S.entdeckt(p, x)));
-      else if (!f) S.setzeFarbe(p, alle[0]);
+    for (const d of s.drucker) {      // Farben der Reihe nach testen, bestellte zuerst
+      const f = d.farbe, p = d.produkt, alle = Object.keys(S.FARBEN), a = s.auftraege.find(a => a.f && a.p === p && !a.wunsch && !S.druckenFuer(a));
+      if (a) S.setzeFarbe(d.id, a.f);
+      else if (s.auftraege.some(a => a.f === f && a.p === p)) continue;
+      else if (!f || (S.entdeckt(p, f) && S.farbWert(p, f) < .2)) S.setzeFarbe(d.id, alle.find(x => !S.entdeckt(p, x)) || alle.find(x => S.farbWert(p, x) === .2));
     }
     if (s.ort && !s.team.some(w => w.art === 'buero')) S.stelleEin('buero');
     if (s.drucker.length > 2 && s.arme.length < 1 + s.ort && S.armPreis() < s.geld * .3 && S.plaetze() > s.drucker.length + s.arme.length) S.kaufeArm();

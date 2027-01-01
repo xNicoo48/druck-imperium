@@ -86,3 +86,25 @@ console.log('Regeln Teil 4 ok');
   assert(s.leben.strasse > 50 && stuecke > 3 && drauf === 0, [s.leben.strasse, stuecke, drauf].join());
   console.log('Regeln Teil 6 ok');
 }
+
+// Teil 7: Farbe je Drucker, Farbaufträge, Modefarbe, Wunschaufträge, wartender Drucker
+{
+  let s = S.neu(); s.geld = 1e7; s.bisEreignis = s.bisDrohne = s.bisAngebot = s.bisWunsch = 1e9; S.kaufeDrucker('mini'); const [a, b] = s.drucker;
+  const drucke = (d, n) => { d.aus = n; S.sammle(d.id, true); }, still = () => s.drucker.forEach(d => { d.fort = 0; d.laeuft = false; });
+  assert(S.setzeFarbe(a.id, 'blau') && a.farbe === 'blau' && b.farbe === ''); S.setzeFarbe(a.id, 'rot', true); assert(a.farbe === 'rot' && b.farbe === 'rot');
+  S.setzeFarbe(b.id, 'blau'); s.auftraege = [{ id: 1, p: 'anhaenger', f: 'blau', n: 3, da: 0, kunde: 'x', rest: 99, lohn: 9, ruf: 1 }];
+  assert.strictEqual(S.druckenFuer(s.auftraege[0]), 1); drucke(a, 5); assert.strictEqual(s.auftraege[0].da, 0); drucke(b, 3); assert(!s.auftraege.length);
+  const ohne = S.stueckpreis('anhaenger', 'pla', 1, '', 'lila'); s.mode = { f: 'lila', bis: 99 }; assert(Math.abs(S.stueckpreis('anhaenger', 'pla', 1, '', 'lila') / ohne - 1.15) < 1e-9);
+  // Wunschauftrag: nur wer Filament und Farbe trifft, liefert. Der Disponent lässt die Finger davon.
+  s.angebote = [{ id: 2, p: 'anhaenger', f: 'blau', wunsch: { i: 5, m: ['petg', 'asa'], pr: null }, n: 2, da: 0, kunde: 'Stadtgärtnerei', frist: 1e9, bis: 1e9, lohn: 50, ruf: 6 }];
+  s.ort = 1; S.stelleEin('buero'); b.fil = 'petg'; still(); S.schritt(3); assert.strictEqual(s.angebote.length, 1);
+  assert(S.nimmAn(2) === true && S.normale().length === 0); b.fil = 'pla'; drucke(b, 2); assert.strictEqual(s.auftraege[0].da, 0);
+  const kap = s.kapseln; b.fil = 'petg'; drucke(b, 2); assert(!s.auftraege.length && s.kapseln === kap + 1 && s.leben.wunsch === 1);
+  s.bisWunsch = 0; s.angebote = []; s.stat.auftraege = 5; S.schritt(.1); assert(s.angebote.some(x => x.wunsch && x.f && x.n >= 2), 'Wunsch kommt');
+  // Wartet, solange die Tafel offen ist
+  still(); s.lager.pla = s.lager.petg = 9; S.halte(a.id); S.schritt(2); assert(a.fort === 0 && b.laeuft); S.halte(null); S.schritt(1); assert(a.laeuft);
+  // Alter Spielstand: Farbe je Produkt wandert an die Drucker und in den Bestand
+  const alt = JSON.parse(JSON.stringify(s)); alt.farben = { anhaenger: 'gelb' }; alt.drucker.forEach(d => delete d.farbe); alt.fertig = { 'anhaenger:pla:1:': 4 }; delete alt.mode;
+  s = S.lade(alt); assert(s.drucker.every(d => d.farbe === 'gelb') && s.fertig['anhaenger:pla:1::gelb'] === 4); S.schritt(.5);
+  console.log('Regeln Teil 7 ok');
+}

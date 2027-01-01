@@ -105,7 +105,7 @@
   }
   const inFarbe = (p, f) => f === 'bunt' ? farbForm[p + f] || (farbForm[p + f] = buntForm(p)) : f ? farbForm[p + f] || (farbForm[p + f] = form(BAU[p](Sim.FARBEN[f] ? Sim.FARBEN[f].f : Sim.FILAMENTE[f].teil || Sim.FILAMENTE[f].farbe))) : produktForm[p];
   // Ohne gewählte Farbe zeigt das Teil die Naturfarbe seines Filaments
-  const ton = (s, p, m, bunt) => bunt ? 'bunt' : s.farben[p] || (m && m !== 'pla' ? m : '');
+  const ton = (f, m, bunt) => bunt ? 'bunt' : f || (m && m !== 'pla' ? m : '');
 
   // ---- Sammelfiguren, etwa 0,6 hoch
   const auge = (x, y, z, r = .045) => [[kugel(r), F.weiss, -x, y, z], [kugel(r), F.weiss, x, y, z], [kugel(r * .5), F.tinte, -x, y, z + r * .75], [kugel(r * .5), F.tinte, x, y, z + r * .75]];
@@ -329,7 +329,7 @@
   function fahre(s, z, a) {
     const d = s.drucker.find(d => d.id === a.zu), k = d && drucker.get(d.id); if (!k) return;
     const seite = Math.sign(Sim.platzPos(d.platz).x - z.g.position.x), bett = k.kit && !d.gh && !d.fehl && (!d.laeuft || d.fort < .25), q = masseVon(d.produkt), f = KITGROSS / armGross, hang = bett && d.art === 'harz';
-    const t = new T.Group(), n = netz(inFarbe(d.produkt, ton(s, d.produkt, d.fil, d.bunt))); n.scale.setScalar(f); t.add(n); t.scale.setScalar(armGross);
+    const t = new T.Group(), n = netz(inFarbe(d.produkt, ton(d.farbe, d.fil, d.bunt))); n.scale.setScalar(f); t.add(n); t.scale.setScalar(armGross);
     t.userData = { name: d.produkt, grip: q.y * f * .5, gripRadius: Math.min(.12, Math.max(q.x, q.z) * f * .42) };
     if (bett) { k.g.updateWorldMatrix(true, false); k.sockel.updateWorldMatrix(true, false); t.position.copy(k.sockel.localToWorld(k.kit.ablageort)); if (hang) t.rotation.x = Math.PI; t.visible = false; k.haelt = true; z.halter = k; }
     else t.position.set(z.g.position.x + seite * ABLAGE.x, ABLAGE.y + .02, z.g.position.z + ABLAGE.z);
@@ -368,11 +368,21 @@
     if (b.zL - Math.min(...reihen) > .5) band(b.x - .2, b.x + .2, Math.min(...reihen) - .2, b.zL - .21);
     band(b.x - .2, b.ende, b.zL - .2, b.zL + .2); return form(t);
   }
+  // Band vom Packtisch nach draußen zum Lagerregal
+  let lagerBand = null;
+  function baueLagerBand(ort) {
+    const b = Sim.lagerBahn(), t = [], band = (l, quer, x, z) => { const r = quer ? (w, h, d) => box(w, h, d) : (w, h, d) => box(d, h, w); t.push([r(l, .1, .42), 0x2b3442, x, .2, z], [r(l, .012, .34), 0x59636f, x, .257, z]); for (const a of [-1, 1]) t.push([r(l, .1, .03), F.gelb, x + (quer ? 0 : a * .2), .25, z + (quer ? a * .2 : 0)]);
+      for (let i = 0, n = Math.floor(l / .45); i < n; i++) { const o = -l / 2 + .3 + i * .45; t.push([r(.03, .014, .34), 0x3a4657, x + (quer ? o : 0), .258, z + (quer ? 0 : o)]); } };
+    band(b.x - b.xa + .2, true, (b.x + b.xa) / 2 + .1, b.z); band(b.z - b.ende - .2, false, b.x, (b.z + b.ende) / 2 - .1);
+    const n = Math.max(2, Math.round((b.z - b.ende) / 1.8)); for (let i = 0; i < n; i++) t.push([box(.38, .48, .08), F.tinte, b.x, -.08, b.ende + .2 + i * (b.z - b.ende - .2) / (n - 1)]);
+    lagerBand = netz(form(t), metall); lagerBand.userData.ort = ort; sz.add(lagerBand);
+  }
   function bewegeStrecke(s) {
     const an = !!Sim.stufe('strasse'), b = an && Sim.bahnen(), sp = Sim.ORTE[s.ort].sp, reihen = an ? b.reihen.filter((z, i) => [...s.drucker, ...s.arme].some(d => Math.floor(d.platz / sp) === i)) : [], key = an ? s.ort + ':' + reihen.length + ':' + reihen[0] + ':' + reihen[reihen.length - 1] : '';
     if (key !== streckeKey) { streckeKey = key; if (strecke) { sz.remove(strecke); strecke.geometry.dispose(); strecke = null; } if (reihen.length) { strecke = netz(bahnForm(b, reihen), metall); sz.add(strecke); } }
-    const n = Math.min(40, s.strecke.length); while (fracht.length < n) { const m = netz(paket, matte); sz.add(m); fracht.push(m); }
-    fracht.forEach((m, i) => { m.visible = i < n; if (i >= n) return; const t = s.strecke[i], [p, fil, , z] = t.was.split(':'), [x, zz] = Sim.bandPunkt(t); m.geometry = t.karton ? paket : inFarbe(p, ton(s, p, fil, z && z.includes('b'))); m.scale.setScalar(t.karton ? .8 : .62); m.position.set(x, .265, zz); m.rotation.y = i; });
+    if (an && !lagerBand) baueLagerBand(s.ort); if (lagerBand && (!an || lagerBand.userData.ort !== s.ort)) { sz.remove(lagerBand); lagerBand.geometry.dispose(); lagerBand = null; }
+    const alles = an ? [...s.strecke.slice(0, 30), ...Sim.zumLager.slice(0, 15).filter(Sim.lagerPunkt)] : s.strecke, n = Math.min(45, alles.length); while (fracht.length < n) { const m = netz(paket, matte); sz.add(m); fracht.push(m); }
+    fracht.forEach((m, i) => { m.visible = i < n; if (i >= n) return; const t = alles[i], [p, fil, , z, f] = t.was.split(':'), [x, zz] = t.z == null ? Sim.lagerPunkt(t) : Sim.bandPunkt(t); m.geometry = t.karton ? paket : inFarbe(p, ton(f, fil, z && z.includes('b'))); m.scale.setScalar(t.karton ? .8 : .62); m.position.set(x, .265, zz); m.rotation.y = i; });
   }
 
   // ---- Raum
@@ -447,9 +457,9 @@
   // ---- Regal für fertige Teile an der offenen Seite, gut zu sehen. Je Produkt ein Musterteil, die Menge zeigen Kartons.
   let regal = null, regalSig = '', regalUhr = 0, regalKlick = null;
   function baueRegal(s) {
-    const r = Sim.raum(s.ort), je = [5, 6, 8, 10][s.ort], W1 = .62, L = je * W1 + .1, H = [1.2, .68, .16], max = Sim.fertigMax(), fach = je * 3, plaetze = [];
-    const arten = {}; for (const k in s.fertig) { const [p, m, , x] = k.split(':'), a = arten[p] || (arten[p] = { n: 0, f: ton(s, p, m, (x || '').includes('b')) }); a.n += s.fertig[k]; }
-    for (const p of Object.keys(arten).sort((a, b) => arten[b].n - arten[a].n)) { const a = arten[p], n = Math.max(1, Math.round(a.n / max * fach)); for (let i = 0; i < n && plaetze.length < fach; i++) plaetze.push([p, a.f, i === 0 && plaetze.filter(x => x[2]).length < 8]); }
+    const r = Sim.raum(s.ort), je = Sim.REGALBREIT[s.ort], W1 = .62, L = je * W1 + .1, H = [1.2, .68, .16], max = Sim.fertigMax(), fach = je * 3, plaetze = [];
+    const arten = {}; for (const k in s.fertig) { const [p, m, , x, f] = k.split(':'), b = p + f, a = arten[b] || (arten[b] = { p, n: 0, f: ton(f, m, (x || '').includes('b')) }); a.n += s.fertig[k]; }
+    for (const a of Object.values(arten).sort((a, b) => b.n - a.n)) { const p = a.p, n = Math.max(1, Math.round(a.n / max * fach)); for (let i = 0; i < n && plaetze.length < fach; i++) plaetze.push([p, a.f, i === 0 && plaetze.filter(x => x[2]).length < 8]); }
     const sig = s.ort + '|' + plaetze.join(); if (sig === regalSig) return; regalSig = sig;
     if (regal) { sz.remove(regal); regal.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }
     regal = new T.Group(); regal.position.set(r.x1 + .62, -.32, r.z0 + .5 + L / 2); regal.rotation.y = Math.PI / 2;
@@ -521,8 +531,8 @@
       let k = kunden.get(a.id); da.add(a.id);
       if (!k) {
         k = baueMensch({ art: 'kunde', id: a.id }); k.z = r.z1 + 3;
-        k.wunsch = netz(inFarbe(a.p, ton(s, a.p, a.m))); k.wunsch.position.y = 1.62; k.g.add(k.wunsch);
-        if (a.gross) { const m = netz(stern); m.position.set(.32, 2.2, 0); k.g.add(m); }
+        k.wunsch = netz(inFarbe(a.p, ton(a.f, a.m))); k.wunsch.position.y = 1.62; k.g.add(k.wunsch);
+        if (a.gross || a.wunsch) { const m = netz(stern); m.position.set(.32, 2.2, 0); k.g.add(m); }
         k.klick = new T.Mesh(box(1, 2.4, 1)); k.klick.position.y = 1.2; k.klick.visible = false; k.klick.userData.kunde = a.id; k.g.add(k.klick); kunden.set(a.id, k);
       }
       k.ziel = r.dock.z - .1 - i * 1.05;
@@ -532,7 +542,7 @@
       const d = k.ziel - k.z, geht = Math.abs(d) > .05; if (geht) k.z += Math.sign(d) * Math.min(Math.abs(d), dt * 1.5);
       if (!da.has(id) && k.z > r.z1 + 2.9) { sz.remove(k.g); kunden.delete(id); continue; }
       k.wunsch.visible = da.has(id); k.wunsch.rotation.y = zeit * 1.3;
-      k.g.position.set(r.x1 + .95, -.32 + (geht ? Math.abs(Math.sin(uhr * 10)) * .04 : 0), k.z); k.g.rotation.y = geht ? (d > 0 ? 0 : Math.PI) : .55;
+      k.g.position.set(r.x1 + 1.75, -.32 + (geht ? Math.abs(Math.sin(uhr * 10)) * .04 : 0), k.z); k.g.rotation.y = geht ? (d > 0 ? 0 : Math.PI) : .55;
       const b = geht ? Math.sin(uhr * 10 + id) * .7 : 0; k.l.rotation.x = b; k.r.rotation.x = -b;
     }
   }
@@ -799,7 +809,7 @@
       const uk = '' + (d.gh || 0) + (d.hz || 0) + (d.dh || 0);
       if (k.uk !== uk) { if (k.um) { k.g.remove(k.um); k.um.traverse(o => { if (o.isMesh) o.geometry.dispose(); }); } k.um = uk === '000' ? null : umbau(M, d); if (k.um) k.g.add(k.um); k.uk = uk; }
       if (k.krone) k.krone.rotation.y = zeit;
-      const fb = ton(s, d.produkt, d.fil, d.bunt); if (k.produkt !== d.produkt + fb) { k.produkt = d.produkt + fb; k.teil.geometry = inFarbe(d.produkt, fb); if (k.kit && d.art === 'mini') k.kit.material.color.set(fb ? Sim.FARBEN[fb] ? Sim.FARBEN[fb].f : Sim.FILAMENTE[fb].teil || Sim.FILAMENTE[fb].farbe : PF[d.produkt] || F.heiss); }
+      const fb = ton(d.farbe, d.fil, d.bunt); if (k.produkt !== d.produkt + fb) { k.produkt = d.produkt + fb; k.teil.geometry = inFarbe(d.produkt, fb); if (k.kit && d.art === 'mini') k.kit.material.color.set(fb ? Sim.FARBEN[fb] ? Sim.FARBEN[fb].f : Sim.FILAMENTE[fb].teil || Sim.FILAMENTE[fb].farbe : PF[d.produkt] || F.heiss); }
       if (k.kit) { // neben einem Greifarm dreht sich die offene Maschine zu ihm
         const a = !d.gh && Sim.armVon(d); k.sockel.rotation.y = a ? (a.platz > d.platz ? 0 : Math.PI) : -Math.PI / 2; k.takt = kitZahl > 6 || G.stufe > 1 ? 2 : 1;
         kitBild(k, d, sdt); k.lampe.material = d.fehl ? lampen.fehl : d.laeuft && laeuft ? lampen.an : lampen.aus; zeigeMarke(k, d, zeit); continue;

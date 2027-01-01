@@ -138,22 +138,22 @@
     { id: 'wartung', n: 'Wartungsplan',     preis: 700,  mal: 4,   max: 3, info: 'Drucker nutzen sich ein Viertel langsamer ab.' },
     { id: 'trocken', n: 'Filamenttrockner', preis: 800,  mal: 5,   max: 3, info: 'Ein Drittel weniger Feuchtigkeit im Filament. Stufe 3 beseitigt sie ganz.' },
     { id: 'fluss',   n: 'High-Flow-Düsen',  preis: 1200, mal: 3.4, max: 4, info: 'Schnelle Profile machen ein Viertel weniger zusätzliche Fehldrucke.' },
-    { id: 'strasse', n: 'Förderstraße',     preis: 24000,   ruf: 38,  info: 'Bänder hinter jeder Reihe bis zum Versand. Packer legen Teile direkt am Drucker aufs Band und laufen nicht mehr zum Versand. Teile vom Band bringen 12 % mehr.', bild: 'strasse' },
-    { id: 'greif',   n: 'Greifarm',         preis: 1100,    ruf: 5,   info: 'Schaltet Roboterarm und Förderband frei. Sie räumen Nachbardrucker von selbst leer.', bild: 'greifarm' },
+    { id: 'strasse', n: 'Förderstraße',     preis: 60000,   ruf: 70,  info: 'Bänder hinter jeder Reihe bis zum Versand. Packer legen Teile direkt am Drucker aufs Band und laufen nicht mehr zum Versand. Teile vom Band bringen 12 % mehr.', bild: 'strasse' },
+    { id: 'greif',   n: 'Greifarm',         preis: 9000,    ruf: 30,  info: 'Schaltet Roboterarm und Förderband frei. Sie räumen Nachbardrucker von selbst leer.', bild: 'greifarm' },
     { id: 'slicer',  n: 'Besserer Slicer',  preis: 350,  mal: 2.8, max: 8, info: 'Alle Drucker arbeiten 15 % schneller.' },
     { id: 'puffer',  n: 'Größere Ablage',   preis: 300,  mal: 3.5, max: 4, info: 'Jeder Drucker sammelt 4 Teile mehr, bevor er wartet.' },
     { id: 'kalib',   n: 'Autokalibrierung', preis: 450,  mal: 3.2, max: 5, info: 'Ein Viertel weniger Fehldrucke.' },
     { id: 'marke',   n: 'Onlineshop',       preis: 600,  mal: 3,   max: 7, info: 'Der Markt verträgt 40 % mehr Ware, bevor Preise fallen.' },
     { id: 'finish',  n: 'Nachbearbeitung',  preis: 900,  mal: 3.2, max: 7, info: 'Alle Teile verkaufen sich 12 % teurer.' },
-    { id: 'auto',    n: 'Nachschub-Abo',    preis: 1200, mal: 1,   max: 1, info: 'Material wird automatisch nachbestellt.' },
+    { id: 'auto',    n: 'Nachschub-Abo',    preis: 90000, ruf: 90, mal: 1,   max: 1, info: 'Material wird automatisch nachbestellt.' },
     { id: 'wagen',   n: 'Transportwagen',   preis: 1500, mal: 3,   max: 5, info: 'Packer laufen schneller und tragen 8 Teile mehr.' },
   ];
   // Greifarm mit Förderband: leert die Drucker links und rechts daneben. Zeiten in Sekunden, passend zur Animation in scene.js
   const ARM = { n: 'Greifarm', preis: 1600, strom: 8, max: 3, nachbar: .1, hin: 2.25, her: 3.05, heim: 2.3, band: 7.2, info: 'Leert die Drucker links und rechts daneben und schickt die Teile übers Förderband in den Versand.' };
   const TEAM = {
-    pack: { n: 'Packer',    preis: 500, mal: 1.55, lohn: 45, info: 'Holt fertige Teile ab und bringt sie zum Versand.' },
+    pack: { n: 'Packer',    preis: 700, mal: 1.7, lohn: 45, info: 'Holt fertige Teile ab und bringt sie zum Versand.' },
     tech: { n: 'Techniker', preis: 900, mal: 1.7,  lohn: 70, info: 'Behebt Fehldrucke.' },
-    buero: { n: 'Disponent', preis: 6000, mal: 1,  lohn: 110, max: 1, info: 'Nimmt Aufträge an, für die gerade ein Drucker läuft.' },
+    buero: { n: 'Disponent', preis: 45000, mal: 1,  lohn: 110, max: 1, info: 'Nimmt Aufträge an, für die gerade ein Drucker läuft. Wunschaufträge bleiben dir.' },
   };
   const FILIALEN = [
     { n: 'Hamburg',     preis: 25e6 },
@@ -267,6 +267,8 @@
     { id: 'v5', n: 'Alter Hase',         info: 'Bring jemanden im Team auf Stufe 5', max: 5, wert: s => Math.max(0, ...s.team.map(S.teamStufe)) },
     { id: 'l1', n: 'Alles im Fluss',     info: 'Liefere 2.000 Teile über die Förderstraße', max: 2000, wert: s => s.leben.strasse },
     { id: 'x1', n: 'Messegold',          info: 'Hol Gold auf der Maker-Messe',  max: 1,     wert: s => s.leben.gold },
+    { id: 'w1', n: 'Wunscherfüller',     info: 'Erfülle 10 Wunschaufträge',     max: 10,    wert: s => s.leben.wunsch },
+    { id: 'w2', n: 'Gedankenleser',      info: 'Erfülle 40 Wunschaufträge',     max: 40,    wert: s => s.leben.wunsch },
   ];
 
   const ZIELE = [
@@ -355,11 +357,11 @@
       f: {}, lager: jeStoff(m => m === 'pla' ? 2 : 0), kurs: jeStoff(() => 1),
       nachfrage: {}, trend: null, drucker: [neuerDrucker('mini', 4, 1)], team: [], angebote: [], auftraege: [], bisAngebot: 25,
       stat: { teile: 0, umsatz: 0, auftraege: 0, fehl: 0 }, kasse: [], zuletzt: Date.now(),
-      leben: { teile: 0, auftraege: 0, gross: 0, umsatz: 0, hand: 0, fix: 0, drohnen: 0, aufgaben: 0, silber: 0, gold: 0, fein: 0, vollgas: 0, umbau: 0, arm: 0, bunt: 0, recycelt: 0, wartung: 0, endlos: 0, wochen: 0, vertraege: 0, strasse: 0, ereignisse: 0, treu: 0, gekauft: 0 }, arme: [],
+      leben: { teile: 0, auftraege: 0, gross: 0, umsatz: 0, hand: 0, fix: 0, drohnen: 0, aufgaben: 0, silber: 0, gold: 0, fein: 0, vollgas: 0, umbau: 0, arm: 0, bunt: 0, recycelt: 0, wartung: 0, endlos: 0, wochen: 0, vertraege: 0, strasse: 0, ereignisse: 0, treu: 0, gekauft: 0, wunsch: 0 }, arme: [],
       hart: 0, hartEcht: 0, minus: 0, einst: 0, preise: {}, endlos: 1, endlosPause: 0, imp: 0, woche: null,
       stamm: {}, vertraege: [], vertragAngebote: [], bisVertrag: 30, rivalen: RIVALEN.map((r, i) => ({ i, kraft: 40 * (i + 1) })), gekauft: 0, ereignis: null, bisEreignis: 200, strecke: [], dekoOrt: {}, look: {}, still: 0, teamPause: 0, feuchtZeit: 0, kampf: null, filamente: {},
       verkauft: {}, erfolge: {}, deko: {}, booster: { tempo: 1, preis: 0, team: 0 }, aktiv: {}, aufgaben: [], drohne: null, bisDrohne: 75,
-      geschenk: { tag: '', n: 0 }, pat: {}, patente: 0, neu: 0, fertig: {}, vorrat: {}, regal: 0,
+      geschenk: { tag: '', n: 0 }, pat: {}, patente: 0, neu: 0, fertig: {}, vorrat: {}, regal: 0, mode: null, bisWunsch: 20,
       farben: {}, probe: {}, entdeckt: {}, vorlieben: {}, figuren: {}, splitter: 0, kapseln: 1, sterne: {}, messe: null,
     };
     for (const p in PRODUKTE) { s.nachfrage[p] = 1; s.vorlieben[p] = Object.keys(FARBEN).sort(() => Math.random() - .5).slice(0, 3); }
@@ -370,12 +372,15 @@
   function neuerDrucker(art, platz, id) {
     return { id, art, platz, produkt: Object.keys(PRODUKTE).find(p => PRODUKTE[p].tech === DRUCKER[art].tech), fort: 0, laeuft: false, fehl: false, fehlBei: 0, leer: false, aus: 0, st: 1, fil: DRUCKER[art].tech === 'pla' ? 'pla' : null, profil: 1, gh: 0, hz: 0, dh: 0, ...EINZEL };
   }
-  const EINZEL = { zust: 1, inf: 1, stu: 0, bunt: 0, dt: 0, mm: 1 };
+  const EINZEL = { farbe: '', zust: 1, inf: 1, stu: 0, bunt: 0, dt: 0, mm: 1 };
   S.lade = d => {
     const neu = S.neu();
     s = Object.assign(neu, d, { stat: Object.assign(neu.stat, d.stat), nachfrage: Object.assign(neu.nachfrage, d.nachfrage), lager: Object.assign(neu.lager, d.lager), kurs: Object.assign(neu.kurs, d.kurs), leben: Object.assign(neu.leben, d.leben), booster: Object.assign(neu.booster, d.booster), vorlieben: Object.assign(neu.vorlieben, d.vorlieben) });
     if (!d.leben) Object.assign(neu.leben, { teile: s.stat.teile, auftraege: s.stat.auftraege, umsatz: s.stat.umsatz });   // Stand aus der ersten Version
     s.drucker.forEach(x => { x.st = x.st || 1; if (x.profil == null) Object.assign(x, { profil: 1, gh: 0, hz: 0, dh: 0, fil: DRUCKER[x.art].tech === 'pla' ? 'pla' : null }); });
+    // Früher galt eine Farbe für alle Drucker mit demselben Produkt
+    const altF = s.farben || {}; s.drucker.forEach(x => { if (x.farbe == null) x.farbe = altF[x.produkt] || ''; });
+    const neuF = {}; for (const k in s.fertig) { const t = k.split(':'); if (t.length < 5) { while (t.length < 4) t.push(''); t.push(altF[t[0]] || ''); } neuF[t.join(':')] = (neuF[t.join(':')] || 0) + s.fertig[k]; } s.fertig = neuF; s.farben = {};
     s.drucker.forEach(x => { for (const k in EINZEL) if (x[k] == null) x[k] = EINZEL[k]; });
     s.team.forEach(w => { w.ziel = null; w.weg = []; if (!w.name) person(w); });
     return s;
@@ -396,7 +401,10 @@
   S.farbWert = (p, f) => { const i = s.vorlieben[p].indexOf(f); return i === 0 ? .2 : i > 0 ? .08 : 0; };
   S.entdeckt = (p, f) => !!s.entdeckt[p + ':' + f];
   S.liebling = () => Object.keys(PRODUKTE).filter(p => S.entdeckt(p, s.vorlieben[p][0])).length;
-  const farbBonus = p => s.farben[p] && S.entdeckt(p, s.farben[p]) ? S.farbWert(p, s.farben[p]) : 0;
+  const MODE = .15;
+  S.MODE = MODE;
+  S.farbeVon = d => d.bunt ? '' : d.farbe;      // bunte Teile haben keine einzelne Farbe
+  const farbBonus = (p, f) => f ? (S.entdeckt(p, f) ? S.farbWert(p, f) : 0) + (s.mode && s.mode.f === f ? MODE : 0) : 0;
   S.serie = art => { const n = s.drucker.filter(d => d.art === art).length; let i = 0; while (i < SERIE.length && n >= SERIE[i]) i++; return i; };
   S.figurBonus = () => zaehl(s.figuren);
   S.kapselPreis = () => Math.round(Math.max(400, S.proMinute() * .6) / 10) * 10;
@@ -461,9 +469,9 @@
   S.lagerMax = () => ORTE[s.ort].lager;
   S.produktFrei = p => p === 'anhaenger' || FORSCHUNG.some(f => (f.produkt === p || (f.mit && f.mit.includes(p))) && lv(f.id));
   S.druckerFrei = a => a === 'mini' || FORSCHUNG.some(f => f.drucker === a && lv(f.id));
-  S.grundpreis = p => PRODUKTE[p].preis * (1 + .12 * lv('finish')) * (1 + .04 * S.meister(p)) * (1 + bonus('preis') + S.erfolgBonus()) * (1 + .15 * pat('preis')) * (1 + farbBonus(p)) * (s.hart ? .88 : 1) * (1 + .03 * s.gekauft) * (S.anteil() >= .5 ? 1.05 : 1);
+  S.grundpreis = p => PRODUKTE[p].preis * (1 + .12 * lv('finish')) * (1 + .04 * S.meister(p)) * (1 + bonus('preis') + S.erfolgBonus()) * (1 + .15 * pat('preis')) * (s.hart ? .88 : 1) * (1 + .03 * s.gekauft) * (S.anteil() >= .5 ? 1.05 : 1);
   S.preisStufe = p => s.preise[p] == null ? 1 : s.preise[p];
-  S.stueckpreis = (p, m, pr, x) => S.zusatzWert(x) * PREISE[S.preisStufe(p)].preis * S.wert(p, m, pr) * S.grundpreis(p) * s.nachfrage[p] * (s.trend && s.trend.p === p ? 1.6 : 1) * (s.kampf && s.kampf.p === p ? .7 : 1) * (s.aktiv.preis ? 1.5 : 1);
+  S.stueckpreis = (p, m, pr, x, f) => (1 + farbBonus(p, f)) * S.zusatzWert(x) * PREISE[S.preisStufe(p)].preis * S.wert(p, m, pr) * S.grundpreis(p) * s.nachfrage[p] * (s.trend && s.trend.p === p ? 1.6 : 1) * (s.kampf && s.kampf.p === p ? .7 : 1) * (s.aktiv.preis ? 1.5 : 1);
   S.kgPreis = m => STOFF[m].preis * s.kurs[m];
   S.forschPreis = f => Math.round(f.preis * Math.pow(f.mal || 1, f.max ? lv(f.id) : 0) / 10) * 10;
   S.teamPreis = a => Math.round(TEAM[a].preis * Math.pow(TEAM[a].mal, s.team.filter(w => w.art === a).length) / 10) * 10;
@@ -506,32 +514,33 @@
     while (k.length && k[0][0] < s.t - 60) k.shift();
   }
   // Ein Stapel trägt Produkt, Filament und Profil im Namen, etwa 'topf:petg:1'
-  const stapel = d => [d.produkt, d.fil || '', d.profil, S.zusatz(d)].join(':');
+  const stapel = d => [d.produkt, d.fil || '', d.profil, S.zusatz(d), S.farbeVon(d)].join(':');
   const jeTeil = p => .5 * ERHOLUNG / (PRODUKTE[p].markt * ORTE[s.ort].markt * (1 + .4 * lv('marke')) * (1 + bonus('markt'))) * PREISE[S.preisStufe(p)].druck;   // so viel Nachfrage kostet ein verkauftes Teil
   function verkaufe(was, n, ort, mal = 1) {
-    const [p, m, prText, zus] = was.split(':'), pr = prText ? +prText : 1;
+    const teil = was.split(':'), [p, m, prText, zus, fa] = teil, pr = prText ? +prText : 1;
     if (FILAMENTE[m]) s.filamente[m] = (s.filamente[m] || 0) + n;
     if (pr === 0) s.leben.fein += n; else if (pr === 3) s.leben.vollgas += n;
     if (zus && zus.includes('b')) s.leben.bunt += n;
     let summe = 0, imAuftrag = 0, v;
     const vorher = S.meister(p);
     s.verkauft[p] = (s.verkauft[p] || 0) + n; s.leben.teile += n; zaehle('teile', n, p);
-    const fa = s.farben[p], fk = p + ':' + fa;
+    const fk = p + ':' + fa;
     if (fa && !s.entdeckt[fk] && (s.probe[fk] = (s.probe[fk] || 0) + n) >= PROBE) { delete s.probe[fk]; s.entdeckt[fk] = 1; melde('farbe', { p, f: fa, wert: S.farbWert(p, fa) }); }
     for (let i = 0; i < n; i++) {
-      const a = s.auftraege.filter(a => a.p === p && (!a.m || a.m === m) && a.da < a.n).sort((a, b) => a.rest - b.rest)[0];
+      const a = s.auftraege.filter(a => nimmt(a, teil)).sort((a, b) => genau(b) - genau(a) || a.rest - b.rest)[0];
       s.stat.teile++;
       if (a) {
         a.da++; imAuftrag++;
         if (a.da >= a.n) {
           s.auftraege.splice(s.auftraege.indexOf(a), 1);
           if (a.endlos) endlosFertig(a);
+          if (a.wunsch) { s.kapseln++; s.leben.wunsch++; }
           einnahme(a.lohn); s.ruf += a.ruf; s.stat.auftraege++; s.leben.auftraege++; if (STAMM[a.kunde]) { const t = S.treue(a.kunde); s.stamm[a.kunde] = (s.stamm[a.kunde] || 0) + 1; const t2 = S.treue(a.kunde); if (t2 > t) { s.leben.treu = Math.max(s.leben.treu, t2); melde('treue', { k: a.kunde, t: t2 }); } } if (a.gross) s.leben.gross++; zaehle('auftrag', 1);
           melde('auftragFertig', { a });
         }
       } else if ((v = s.vertraege.find(v => v.p === p && v.da < v.n))) { v.da++; imAuftrag++; }
       else {
-        summe += S.stueckpreis(p, m, pr, zus);
+        summe += S.stueckpreis(p, m, pr, zus, fa);
         s.nachfrage[p] = Math.max(.3, s.nachfrage[p] - jeTeil(p));
       }
     }
@@ -548,21 +557,31 @@
   S.fertigVon = (p, m) => Object.entries(s.fertig).reduce((a, [k, n]) => { const t = k.split(':'); return a + ((!p || t[0] === p) && (!m || t[1] === m) ? n : 0); }, 0);
   S.vorratZiel = (p, i = s.vorrat[p] || 0) => Math.round(S.fertigMax() * VORRAT[i]);
   S.regalPreis = () => REGALPREIS[s.ort] * Math.pow(3, s.regal);
-  const nimmt = (a, p, m) => a.p === p && (!a.m || a.m === m) && a.da < a.n;
-  const bedarf = (p, m) => [...s.auftraege, ...s.vertraege].reduce((a, x) => a + (nimmt(x, p, m) ? x.n - x.da : 0), 0);
+  // Passt ein Teil zu einem Auftrag? t = [Produkt, Filament, Profil, Zusatz, Farbe]
+  const passt = (a, [p, m, pr, , f]) => a.p === p && (!a.m || a.m === m) && (!a.f || a.f === f) && (!a.wunsch || ((!a.wunsch.m || a.wunsch.m.includes(m)) && (a.wunsch.pr == null || a.wunsch.pr === +pr)));
+  const nimmt = (a, t) => a.da < a.n && passt(a, t), genau = a => (a.wunsch ? 2 : 0) + (a.f ? 1 : 0) + (a.m ? 1 : 0);
+  const bedarf = t => [...s.auftraege, ...s.vertraege].reduce((a, x) => a + (nimmt(x, t) ? x.n - x.da : 0), 0);
+  S.druckenFuer = a => s.drucker.filter(d => passt(a, stapel(d).split(':'))).length;
+  S.lagerFuer = a => Object.keys(s.fertig).reduce((n, k) => n + (passt(a, k.split(':')) ? s.fertig[k] : 0), 0);
+  // Band vom Versand zum Lagerregal. Was darauf fährt, ist schon eingebucht und nur zum Ansehen da.
+  S.zumLager = [];
+  S.REGALBREIT = [5, 6, 8, 10];
+  S.lagerBahn = () => { const r = S.raum(); return { xa: r.dock.x + 1.9, x: r.x1 + .62, z: r.dock.z + .3, ende: r.z0 + .6 + S.REGALBREIT[s.ort] * .62 }; };
+  const lagerWeg = () => { const b = S.lagerBahn(); return b.x - b.xa + b.z - b.ende; };
+  S.lagerPunkt = t => { const b = S.lagerBahn(), w = lagerWeg() - t.rest * BANDV, a = b.x - b.xa; return w < 0 ? null : w < a ? [b.xa + w, b.z] : [b.x, b.z - (w - a)]; };
   const stapelWert = k => { const [p, m, pr, x] = k.split(':'); return S.zusatzWert(x) * S.wert(p, m, pr ? +pr : 1); };
   const ausRegal = (k, n) => { if ((s.fertig[k] -= n) <= 0) delete s.fertig[k]; };
   // Frisch gedruckt: erst die Kunden, dann der gewünschte Vorrat, der Rest geht in den Verkauf
   function ablegen(was, n, ort, mal) {
-    const [p, m] = was.split(':'), frei = Math.min(S.vorratZiel(p) - S.fertigVon(p), S.fertigMax() - S.fertigVon());
-    const rein = Math.max(0, Math.min(n - bedarf(p, m), frei));
-    if (rein) { s.fertig[was] = (s.fertig[was] || 0) + rein; melde('eingelagert', { p, n: rein, ort }); }
+    const t = was.split(':'), p = t[0], frei = Math.min(S.vorratZiel(p) - S.fertigVon(p), S.fertigMax() - S.fertigVon());
+    const rein = Math.max(0, Math.min(n - bedarf(t), frei));
+    if (rein) { s.fertig[was] = (s.fertig[was] || 0) + rein; melde('eingelagert', { p, n: rein, ort }); if (lv('strasse') && S.zumLager.length < 24) for (let i = 0; i < Math.min(3, rein); i++) S.zumLager.push({ was, karton: i ? 1 : 0, rest: lagerWeg() / BANDV + i * .5 / BANDV }); }
     if (n > rein) verkaufe(was, n - rein, ort, mal);
   }
   // Offene Aufträge und Verträge holen sich passende Teile aus dem Regal, einfache zuerst
   function ausLager() {
     for (const k of Object.keys(s.fertig).sort((a, b) => stapelWert(a) - stapelWert(b))) {
-      const [p, m] = k.split(':'), n = Math.min(s.fertig[k], bedarf(p, m));
+      const n = Math.min(s.fertig[k], bedarf(k.split(':')));
       if (n > 0) { ausRegal(k, n); verkaufe(k, n, S.raum().dock); }
     }
   }
@@ -571,7 +590,7 @@
   // Was ein Verkauf aus dem Lager einbringt. Die Nachfrage sinkt dabei mit jedem Teil.
   S.lagerErloes = (p, n) => {
     let q = s.nachfrage[p], summe = 0; const weg = jeTeil(p);
-    for (const k of besteZuerst(p)) { const [, m, pr, x] = k.split(':'), voll = S.stueckpreis(p, m, pr ? +pr : 1, x) / s.nachfrage[p]; for (let i = Math.min(n, s.fertig[k]); i > 0; i--, n--) { summe += voll * q; q = Math.max(.3, q - weg); } }
+    for (const k of besteZuerst(p)) { const [, m, pr, x, f] = k.split(':'), voll = S.stueckpreis(p, m, pr ? +pr : 1, x, f) / s.nachfrage[p]; for (let i = Math.min(n, s.fertig[k]); i > 0; i--, n--) { summe += voll * q; q = Math.max(.3, q - weg); } }
     return summe * lagerMal();
   };
   S.verkaufeLager = (p, n) => {
@@ -742,7 +761,7 @@
   S.rette = (id, perfekt) => {
     const d = s.drucker.find(d => d.id === id); if (!d || !d.fehl) return false;
     Object.assign(d, { fehl: false, laeuft: true, fehlBei: 0, zust: Math.min(1, d.zust + .25) }); s.leben.fix++; zaehle('fix', 1);
-    const geld = perfekt ? Math.round(S.stueckpreis(d.produkt, d.fil, d.profil, S.zusatz(d)) * 2) : 0; if (geld) einnahme(geld);
+    const geld = perfekt ? Math.round(S.stueckpreis(d.produkt, d.fil, d.profil, S.zusatz(d), S.farbeVon(d)) * 2) : 0; if (geld) einnahme(geld);
     melde('gerettet', { d, geld }); return true;
   };
   S.erweitere = () => {
@@ -898,13 +917,21 @@
   S.gruendeNeu = pleite => {
     const n = pleite ? 0 : S.patentGewinn(); if (n < 1 && !pleite) return 'Eröffne zuerst eine Filiale.';
     const alt = s; S.neu();
-    for (const k of ['leben', 'verkauft', 'erfolge', 'deko', 'booster', 'geschenk', 'pat', 'farben', 'probe', 'entdeckt', 'vorlieben', 'figuren', 'splitter', 'kapseln', 'filamente', 'hart', 'einst', 'preise', 'woche', 'look', 'hartEcht']) s[k] = alt[k];
+    for (const k of ['leben', 'verkauft', 'erfolge', 'deko', 'booster', 'geschenk', 'pat', 'probe', 'entdeckt', 'vorlieben', 'figuren', 'splitter', 'kapseln', 'filamente', 'hart', 'einst', 'preise', 'woche', 'look', 'hartEcht']) s[k] = alt[k];
     s.patente = alt.patente + n; s.neu = alt.neu + (pleite ? 0 : 1); s.geld = S.startgeld();
     FORSCHUNG.filter(f => !f.max).sort((a, b) => a.ruf - b.ruf).slice(0, 2 * pat('plan')).forEach(f => { s.f[f.id] = 1; });
     melde(pleite ? 'pleite' : 'neugruendung', { n });
     return true;
   };
-  S.setzeFarbe = (p, f) => { if (f) s.farben[p] = f; else delete s.farben[p]; return true; };
+  // Gilt nur für diesen Drucker, mit alle auch für die anderen mit demselben Produkt
+  S.setzeFarbe = (id, f, alle) => {
+    const d = s.drucker.find(d => d.id === id); if (!d) return 'Den Drucker gibt es nicht mehr.';
+    for (const x of alle ? s.drucker.filter(x => x.produkt === d.produkt) : [d]) if (x.farbe !== (f || '')) { if (x.aus) S.sammle(x.id); x.farbe = f || ''; }
+    return true;
+  };
+  // Solange du an einem Drucker etwas aussuchst, wartet er auf dich
+  let wartet = null;
+  S.halte = id => { wartet = id; };
   S.kaufeKapsel = () => {
     const p = S.kapselPreis(), g = kostet(p); if (g !== true) return g;
     s.geld -= p; s.kapseln++; return true;
@@ -1046,9 +1073,10 @@
     else melde('filiale', { f });
     return true;
   };
+  S.normale = () => s.auftraege.filter(a => !a.endlos && !a.wunsch);
   S.nimmAn = id => {
     const a = s.angebote.find(a => a.id === id); if (!a) return 'Dieses Angebot ist abgelaufen.';
-    if (s.auftraege.filter(a => !a.endlos).length >= 3) return 'Du kannst höchstens drei Aufträge gleichzeitig annehmen.';
+    if (a.wunsch ? s.auftraege.some(a => a.wunsch) : S.normale().length >= 3) return a.wunsch ? 'Erfülle erst den Wunschauftrag, den du schon hast.' : 'Du kannst höchstens drei Aufträge gleichzeitig annehmen.';
     s.angebote.splice(s.angebote.indexOf(a), 1);
     a.rest = a.frist; s.auftraege.push(a);
     return true;
@@ -1072,12 +1100,39 @@
     const a = { id: s.naechsteId++, p, n, da: 0, kunde: k, frist: Math.round((n / rate * 2 + 60) / 10) * 10, bis: 100,
       lohn: Math.round(n * S.grundpreis(p) * S.wert(p, fm) * rnd(1.5, 2) / 5) * 5, ruf: [3, 5, 8, 12][s.ort] + Math.round(rnd(0, 2)) };
     if (m) { a.m = m; a.ruf += 1 + s.ort; }
+    if (s.stat.auftraege && Math.random() < .4) { a.f = wahl(Object.keys(FARBEN)); a.lohn = Math.round(a.lohn * 1.25 / 5) * 5; a.ruf++; }
     a.ruf = Math.round(a.ruf * (1 + bonus('ruf') + .2 * pat('ruf')));
     if (s.ort && Math.random() < .16) { a.gross = true; a.n = Math.round(a.n * 2.2); a.lohn = Math.round(a.lohn * 3.6 / 5) * 5; a.ruf *= 3; a.frist = Math.round(a.frist * 1.9 / 10) * 10; }
     if (treu) a.lohn = Math.round(a.lohn * (1 + .05 * treu) / 5) * 5;
     if (s.team.some(w => w.art === 'buero' && hat(w, 'charme'))) a.ruf = Math.round(a.ruf * 1.1);
     s.angebote.push(a);
     melde('angebot', { a });
+  }
+
+  // ---- Wunschaufträge: der Kunde beschreibt nur, wofür er die Teile braucht. Filament, Farbe und Profil sucht man selbst aus.
+  const WUENSCHE = [
+    { t: 'Sie stehen das ganze Jahr draußen in der Sonne.', m: ['asa'], tipp: 'Such ein Filament, das wetterfest ist.' },
+    { t: 'Sie müssen sich biegen lassen, ohne zu brechen.', m: ['tpu'], tipp: 'Such ein Filament, das flexibel ist.' },
+    { t: 'Ich möchte sie auch im Dunkeln finden.', m: ['leucht'], tipp: 'Such ein Filament, das nachleuchtet.' },
+    { t: 'Sie sollen aussehen wie vom Tischler.', m: ['holz'], tipp: 'Such ein Filament, das nach Holz aussieht.' },
+    { t: 'Auf der Bühne darf es ruhig funkeln.', m: ['glitzer'], tipp: 'Such ein Filament mit Glitzer.' },
+    { t: 'Sie werden oft nass.', m: ['petg', 'asa'], tipp: 'Such ein Filament, das Wasser verträgt.' },
+    { t: 'Sie bekommen Schläge ab und werden heiß.', m: ['pc', 'peek'], tipp: 'Such ein schlagfestes Filament, das Hitze verträgt.' },
+    { t: 'So leicht und steif wie möglich, bitte.', m: ['pacf'], tipp: 'Such ein Filament mit Kohlefaser.' },
+    { t: 'Man soll keine einzige Schicht sehen.', pr: 0, tipp: 'Wähle das Druckprofil mit den dünnsten Schichten.' },
+  ];
+  S.WUENSCHE = WUENSCHE;
+  function neuerWunsch() {
+    const moegl = [];
+    for (const p in PRODUKTE) { const l = s.drucker.filter(d => S.kannProdukt(d, p) === true); if (l.length) WUENSCHE.forEach((w, i) => {
+      const m = w.m && w.m.filter(m => PRODUKTE[p].tech === 'pla' && (!PRODUKTE[p].nur || PRODUKTE[p].nur.includes(m)) && l.some(d => S.kannFilament(d, m) === true));
+      if (!w.m || m.length) moegl.push([p, i, l, m ? m[0] : PRODUKTE[p].nur ? PRODUKTE[p].nur[0] : null]); }); }
+    if (!moegl.length) return;
+    const i = wahl([...new Set(moegl.map(x => x[1]))]), [p, , l, m] = wahl(moegl.filter(x => x[1] === i)), w = WUENSCHE[i], k = wahl(Object.keys(STAMM));
+    const n = Math.max(2, Math.round(60 * Math.min(...l.map(d => S.tempo(d))) / PRODUKTE[p].zeit));
+    const a = { id: s.naechsteId++, p, n, da: 0, kunde: k, frist: 1e9, bis: 1e9, f: wahl(Object.keys(FARBEN)), wunsch: { i, m: w.m || null, pr: w.pr == null ? null : w.pr },
+      lohn: Math.round(Math.max(n * S.grundpreis(p) * S.wert(p, m, w.pr == null ? 1 : w.pr) * 3, S.proMinute() * 1.5) / 5) * 5, ruf: [6, 10, 16, 24][s.ort] };
+    s.angebote.push(a); melde('wunsch', { a });
   }
 
   // ---- Team
@@ -1118,7 +1173,7 @@
       else w.ziel = null;
     } else if (w.art === 'buero') {
       w.t = 2;
-      const a = s.auftraege.filter(a => !a.endlos).length < 3 && s.angebote.filter(a => s.drucker.some(d => d.produkt === a.p && (!a.m || a.m === d.fil))).sort((a, b) => b.ruf - a.ruf)[0];
+      const a = S.normale().length < 3 && s.angebote.filter(a => !a.wunsch && S.druckenFuer(a)).sort((a, b) => b.ruf - a.ruf)[0];
       if (a) { S.nimmAn(a.id); lerne(w, 12); melde('disponent', { a }); }
     } else {
       if (d) {
@@ -1146,7 +1201,7 @@
     const ablage = S.ablage();
     if (s.still > 0) s.still -= dt;
     for (const d of s.still > 0 ? [] : s.drucker) {
-      if (d.fehl) continue;
+      if (d.fehl || d.id === wartet) continue;
       const p = PRODUKTE[d.produkt];
       if (!d.laeuft) {
         d.leer = false;
@@ -1163,6 +1218,7 @@
     }
     for (const g of s.arme) greife(g, dt);
     for (const t of s.strecke) t.rest -= dt;
+    if (S.zumLager.length) { for (const t of S.zumLager) t.rest -= dt; S.zumLager = S.zumLager.filter(t => t.rest > 0); }
     if (s.strecke.length && s.strecke.some(t => t.rest <= 0)) { const l = s.strecke.filter(t => t.rest <= 0); s.strecke = s.strecke.filter(t => t.rest > 0); l.forEach(vomBand); }
     if (s.teamPause > 0) s.teamPause -= dt; else for (const w of s.team) arbeite(w, dt);
     if (s.feuchtZeit > 0) s.feuchtZeit -= dt;
@@ -1198,7 +1254,8 @@
     s.auftraege = s.auftraege.filter(a => a.rest > 0);
     if (s.hart) for (const a of s.angebote) a.bis -= dt;
     s.angebote = s.angebote.filter(a => a.bis > 0);
-    if ((s.bisAngebot -= dt) <= 0) { s.bisAngebot = rnd(22, 40); if (s.angebote.length < 4) neuesAngebot(); else if (!s.hart) { s.angebote.shift(); neuesAngebot(); } }
+    if ((s.bisAngebot -= dt) <= 0) { s.bisAngebot = rnd(22, 40); const l = s.angebote.filter(a => !a.wunsch); if (l.length >= 4 && !s.hart) s.angebote.splice(s.angebote.indexOf(l[0]), 1); if (l.length < 4 || !s.hart) neuesAngebot(); }
+    if (s.stat.auftraege >= 2 && !s.angebote.some(a => a.wunsch) && !s.auftraege.some(a => a.wunsch) && (s.bisWunsch -= dt) <= 0) { s.bisWunsch = rnd(70, 130); neuerWunsch(); }
 
     ausLager();
     if (s.trend && (s.trend.rest -= dt) <= 0) s.trend = null;
@@ -1222,6 +1279,7 @@
       melde('tag', { bezahlt, k });
       for (const m in s.kurs) s.kurs[m] = Math.min(1.45, Math.max(.7, s.kurs[m] + rnd(-.18, .18)));
       if (S.tag() % 6 === 0 && s.stat.teile > 30) { s.messe = { rest: TAG, ab: s.stat.umsatz, ziel: Math.max(200, S.proMinute() * TAG / 60) }; melde('messe'); }
+      if (S.tag() > 1 && (!s.mode || S.tag() >= s.mode.bis)) { s.mode = { f: wahl(Object.keys(FARBEN).filter(f => !s.mode || f !== s.mode.f)), bis: S.tag() + 4 }; melde('mode', { f: s.mode.f }); }
       if (S.tag() % 2 === 1) {
         const p = wahl(Object.keys(PRODUKTE).filter(S.produktFrei));
         s.trend = { p, rest: 75 }; melde('trend', { p });
