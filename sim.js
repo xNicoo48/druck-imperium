@@ -54,6 +54,10 @@
   // zeit: Sekunden bei Tempo 1, kg: Material, markt: Stück/s, bei denen der Preis auf die Hälfte fällt
   const PRODUKTE = {
     anhaenger: { n: 'Schlüsselanhänger', tech: 'pla',    zeit: 8,  kg: .02, preis: 14,    markt: 1.1, passt: 'tpu' },
+    knopf:     { n: 'Ersatzknopf',       tech: 'pla',    zeit: 10, kg: .03, preis: 18,    markt: 1,  passt: 'petg' },
+    haken:     { n: 'Wandhaken',         tech: 'pla',    zeit: 12, kg: .05, preis: 22,    markt: 1,  passt: 'petg' },
+    ausstecher: { n: 'Ausstechform',     tech: 'pla',    zeit: 12, kg: .04, preis: 27,    markt: .9, passt: 'petg' },
+    vogelhaus: { n: 'Vogelhaus',         tech: 'pla',    zeit: 24, kg: .25, preis: 64,    markt: .8, passt: 'asa' },
     topf:      { n: 'Blumentopf',        tech: 'pla',    zeit: 15, kg: .15, preis: 34,    markt: .9, passt: 'petg' },
     drache:    { n: 'Gelenkdrache',      tech: 'pla',    zeit: 26, kg: .2,  preis: 78,    markt: .8, passt: 'pla' },
     lampe:     { n: 'Lampenschirm',      tech: 'pla',    zeit: 42, kg: .4,  preis: 170,   markt: .6, passt: 'pc' },
@@ -99,7 +103,7 @@
     { n: 'Fabrik',    sp: 8, re: 5, preis: 12000000, ruf: 340, miete: 11000, lager: 700, team: 14, markt: 4 },
   ];
   const FORSCHUNG = [
-    { id: 'topf',    n: 'Blumentopf',       preis: 150,     ruf: 0,   info: 'Neues Produkt für Filamentdrucker.', produkt: 'topf' },
+    { id: 'topf',    n: 'Blumentopf',       preis: 150,     ruf: 0,   info: 'Blumentopf und Ausstechform für Filamentdrucker.', produkt: 'topf', mit: ['ausstecher'] },
     { id: 'kern',    n: 'Kern XY',          preis: 700,     ruf: 3,   info: 'Schaltet den schnellen Filamentdrucker frei.', drucker: 'kern' },
     { id: 'drache',  n: 'Gelenkdrache',     preis: 900,     ruf: 6,   info: 'Neues Produkt. Beliebt auf jedem Markt.', produkt: 'drache' },
     { id: 'harz',    n: 'Harzdruck',        preis: 2600,    ruf: 12,  info: 'Schaltet Harzwerk und Spielfigur frei.', drucker: 'harz', produkt: 'figur' },
@@ -126,7 +130,7 @@
     { id: 'thermo',  n: 'Thermokern',       preis: 26000,   ruf: 36,  info: 'Schaltet den Drucker mit beheiztem Bauraum frei.', drucker: 'thermo' },
     { id: 'pacf',    n: 'PA-CF',            preis: 70000,   ruf: 52,  info: 'Nylon mit Kohlefaser und der Robotergreifer.', filament: 'pacf', produkt: 'greifer' },
     { id: 'peek',    n: 'PEEK',             preis: 420000,  ruf: 110, info: 'Schaltet Vulkan HT, PEEK und das Pumpenrad frei.', drucker: 'vulkan', filament: 'peek', produkt: 'pumpe' },
-    { id: 'vase',    n: 'Vase',             preis: 600,     ruf: 4,   info: 'Neues Produkt. In Holz besonders gefragt.', produkt: 'vase' },
+    { id: 'vase',    n: 'Vase',             preis: 600,     ruf: 4,   info: 'Vase und Vogelhaus für Filamentdrucker.', produkt: 'vase', mit: ['vogelhaus'] },
     { id: 'holz',    n: 'Holzfilament',     preis: 1300,    ruf: 7,   info: 'PLA mit Holzfasern für jeden Drucker.', filament: 'holz' },
     { id: 'glitzer', n: 'Glitzerfilament',  preis: 2200,    ruf: 11,  info: 'Funkelt, ist einfach zu drucken und versteckt Schichten.', filament: 'glitzer' },
     { id: 'schach',  n: 'Schachfiguren',    preis: 7500,    ruf: 22,  info: 'Dame und Turm für Harzdrucker.', produkt: 'dame', mit: ['turm'] },
@@ -297,12 +301,44 @@
   ];
   const KUNDEN = ['Café Lötkolben', 'Baumarkt Nord', 'Spieleladen Würfelglück', 'Stadtgärtnerei', 'Praxis Dr. Zahn', 'Fahrradladen Kette',
     'Modellbauclub', 'Theater am Kanal', 'Robotik AG', 'Zirkus Fantasto', 'Werft Blohm', 'Institut für Raumfahrt'];
+  // Wofür jemand bestellt. Steht klein am Auftrag.
+  const ANLASS = {
+    anhaenger: ['für den neuen Schlüsselkasten', 'als Namensschilder fürs Sommerfest'], knopf: ['weil der Herd seit Wochen ohne dasteht', 'für ein altes Radio'], haken: ['für die Garderobe im Flur', 'damit die Tassen endlich hängen'],
+    ausstecher: ['für den Backnachmittag', 'für Plätzchen mit den Enkeln'], vogelhaus: ['für die Meisen im Hof', 'für den alten Apfelbaum'], topf: ['für die Setzlinge auf der Fensterbank', 'für Basilikum auf jedem Tisch'],
+    drache: ['als Preise für die Tombola', 'für das Wartezimmer'], lampe: ['für warmes Licht am Abend', 'für die neue Leseecke'], helm: ['für das Ritterstück', 'für den Umzug im Februar'], huelle: ['weil schon wieder eine gebrochen ist', 'für die ganze Familie'],
+    halter: ['damit der alte Roller wieder fährt', 'für das Lastenrad'], greifer: ['für den Roboter der Schul-AG', 'für die Sortieranlage'], pumpe: ['für den Brunnen im Park', 'für die Bewässerung'], vase: ['für die Tische im Gastraum', 'für Blumen vom Markt'],
+    rakete: ['für den Startplatz auf der Wiese', 'für die Vitrine im Vereinsheim'], dame: ['weil immer genau die fehlt', 'für das Turnier'], turm: ['für das Brett im Park', 'für das Turnier'], kristall: ['für das Bühnenbild', 'für das Schaufenster'], figur: ['für die Spielrunde am Freitag', 'für ein selbst erfundenes Spiel'],
+    schiene: ['damit alle wieder ruhig schlafen', 'für die Patienten dieser Woche'], ring: ['für eine Verlobung', 'für das Finale im dritten Akt'], zahnrad: ['für die alte Turmuhr', 'für die Mühle am Bach'], prothese: ['damit jemand wieder Gitarre spielen kann', 'für die Kinderklinik'],
+    drohne: ['für die Suche in den Bergen', 'für die Vogelzählung'], turbine: ['für das kleine Wasserkraftwerk', 'für den Prüfstand'], gelenk: ['damit jemand wieder wandern kann', 'für die Klinik am Kanal'], duese: ['für den Wettersatelliten', 'für den ersten Testflug'],
+  };
+  // Projekte: jemand braucht ein paar verschiedene Teile für etwas Bestimmtes.
+  // teile: [Produkt, Anzahl, wo es im Bild steht]. Nur hinten anhängen, Spielstände merken sich die Nummer.
+  const PROJEKTE = [
+    { n: 'Die Garderobe im Treppenhaus', wer: 'Frau Özdemir', t: 'Zwölf Parteien, und alle Jacken liegen auf dem Geländer.', danke: 'Seitdem bleiben die Leute wieder stehen und reden.', teile: [['haken', 4, 'wand'], ['anhaenger', 3, 'wand']], wand: 0xb9cbb5 },
+    { n: 'Der alte Herd', wer: 'Mira', t: 'Er backt noch wunderbar, nur die Knöpfe sind längst weg.', danke: 'Der erste Kuchen war für dich. Er war leider zu schnell weg.', teile: [['knopf', 5, 'wand'], ['haken', 2, 'wand']], wand: 0xe8dcc0 },
+    { n: 'Backtag in der Kita', wer: 'Selin', t: 'Zwanzig Kinder, ein Blech Teig und keine einzige Form.', danke: 'Überall Mehl. Es war der beste Tag des Jahres.', teile: [['ausstecher', 6, 'tisch'], ['anhaenger', 3, 'wand'], ['haken', 2, 'wand']], wand: 0xf3c9bd, tisch: 1 },
+    { n: 'Kräuter auf dem Balkon', wer: 'Mira', t: 'Ich will Basilikum, Minze und eine Ausrede, draußen zu sitzen.', danke: 'Komm vorbei, es gibt Minztee.', teile: [['topf', 5, 'boden'], ['haken', 2, 'wand']], wand: 0xa9cfe0 },
+    { n: 'Meisen im Hinterhof', wer: 'Frau Özdemir', t: 'Früher hat es hier im Frühling gezwitschert.', danke: 'Gestern ist das erste Paar eingezogen.', teile: [['vogelhaus', 3, 'wand'], ['topf', 3, 'boden']], wand: 0xb3cfae },
+    { n: 'Drachenfest', wer: 'Jonas', t: 'Zum Geburtstag des Ladens soll auf jedem Tisch einer sitzen.', danke: 'Kein einziger ist dageblieben. Die Kinder haben alle adoptiert.', teile: [['drache', 5, 'tisch'], ['ausstecher', 3, 'tisch'], ['knopf', 2, 'boden']], wand: 0xcdbfe6, tisch: 1 },
+    { n: 'Sommerterrasse im Café', wer: 'Mira', t: 'Abends soll man sitzen bleiben wollen.', danke: 'Letzte Nacht musste ich die Gäste nach Hause schicken.', teile: [['lampe', 3, 'wand'], ['vase', 3, 'tisch'], ['topf', 3, 'boden']], wand: 0x86a9c9, tisch: 1 },
+    { n: 'Die Spielecke', wer: 'Jonas', t: 'Das große Schachbrett ist da, nur die Figuren fehlen.', danke: 'Zwei Rentner spielen seit Dienstag dieselbe Partie.', teile: [['dame', 2, 'tisch'], ['turm', 4, 'tisch'], ['figur', 4, 'boden']], wand: 0xd9c39a, tisch: 1 },
+    { n: 'Raketentag der Schule', wer: 'Herr Lindner', t: 'Jede Klasse startet eine. Ich zähle rückwärts.', danke: 'Eine liegt noch auf dem Dach der Turnhalle.', teile: [['rakete', 5, 'boden'], ['anhaenger', 4, 'wand']], wand: 0x9cc7e6 },
+    { n: 'Premiere am Kanal', wer: 'Selin', t: 'Drei Ritter, ein Geist und Licht, das flackert.', danke: 'Fünf Vorhänge! Der Geist hat geweint.', teile: [['helm', 3, 'boden'], ['lampe', 3, 'wand'], ['ausstecher', 2, 'tisch']], wand: 0x8a4a55, tisch: 1 },
+    { n: 'Tonis Lastenrad', wer: 'Toni', t: 'Ein Rad, das Klaviere trägt. Fast. Mir fehlen noch Teile.', danke: 'Klavier geschafft. Die Treppe danach nicht.', teile: [['halter', 4, 'boden'], ['knopf', 3, 'tisch'], ['helm', 1, 'tisch']], wand: 0xa3b7c6, tisch: 1 },
+    { n: 'Die Kristallhöhle', wer: 'Direktor Pavel', t: 'Die Besucher sollen vergessen, dass es ein Zelt ist.', danke: 'Ein Kind wollte nicht mehr hinaus. Ich verstehe es.', teile: [['kristall', 5, 'boden'], ['lampe', 2, 'wand']], wand: 0x4f4a80 },
+    { n: 'Die Turmuhr', wer: 'Herr Lindner', t: 'Sie steht seit elf Jahren auf zehn nach vier.', danke: 'Die halbe Stadt stand da, als sie wieder schlug.', teile: [['zahnrad', 5, 'wand'], ['halter', 2, 'boden']], wand: 0xc2a888 },
+    { n: 'Wieder zugreifen', wer: 'Dr. Zahn', t: 'Vier Menschen warten auf eine Hand, die passt.', danke: 'Eine davon hat mir heute Kaffee eingeschenkt.', teile: [['prothese', 4, 'tisch'], ['schiene', 3, 'tisch'], ['topf', 1, 'boden']], wand: 0xbfe0da, tisch: 1 },
+    { n: 'Bergrettung', wer: 'Toni', t: 'Bei Nebel findet dich dort oben nur etwas, das fliegt.', danke: 'Erster Einsatz, ein Wanderer und sein Hund. Beide wohlauf.', teile: [['drohne', 3, 'boden'], ['helm', 3, 'wand']], wand: 0xa8bccb },
+    { n: 'Wasser für das Dorf', wer: 'Frau Özdemir', t: 'Der Brunnen ist tief, und die Pumpe ist alt.', danke: 'Jetzt blüht es dort, wo vorher Staub war.', teile: [['pumpe', 2, 'tisch'], ['zahnrad', 3, 'wand'], ['topf', 4, 'boden']], wand: 0xe6c58f, tisch: 1 },
+    { n: 'Der erste Schritt', wer: 'Dr. Zahn', t: 'Wer wieder laufen lernt, braucht etwas, worauf Verlass ist.', danke: 'Aus dem ersten Schritt ist ein Spaziergang geworden.', teile: [['gelenk', 4, 'tisch'], ['schiene', 2, 'tisch'], ['vase', 2, 'boden']], wand: 0xc6d8ec, tisch: 1 },
+    { n: 'Zum Mond', wer: 'Herr Lindner', t: 'Ich habe mit Modellraketen angefangen. Jetzt wird es ernst.', danke: 'Von hier oben sieht man deine Werkstatt. Ganz bestimmt.', teile: [['duese', 3, 'boden'], ['turbine', 2, 'tisch'], ['rakete', 2, 'boden']], wand: 0x24345c, tisch: 1 },
+  ];
   // Stammkunden: wer, was sie am liebsten bestellen und was sie dazu sagen. Namen stehen auch in KUNDEN.
   const STAMM = {
-    'Café Lötkolben': { wer: 'Mira', mag: ['topf', 'vase', 'lampe'], satz: 'Auf jeden Tisch gehört etwas Gedrucktes.' },
+    'Café Lötkolben': { wer: 'Mira', mag: ['topf', 'vase', 'lampe', 'ausstecher'], satz: 'Auf jeden Tisch gehört etwas Gedrucktes.' },
     'Spieleladen Würfelglück': { wer: 'Jonas', mag: ['drache', 'dame', 'turm', 'figur'], satz: 'Meine Spielrunde wartet schon.' },
-    'Stadtgärtnerei': { wer: 'Frau Özdemir', mag: ['topf', 'vase'], satz: 'Die Setzlinge wachsen schneller als du druckst.' },
-    'Fahrradladen Kette': { wer: 'Toni', mag: ['anhaenger', 'halter', 'helm'], satz: 'Hauptsache, es hält.' },
+    'Stadtgärtnerei': { wer: 'Frau Özdemir', mag: ['topf', 'vase', 'vogelhaus'], satz: 'Die Setzlinge wachsen schneller als du druckst.' },
+    'Fahrradladen Kette': { wer: 'Toni', mag: ['haken', 'knopf', 'halter', 'helm'], satz: 'Hauptsache, es hält.' },
     'Modellbauclub': { wer: 'Herr Lindner', mag: ['rakete', 'drache', 'zahnrad', 'drohne'], satz: 'Maßstab ist Ehrensache.' },
     'Theater am Kanal': { wer: 'Selin', mag: ['helm', 'lampe', 'ring'], satz: 'Premiere ist am Freitag!' },
     'Praxis Dr. Zahn': { wer: 'Dr. Zahn', mag: ['schiene', 'prothese', 'gelenk'], satz: 'Passgenau, bitte.' },
@@ -357,12 +393,12 @@
       f: {}, lager: jeStoff(m => m === 'pla' ? 2 : 0), kurs: jeStoff(() => 1),
       nachfrage: {}, trend: null, drucker: [neuerDrucker('mini', 4, 1)], team: [], angebote: [], auftraege: [], bisAngebot: 25,
       stat: { teile: 0, umsatz: 0, auftraege: 0, fehl: 0 }, kasse: [], zuletzt: Date.now(),
-      leben: { teile: 0, auftraege: 0, gross: 0, umsatz: 0, hand: 0, fix: 0, drohnen: 0, aufgaben: 0, silber: 0, gold: 0, fein: 0, vollgas: 0, umbau: 0, arm: 0, bunt: 0, recycelt: 0, wartung: 0, endlos: 0, wochen: 0, vertraege: 0, strasse: 0, ereignisse: 0, treu: 0, gekauft: 0, wunsch: 0 }, arme: [],
+      leben: { teile: 0, auftraege: 0, gross: 0, umsatz: 0, hand: 0, fix: 0, drohnen: 0, aufgaben: 0, silber: 0, gold: 0, fein: 0, vollgas: 0, umbau: 0, arm: 0, bunt: 0, recycelt: 0, wartung: 0, endlos: 0, wochen: 0, vertraege: 0, strasse: 0, ereignisse: 0, treu: 0, gekauft: 0, wunsch: 0, projekte: 0 }, arme: [],
       hart: 0, hartEcht: 0, minus: 0, einst: 0, preise: {}, endlos: 1, endlosPause: 0, imp: 0, woche: null,
       stamm: {}, vertraege: [], vertragAngebote: [], bisVertrag: 30, rivalen: RIVALEN.map((r, i) => ({ i, kraft: 40 * (i + 1) })), gekauft: 0, ereignis: null, bisEreignis: 200, strecke: [], dekoOrt: {}, look: {}, still: 0, teamPause: 0, feuchtZeit: 0, kampf: null, filamente: {},
       verkauft: {}, erfolge: {}, deko: {}, booster: { tempo: 1, preis: 0, team: 0 }, aktiv: {}, aufgaben: [], drohne: null, bisDrohne: 75,
       geschenk: { tag: '', n: 0 }, pat: {}, patente: 0, neu: 0, fertig: {}, vorrat: {}, regal: 0, mode: null, bisWunsch: 20,
-      farben: {}, probe: {}, entdeckt: {}, vorlieben: {}, figuren: {}, splitter: 0, kapseln: 1, sterne: {}, messe: null,
+      farben: {}, probe: {}, entdeckt: {}, vorlieben: {}, figuren: {}, splitter: 0, kapseln: 1, sterne: {}, messe: null, projekt: null, werke: {},
     };
     for (const p in PRODUKTE) { s.nachfrage[p] = 1; s.vorlieben[p] = Object.keys(FARBEN).sort(() => Math.random() - .5).slice(0, 3); }
     s.drucker[0].fort = .55;
@@ -470,11 +506,14 @@
   S.belegt = () => new Set([...s.drucker, ...s.arme].map(x => x.platz));
   S.plaetze = () => ORTE[s.ort].sp * ORTE[s.ort].re;
   S.lagerMax = () => ORTE[s.ort].lager;
-  S.produktFrei = p => p === 'anhaenger' || FORSCHUNG.some(f => (f.produkt === p || (f.mit && f.mit.includes(p))) && lv(f.id));
+  S.produktFrei = p => ['anhaenger', 'knopf', 'haken'].includes(p) || FORSCHUNG.some(f => (f.produkt === p || (f.mit && f.mit.includes(p))) && lv(f.id));
   S.druckerFrei = a => a === 'mini' || FORSCHUNG.some(f => f.drucker === a && lv(f.id));
   S.grundpreis = p => PRODUKTE[p].preis * (1 + .12 * lv('finish')) * (1 + .04 * S.meister(p)) * (1 + bonus('preis') + S.erfolgBonus()) * (1 + .15 * pat('preis')) * (s.hart ? .88 : 1) * (1 + .03 * s.gekauft) * (S.anteil() >= .5 ? 1.05 : 1);
+  // Wer Verschiedenes druckt, verkauft besser: 3 % je weiterem Produkt, höchstens 15 %
+  S.sorten = () => new Set(s.drucker.map(d => d.produkt)).size;
+  S.auswahl = () => .03 * Math.min(5, S.sorten() - 1);
   S.preisStufe = p => s.preise[p] == null ? 1 : s.preise[p];
-  S.stueckpreis = (p, m, pr, x, f) => (1 + farbBonus(p, f)) * S.zusatzWert(x) * PREISE[S.preisStufe(p)].preis * S.wert(p, m, pr) * S.grundpreis(p) * s.nachfrage[p] * (s.trend && s.trend.p === p ? 1.6 : 1) * (s.kampf && s.kampf.p === p ? .7 : 1) * (s.aktiv.preis ? 1.5 : 1);
+  S.stueckpreis = (p, m, pr, x, f) => (1 + farbBonus(p, f)) * S.zusatzWert(x) * PREISE[S.preisStufe(p)].preis * S.wert(p, m, pr) * S.grundpreis(p) * s.nachfrage[p] * (1 + S.auswahl()) * (s.trend && s.trend.p === p ? 1.6 : 1) * (s.kampf && s.kampf.p === p ? .7 : 1) * (s.aktiv.preis ? 1.5 : 1);
   S.kgPreis = m => STOFF[m].preis * s.kurs[m];
   S.forschPreis = f => Math.round(f.preis * Math.pow(f.mal || 1, f.max ? lv(f.id) : 0) / 10) * 10;
   S.teamPreis = a => Math.round(TEAM[a].preis * Math.pow(TEAM[a].mal, s.team.filter(w => w.art === a).length) / 10) * 10;
@@ -541,6 +580,9 @@
           einnahme(a.lohn); s.ruf += a.ruf; s.stat.auftraege++; s.leben.auftraege++; if (STAMM[a.kunde]) { const t = S.treue(a.kunde); s.stamm[a.kunde] = (s.stamm[a.kunde] || 0) + 1; const t2 = S.treue(a.kunde); if (t2 > t) { s.leben.treu = Math.max(s.leben.treu, t2); melde('treue', { k: a.kunde, t: t2 }); } } if (a.gross) s.leben.gross++; zaehle('auftrag', 1);
           melde('auftragFertig', { a });
         }
+      } else if (s.projekt && (v = s.projekt.teile.find(t => nimmt(t, teil)))) {
+        imAuftrag++; v.da++; v.ton.push(zus && zus.includes('b') ? 'bunt' : fa || (m && m !== 'pla' ? m : ''));
+        if (s.projekt.teile.every(t => t.da >= t.n)) projektFertig();
       } else if ((v = s.vertraege.find(v => v.p === p && v.da < v.n))) { v.da++; imAuftrag++; }
       else {
         summe += S.stueckpreis(p, m, pr, zus, fa);
@@ -563,7 +605,7 @@
   // Passt ein Teil zu einem Auftrag? t = [Produkt, Filament, Profil, Zusatz, Farbe]
   const passt = (a, [p, m, pr, , f]) => a.p === p && (!a.m || a.m === m) && (!a.f || a.f === f) && (!a.wunsch || ((!a.wunsch.m || a.wunsch.m.includes(m)) && (a.wunsch.pr == null || a.wunsch.pr === +pr)));
   const nimmt = (a, t) => a.da < a.n && passt(a, t), genau = a => (a.wunsch ? 4 : 0) + (a.f ? 2 : 0) + (a.m ? 1 : 0);   // farbige Teile gehen immer zuerst an den, der die Farbe bestellt hat
-  const bedarf = t => [...s.auftraege, ...s.vertraege].reduce((a, x) => a + (nimmt(x, t) ? x.n - x.da : 0), 0);
+  const bedarf = t => [...s.auftraege, ...(s.projekt ? s.projekt.teile : []), ...s.vertraege].reduce((a, x) => a + (nimmt(x, t) ? x.n - x.da : 0), 0);
   // Was am Drucker noch nicht zum Auftrag passt. Leer heißt: alles richtig.
   S.fehltFuer = (d, a) => {
     if (d.produkt !== a.p) return ['produkt'];
@@ -929,7 +971,7 @@
   S.gruendeNeu = pleite => {
     const n = pleite ? 0 : S.patentGewinn(); if (n < 1 && !pleite) return 'Eröffne zuerst eine Filiale.';
     const alt = s; S.neu();
-    for (const k of ['leben', 'verkauft', 'erfolge', 'deko', 'booster', 'geschenk', 'pat', 'probe', 'entdeckt', 'vorlieben', 'figuren', 'splitter', 'kapseln', 'filamente', 'hart', 'einst', 'preise', 'woche', 'look', 'hartEcht']) s[k] = alt[k];
+    for (const k of ['leben', 'verkauft', 'erfolge', 'deko', 'booster', 'geschenk', 'pat', 'probe', 'entdeckt', 'vorlieben', 'figuren', 'splitter', 'kapseln', 'filamente', 'hart', 'einst', 'preise', 'woche', 'look', 'hartEcht', 'werke']) s[k] = alt[k];
     s.patente = alt.patente + n; s.neu = alt.neu + (pleite ? 0 : 1); s.geld = S.startgeld();
     FORSCHUNG.filter(f => !f.max).sort((a, b) => a.ruf - b.ruf).slice(0, 2 * pat('plan')).forEach(f => { s.f[f.id] = 1; });
     melde(pleite ? 'pleite' : 'neugruendung', { n });
@@ -1108,9 +1150,10 @@
     const sicher = PRODUKTE[p].tech === 'pla' ? Object.keys(FILAMENTE).filter(m => (!PRODUKTE[p].nur || PRODUKTE[p].nur.includes(m)) && s.drucker.some(d => S.kannFilament(d, m) === true && S.bauraum(d) >= FILAMENTE[m].raum)) : [];
     const m = sicher.length > 1 && Math.random() < .5 ? wahl(sicher) : null, fm = m || (PRODUKTE[p].nur && PRODUKTE[p].nur[0]);
     const rate = s.drucker.filter(d => S.kannProdukt(d, p) === true && (!fm || S.kannFilament(d, fm) === true)).reduce((a, d) => a + S.tempo(d), 0) / PRODUKTE[p].zeit;
-    const n = Math.max(3, Math.round(rate * rnd(25, 60)));
+    // Lieber wenige Teile, die gut bezahlt werden, als Berge vom Gleichen
+    const viel = Math.max(3, rate * rnd(25, 60)), n = Math.round(viel < 8 ? viel : 8 + Math.pow(viel - 8, .62));
     const a = { id: s.naechsteId++, p, n, da: 0, kunde: k, frist: Math.round((n / rate * 2 + 60) / 10) * 10, bis: 100,
-      lohn: Math.round(n * S.grundpreis(p) * S.wert(p, fm) * rnd(1.5, 2) / 5) * 5, ruf: [3, 5, 8, 12][s.ort] + Math.round(rnd(0, 2)) };
+      wofuer: wahl(ANLASS[p]), lohn: Math.round((n + .6 * (viel - n)) * S.grundpreis(p) * S.wert(p, fm) * rnd(1.5, 2) / 5) * 5, ruf: [3, 5, 8, 12][s.ort] + Math.round(rnd(0, 2)) };
     if (m) { a.m = m; a.ruf += 1 + s.ort; }
     if (s.stat.auftraege && Math.random() < .4) { a.f = wahl(Object.keys(FARBEN)); a.lohn = Math.round(a.lohn * 1.25 / 5) * 5; a.ruf++; }
     a.ruf = Math.round(a.ruf * (1 + bonus('ruf') + .2 * pat('ruf')));
@@ -1119,6 +1162,26 @@
     if (s.team.some(w => w.art === 'buero' && hat(w, 'charme'))) a.ruf = Math.round(a.ruf * 1.1);
     s.angebote.push(a);
     melde('angebot', { a });
+  }
+
+  // ---- Projekte. Ohne Frist, immer nur eines, was druckbar ist steht vorn
+  const projektGeht = i => PROJEKTE[i].teile.filter(([p]) => !s.drucker.some(d => S.kannProdukt(d, p) === true)).map(t => t[0]);
+  S.projekte = () => {
+    const l = PROJEKTE.map((_, i) => ({ i, fehlt: projektGeht(i), mal: (s.werke[i] || { mal: 0 }).mal })).sort((a, b) => a.mal - b.mal || a.i - b.i), runde = Math.min(...l.map(x => x.mal));
+    const offen = l.filter(x => !x.fehlt.length), neu = offen.filter(x => x.mal === runde);
+    return [...(neu.length ? neu : offen).slice(0, 3), ...l.filter(x => x.fehlt.length && x.mal === runde).slice(0, 1)];
+  };
+  S.projektLohn = i => Math.round(Math.max(PROJEKTE[i].teile.reduce((a, [p, n]) => a + n * S.grundpreis(p), 0) * 3, S.proMinute() * 2) / 5) * 5;
+  S.projektRuf = () => [7, 12, 20, 34][s.ort];
+  S.starteProjekt = i => {
+    if (!PROJEKTE[i]) return 'Das gibt es nicht.'; if (s.projekt) return 'Mach erst das Projekt fertig, das du schon hast.';
+    if (projektGeht(i).length) return `Dafür brauchst du noch: ${projektGeht(i).map(p => PRODUKTE[p].n).join(', ')}.`;
+    s.projekt = { i, lohn: S.projektLohn(i), ruf: S.projektRuf(), teile: PROJEKTE[i].teile.map(([p, n]) => ({ p, n, da: 0, ton: [], projekt: 1 })) }; return true;
+  };
+  S.lassProjekt = () => { s.projekt = null; return true; };
+  function projektFertig() {
+    const p = s.projekt; s.projekt = null; s.werke[p.i] = { mal: (s.werke[p.i] || { mal: 0 }).mal + 1, ton: p.teile.map(t => t.ton) };
+    einnahme(p.lohn); s.ruf += p.ruf; s.kapseln++; s.leben.projekte++; melde('projekt', { p });
   }
 
   // ---- Wunschaufträge: der Kunde beschreibt nur, wofür er die Teile braucht. Filament, Farbe und Profil sucht man selbst aus.
@@ -1308,7 +1371,7 @@
     sek *= RUHE; b *= RUHE; s.geld += b; S.bericht = { sek: sek / RUHE, geld: b, teile: Math.round(s.drucker.reduce((a, d) => a + S.tempo(d) / PRODUKTE[d.produkt].zeit, 0) * sek * .4), team: s.team.length, arme: s.arme.length, kosten: S.tageskosten().summe / TAG * sek }; return b;
   };
 
-  Object.assign(S, { RUHE, TECH, STOFF, FILAMENTE, BAURAUM, PROFILE, UMBAU, GRUND, PRODUKTE, DRUCKER, ORTE, FORSCHUNG, ARM, EINZEL, LOOK, STAMM, TREUE, RIVALEN, TALENTE, STUFEN, EREIGNISSE, INFILL, PREISE, EINST, WOCHE, TEAM, FILIALEN, ZIELE, DEKO, BOOSTER, PATENTE, MEISTER, ERFOLGE, FARBEN, PROBE, SERIE, FIGUREN, SELTEN, STERNE, MESSE, TAG, proFiliale: filialProS });
+  Object.assign(S, { RUHE, TECH, STOFF, FILAMENTE, BAURAUM, PROFILE, UMBAU, GRUND, PRODUKTE, DRUCKER, ORTE, FORSCHUNG, ARM, EINZEL, LOOK, STAMM, PROJEKTE, ANLASS, TREUE, RIVALEN, TALENTE, STUFEN, EREIGNISSE, INFILL, PREISE, EINST, WOCHE, TEAM, FILIALEN, ZIELE, DEKO, BOOSTER, PATENTE, MEISTER, ERFOLGE, FARBEN, PROBE, SERIE, FIGUREN, SELTEN, STERNE, MESSE, TAG, proFiliale: filialProS });
   root.Sim = S;
   if (typeof module !== 'undefined') module.exports = S;
 })(typeof window !== 'undefined' ? window : globalThis);

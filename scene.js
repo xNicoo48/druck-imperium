@@ -55,7 +55,7 @@
   };
 
   // ---- Produkte, je etwa 0,5 hoch, Unterkante bei y = 0
-  const PF = { anhaenger: F.heiss, topf: 0xe0704a, drache: F.tuerkis, lampe: F.gelb, helm: 0x3f77d9, ring: 0xf0b93a, drohne: 0x3a4657, gelenk: 0xc9d3dc, figur: 0xb9a7d6, schiene: 0xe8f3f7, zahnrad: 0xeef0f2, prothese: 0xdfe5ea, vase: 0x2f9c95, rakete: 0xe5484d, dame: 0xf4f1ea, turm: 0x4a5568, kristall: 0x7cc4ff, turbine: 0xa9b6c4, duese: 0xc08a5a };
+  const PF = { anhaenger: F.heiss, knopf: 0x3b5b8c, haken: 0xf0a63a, ausstecher: 0xe86a8a, vogelhaus: 0x63a88a, topf: 0xe0704a, drache: F.tuerkis, lampe: F.gelb, helm: 0x3f77d9, ring: 0xf0b93a, drohne: 0x3a4657, gelenk: 0xc9d3dc, figur: 0xb9a7d6, schiene: 0xe8f3f7, zahnrad: 0xeef0f2, prothese: 0xdfe5ea, vase: 0x2f9c95, rakete: 0xe5484d, dame: 0xf4f1ea, turm: 0x4a5568, kristall: 0x7cc4ff, turbine: 0xa9b6c4, duese: 0xc08a5a };
   const zaehne = (n, r, w, h, d, f, y) => Array.from({ length: n }, (_, i) => { const a = i / n * 2 * Math.PI; return [box(w, h, d), f, Math.cos(a) * r, y, Math.sin(a) * r, 0, -a, 0]; });
   // Drehkörper mit Radius r(Winkel, Höhe), Maße und Formeln wie in code/druckerei.js, auf etwa 0,5 Höhe gebracht
   function drehform(h, r, offen, mass = 3.6, seg = 60, n = 26) {
@@ -74,6 +74,12 @@
     turm: f => [[drehform(.11, (a, t) => t > .9 && Math.cos(6 * a) < -.3 ? .017 : turmR(a, t), false, 4.2, 60, 40), f]],
     kristall: f => [[drehform(.12, (a, t) => { const s = Math.PI / 3, k = Math.cos(s / 2) / Math.cos(((a + t * .5) % s + s) % s - s / 2); return k * steinR(a, t); }, false, 4), f]],
     anhaenger: f => [[box(.34, .1, .24), f, .03, .05, 0], [zyl(.12, .1), f, -.14, .05, 0], [ring(.09, .025), F.grau, -.3, .06, 0, Math.PI / 2], [box(.2, .05, .05), F.weiss, .05, .11, 0]],
+    knopf: f => [[zyl(.21, .07, 28), f, 0, .035], [zyl(.15, .17, 24, .13), f, 0, .15], [box(.045, .03, .2), F.weiss, 0, .245, .05]],
+    haken: f => [[box(.2, .38, .05), f, 0, .24, -.06], [zyl(.035, .2, 12), f, 0, .17, .05, Math.PI / 2], [zyl(.035, .15, 12), f, 0, .23, .15], [kugel(.05), f, 0, .32, .15], ...[.13, .36].map(y => [zyl(.022, .02, 10), F.hell, 0, y + .02, -.03, Math.PI / 2])],
+    ausstecher: f => { const stern = (r, q, K) => { const s = new K(); for (let i = 0; i < 10; i++) { const a = i / 10 * 2 * Math.PI + Math.PI / 2, w = i % 2 ? q : r; s[i ? 'lineTo' : 'moveTo'](Math.cos(a) * w, Math.sin(a) * w); } s.closePath(); return s; };
+      const ring = (a, b) => { const s = stern(a, a * .56, T.Shape); s.holes.push(stern(b, b * .56, T.Path)); return s; };
+      return [[new T.ExtrudeGeometry(ring(.28, .235), { depth: .17, bevelEnabled: false }), f, 0, 0, 0, -Math.PI / 2], [new T.ExtrudeGeometry(ring(.33, .235), { depth: .025, bevelEnabled: false }), f, 0, .16, 0, -Math.PI / 2]]; },
+    vogelhaus: f => [[box(.34, .3, .28), f, 0, .17], [box(.03, .2, .2), f, 0, .36, 0, 0, 0, .785], [box(.34, .035, .38), F.rot, -.115, .4, 0, 0, 0, .72], [box(.34, .035, .38), F.rot, .115, .4, 0, 0, 0, -.72], [zyl(.06, .02, 20), F.tinte, 0, .22, .14, Math.PI / 2], [zyl(.014, .1, 8), F.holz, 0, .11, .18, Math.PI / 2], [box(.4, .03, .34), F.holz, 0, .015]],
     topf: f => [[dreh([[0, 0], [.16, 0], [.25, .36], [.29, .36], [.29, .45], [.24, .45], [.2, .1], [0, .1]]), f]],
     drache: f => [...[0, 1, 2, 3, 4, 5].map(i => [kugel(.13 - i * .014), f, Math.sin(i * 1.1) * .13, .1, .27 - i * .12]), [box(.16, .12, .2), f, .02, .2, .32], [new T.ConeGeometry(.035, .13, 8), F.gelb, -.03, .31, .27, -.4], [new T.ConeGeometry(.035, .13, 8), F.gelb, .07, .31, .27, -.4],
       [box(.3, .02, .16), F.gelb, -.18, .22, .1, 0, .3, -.5], [box(.3, .02, .16), F.gelb, .24, .22, .1, 0, -.3, .5]],
@@ -427,7 +433,6 @@
     }
     if (ort >= 2) for (let i = 0; i <= ort; i++) t.push([box(.28, h, .28), F.gelb, r.x0 + .4 + i * (bw - .8) / ort, h / 2, r.z0 + .3]);
     raum.add(netz(form(t)));
-    if (ort >= 1) { const l = lieferwagen(); l.position.set(r.x1 + 3.3, .05, r.z1 - 2.6); raum.add(l); }
 
     // Stellplätze
     const feld = form([[box(1.9, .03, .09), F.weiss, 0, .035, -.9], [box(1.9, .03, .09), F.weiss, 0, .035, .9], [box(.09, .03, 1.89), F.weiss, -.9, .035, 0], [box(.09, .03, 1.89), F.weiss, .9, .035, 0]]);
@@ -546,7 +551,44 @@
       const b = geht ? Math.sin(uhr * 10 + id) * .7 : 0; k.l.rotation.x = b; k.r.rotation.x = -b;
     }
   }
-  W.leereKunden = () => { for (const k of kunden.values()) sz.remove(k.g); kunden.clear(); };
+  W.leereKunden = () => { for (const k of kunden.values()) sz.remove(k.g); kunden.clear(); for (const p of hof) { sz.remove(p.m); if (p.k) sz.remove(p.k.g); } hof.length = 0; if (post) { sz.remove(post.g); post = null; } };
+
+  // ---- Abholung: fertige Aufträge warten als Paket am Versand. Kunden holen ihres selbst, den Rest lädt das Postauto ein. Nur zum Ansehen, bezahlt ist schon.
+  const hof = [], HOF = 7, karton = form([[kasten(.46, .36, .42), 0xd9aa74, 0, .18], [box(.1, .365, .425), F.gelb, 0, .18]]); let post = null, postPause = 4, lose = 0;
+  const hofPlatz = i => [W.r.x1 + 2.75, -.32, W.r.dock.z - .9 - i * .56];
+  // wer: Nummer der Person, die abholt. Ohne wer kommt die Post
+  W.abholung = wer => {
+    if (!W.r || document.hidden || hof.length >= HOF) return;
+    const frei = [...Array(HOF).keys()].find(i => !hof.some(p => p.platz === i)), m = netz(karton); m.position.set(...hofPlatz(frei)); sz.add(m); hof.push({ m, wer, platz: frei, t: 0, art: 'wartet' });
+  };
+  // Der normale Verkauf geht auch mit der Post: etwa jedes zehnte Teil macht einen Karton voll
+  W.versand = n => { lose = Math.min(20, lose + n); if (lose >= 10 && hof.filter(p => p.wer == null).length < 4) { lose -= 10; W.abholung(); } };
+  W.hof = () => ({ kunden: hof.filter(p => p.wer != null).length, post: hof.filter(p => p.wer == null).length, wagen: post && post.art });
+  function bewegeHof(dt) {
+    const r = W.r, schritt = (k, zx, zz) => { const dx = zx - k.x, dz = zz - k.z, d = Math.hypot(dx, dz), v = Math.min(d, dt * 1.5); if (d < .04) return true; k.x += dx / d * v; k.z += dz / d * v; k.g.position.set(k.x, -.32 + Math.abs(Math.sin(uhr * 10)) * .04, k.z); k.g.rotation.y = Math.atan2(dx, dz); k.l.rotation.x = Math.sin(uhr * 10) * .7; k.r.rotation.x = -k.l.rotation.x; return false; };
+    for (const p of [...hof]) {
+      p.t += dt; p.m.scale.setScalar(p.art === 'wartet' ? Math.min(1, .2 + p.t * 3) : 1);
+      if (p.wer == null) continue;
+      const x = r.x1 + 2.25, [px, , pz] = hofPlatz(p.platz);
+      if (p.art === 'wartet' && p.t > 1.5) { p.k = baueMensch({ art: 'kunde', id: p.wer }); Object.assign(p.k, { x, z: r.z1 + 3 }); p.art = 'her'; }
+      if (p.art === 'her' && schritt(p.k, x, pz)) p.art = 'hin';
+      if (p.art === 'hin' && schritt(p.k, px - .42, pz)) { p.art = 'nimmt'; p.t = 0; sz.remove(p.m); p.m.position.set(0, .78, .38); p.k.g.add(p.m); p.k.l.rotation.x = p.k.r.rotation.x = 0; }
+      if (p.art === 'nimmt') { p.k.g.position.y = -.32 + Math.abs(Math.sin(p.t * 7)) * .16; p.k.g.rotation.y = .7; if (p.t > .95) p.art = 'raus'; }   // ein kleiner Freudenhüpfer
+      if (p.art === 'raus' && schritt(p.k, x, pz)) p.art = 'weg';
+      if (p.art === 'weg' && schritt(p.k, x, r.z1 + 3)) { sz.remove(p.k.g); hof.splice(hof.indexOf(p), 1); }
+    }
+    const wartend = hof.filter(p => p.wer == null && p.art === 'wartet'); postPause -= dt;
+    if (!post && wartend.length && postPause <= 0) { post = { g: lieferwagen(), z: r.z1 + 2.2, v: 0, art: 'her', t: 0 }; post.g.rotation.y = Math.PI; sz.add(post.g); }
+    if (!post) return;
+    const halt = r.dock.z - 2.5, ende = r.z0 - 2.2, w = post; w.t += dt;
+    if (w.art === 'her') { w.z -= dt * Math.min(2.6, .35 + (w.z - halt) * 1.3); if (w.z <= halt + .03) { w.z = halt; w.art = 'laedt'; w.t = 0; } }
+    else if (w.art === 'laedt') {
+      if (w.t > .45) { w.t = 0; const p = wartend[0]; if (p) { p.art = 'flug'; p.t = 0; p.von = p.m.position.clone(); } else if (!hof.some(p => p.art === 'flug')) w.art = 'weg'; }
+    } else { w.v = Math.min(3.4, w.v + dt * 1.6); w.z -= dt * w.v; if (w.z <= ende) { sz.remove(w.g); post = null; postPause = 24; return; } }
+    for (const p of hof.filter(p => p.art === 'flug')) { const q = Math.min(1, p.t / .7); p.m.position.set(p.von.x + (r.x1 + 3.95 - p.von.x) * q, p.von.y + (.55 - p.von.y) * q + Math.sin(q * Math.PI) * .7, p.von.z + (halt + .5 - p.von.z) * q); p.m.scale.setScalar(1 - q * .35); if (q >= 1) { sz.remove(p.m); hof.splice(hof.indexOf(p), 1); } }
+    w.g.scale.setScalar(Math.max(.01, Math.min(1, (r.z1 + 2.5 - w.z) * 1.3, (w.z - ende + .1) * 1.3)));
+    w.g.position.set(r.x1 + 3.95, -.02 + (w.art === 'laedt' ? 0 : Math.abs(Math.sin(w.z * 5)) * .025), w.z);
+  }
   let wimpel = null, wimpelR = null;
   function zeigeMesse(an) {
     if (wimpelR !== W.r) { if (wimpel) { sz.remove(wimpel); wimpel.geometry.dispose(); } wimpel = null; }
@@ -580,7 +622,7 @@
   }
   function lieferwagen() {
     const r = Math.PI / 2, rad = (x, z) => [[zyl(.32, .2), F.tinte, x, 0, z, 0, 0, r], [zyl(.15, .22), F.hell, x, 0, z, 0, 0, r]];
-    return netz(form([[box(1.4, 1.5, 2.2), F.weiss, 0, .95, -.5], [box(1.4, .9, .9), F.heiss, 0, .65, 1.05], [box(1.3, .55, .5), 0x9fd4ee, 0, 1.35, .82, -.25], [box(1.42, .3, 2.2), F.heiss, 0, .75, -.5], ...rad(-.6, -1), ...rad(.6, -1), ...rad(-.6, .95), ...rad(.6, .95), [box(.25, .14, .05), F.gelb, -.45, .55, 1.51], [box(.25, .14, .05), F.gelb, .45, .55, 1.51]]));
+    return netz(form([[box(1.4, 1.5, 2.2), F.gelb, 0, .95, -.5], [box(1.4, .9, .9), F.gelb, 0, .65, 1.05], [box(1.3, .55, .5), 0x9fd4ee, 0, 1.35, .82, -.25], [box(1.42, .12, 3.1), F.tinte, 0, .42, -.05], ...[-1, 1].flatMap(a => [[box(.03, .5, .78), F.weiss, a * .705, 1.15, -.5], [box(.035, .05, .46), F.tinte, a * .71, 1.24, -.68, .55], [box(.035, .05, .46), F.tinte, a * .71, 1.24, -.32, -.55]]), [box(1.2, 1.2, .03), 0xe3a61f, 0, .98, -1.61], [box(.04, 1.2, .04), F.tinte, 0, .98, -1.62], [box(1.1, .16, .8), F.weiss, 0, 1.76, -.4], ...rad(-.6, -1), ...rad(.6, -1), ...rad(-.6, .95), ...rad(.6, .95), [box(.25, .14, .05), F.gelb, -.45, .55, 1.51], [box(.25, .14, .05), F.gelb, .45, .55, 1.51]]));
   }
   function baueMensch(w) {
     const g = new T.Group(), kunde = w.art === 'kunde', f = kunde ? [F.tuerkis, F.rosa, F.gelb, F.rot, F.blau, F.weiss][w.id % 6] : { pack: F.heiss, tech: F.blau, buero: F.lila }[w.art], mz = kunde ? [0x5b3a22, 0xd9a441, F.tinte, 0xb5532a][w.id % 4] : { pack: F.tinte, tech: F.gelb, buero: F.weiss }[w.art], haut = [0xf0c09a, 0xc98a5e, 0x8a5a3a, 0xe3ab80][w.id % 4];
@@ -740,7 +782,39 @@
       // Kleine Teile größer und alles mittig zeigen
       const z = Math.min(2, 136 / Math.max(u - o, r - l, 1)), m = (a, b) => ((80 - (a + b) / 2) / 1.6 * z).toFixed(1) + '%';
       teile[k] = { src, o: o / 1.6, u: u / 1.6, lage: `translate(${m(l, r)}, ${m(o, u)}) scale(${z.toFixed(2)})` }; } return teile[k]; };
-    return { aus, teil, weiter() { const ende = performance.now() + 7; while (arbeit.length && performance.now() < ende) arbeit.shift()(); return arbeit.length; } };
+    // Projekt als kleine Bühne: gelieferte Teile in ihrer echten Farbe, fehlende als Umriss
+    const BX = 640, BY = 300, zielB = new T.WebGLRenderTarget(BX, BY, { samples: 4 }), cb = new T.PerspectiveCamera(22, BX / BY, .1, 50), bufB = new Uint8Array(BX * BY * 4), cvB = document.createElement('canvas'), szenen = {};
+    zielB.texture.colorSpace = T.SRGBColorSpace; cvB.width = BX; cvB.height = BY; cb.position.set(1.2, 2.1, 6.9); cb.lookAt(0, .78, 0);
+    // Kleinigkeiten, die erzählen, wo man ist. Gleiche Reihenfolge wie Sim.PROJEKTE
+    const fenster = (x, f = 0xcfeaf7) => [[box(.95, .9, .04), F.weiss, x, 1.15, -.95], [box(.83, .78, .05), f, x, 1.15, -.945], [box(.04, .8, .06), F.weiss, x, 1.15, -.94]], baum = (x, h = 1) => [[zyl(.06, .7 * h, 10), 0x8a5f3c, x, .35 * h, -.7], [kugel(.34 * h), 0x5d9b62, x, .9 * h, -.7], [kugel(.24 * h), 0x6fae72, x + .22 * h, .74 * h, -.62]], vorhang = a => [0, 1, 2, 3].map(i => [zyl(.1, 1.85, 12), i % 2 ? 0xb8323c : 0x9c2631, a * (2.15 - i * .15), .93, -.85]);
+    const KULISSE = [
+      [[box(4.1, .07, .05), F.holz, 0, .86, -.93], [box(1.5, .3, .4), 0xb98a5c, -.9, .15, -.6], [box(.3, .1, .2), F.rot, .7, .05, -.4], [box(.3, .1, .2), F.rot, 1.05, .05, -.35]],
+      [[box(1.7, .92, .62), F.weiss, 0, .46, -.62], [box(1.25, .48, .03), F.tinte, 0, .42, -.3], [box(1.1, .05, .06), F.hell, 0, .74, -.28], ...[-.45, .45].map(x => [zyl(.2, .03), F.tinte, x, .93, -.62]), [zyl(.17, .24), F.rot, -.45, 1.06, -.62], [box(1, .92, .6), 0xd9a06a, -1.55, .46, -.62], [box(1, .92, .6), 0xd9a06a, 1.55, .46, -.62]],
+      [[kugel(.13), 0xf0dcae, 1.45, .68, -.15], [zyl(.05, .6, 12), F.holz, -1.5, .64, -.15, 0, 0, Math.PI / 2]], [...fenster(-1.3), ...baum(1.75, 1.2)], [...baum(-1.85, 1.5), ...baum(1.9, 1.15)],
+      [0, 1, 2, 3, 4, 5, 6, 7, 8].map(i => [new T.ConeGeometry(.12, .24, 3), SPULEN[i % 8], -2 + i * .5, 1.62 - Math.sin(i / 8 * Math.PI) * .2, -.9, Math.PI]), [...baum(-1.95, 1.4), ...fenster(1.6, 0xffdf94)], [...fenster(-1.3), ...fenster(1.3)],
+      [...[-1.5, .1, 1.5].flatMap((x, i) => [[kugel(.2), F.weiss, x, 1.68 - i % 2 * .1, -.9], [kugel(.15), F.weiss, x + .22, 1.64 - i % 2 * .1, -.9], [kugel(.13), F.weiss, x - .2, 1.64 - i % 2 * .15, -.9]])], [...vorhang(-1), ...vorhang(1)],
+      [[ring(.42, .05), F.tinte, -1.3, .48, -.75], [ring(.42, .05), F.tinte, 1.3, .48, -.75], [box(2.4, .07, .07), F.rot, 0, .72, -.75]], [-1.9, -1.4, 1.5, 1.95].map((x, i) => [new T.ConeGeometry(.28, .9 + i % 2 * .5, 6), 0x6b66a3, x, .45 + i % 2 * .25, -.7]),
+      [[zyl(.36, .05, 32), F.weiss, 0, .55, -.9, Math.PI / 2], [ring(.36, .04), F.tinte, 0, .55, -.88], [box(.035, .24, .03), F.tinte, .05, .63, -.85, 0, 0, -.5], [box(.035, .17, .03), F.tinte, .07, .53, -.85, 0, 0, -1.9]], [...fenster(0)], [[new T.ConeGeometry(.95, 1.4, 4), 0x7e93a6, -1.1, .7, -.85], [new T.ConeGeometry(.32, .47, 4), F.weiss, -1.1, 1.17, -.84], [new T.ConeGeometry(.75, 1, 4), 0x8fa4b5, .9, .5, -.85]],
+      [[zyl(.42, .5, 20), 0xa08f7c, 1.55, .25, -.35], [zyl(.34, .02, 20), 0x4aa3d8, 1.55, .5, -.35]], [...fenster(-1.3), ...fenster(1.3)], [[kugel(.34), 0xe9e4d2, 1.5, 1.35, -.95], ...[-1.9, -1.3, -.7, -.1, .5, .95].map((x, i) => [kugel(.035), F.gelb, x, 1.6 - i % 3 * .22, -.93])],
+    ];
+    const umriss = new T.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: .3, roughness: 1, depthWrite: false }), liegend = ['anhaenger', 'knopf', 'zahnrad'];
+    const projekt = (i, toene) => {
+      const P = Sim.PROJEKTE[i], key = i + JSON.stringify(toene); if (szenen[i] && szenen[i].key === key) return szenen[i].src;
+      const g = new T.Group(), ort = { wand: [], tisch: [], boden: [] }, raum = form([[box(4.5, .12, 2), 0xd9a06a, 0, -.06], [box(4.5, 1.95, .1), P.wand, 0, .92, -1], [box(4.5, .1, .04), F.weiss, 0, .05, -.94], ...(P.tisch ? [[box(3.9, .07, .72), 0xf2e2c8, 0, .56, -.42], ...[-1.8, 1.8].map(x => [box(.09, .53, .6), 0xb98a5c, x, .265, -.42])] : []), ...(KULISSE[i] || [])]);
+      g.add(netz(raum));
+      P.teile.forEach(([p, n, o], j) => { for (let k = 0; k < n; k++) ort[o].push([p, toene[j] && toene[j][k]]); });
+      for (const o in ort) ort[o].forEach(([p, f], k) => {
+        const n = ort[o].length, m = netz(f == null ? produktForm[p] : inFarbe(p, f), f == null ? umriss : matte), x = n > 1 ? (k / (n - 1) - .5) * Math.min(3.9, n * .8) : 0;
+        if (o === 'wand') { m.position.set(x, P.tisch ? 1.25 : 1.05, -.88); if (liegend.includes(p)) { m.rotation.x = Math.PI / 2; m.position.y += .2; } }
+        else if (o === 'tisch') m.position.set(x * .96, .6, -.42 + (n > 6 ? (k % 2 ? .17 : -.14) : 0)); else m.position.set(x, 0, .5 + (k % 2 ? .12 : 0));
+        m.scale.setScalar(1.12); g.add(m);
+      });
+      s2.add(g); ren.setRenderTarget(zielB); ren.setClearColor(0, 0); ren.clear(); ren.render(s2, cb); ren.readRenderTargetPixels(zielB, 0, 0, BX, BY, bufB); ren.setRenderTarget(null); s2.remove(g); raum.dispose();
+      const x = cvB.getContext('2d'), im = x.createImageData(BX, BY);
+      for (let y = 0; y < BY; y++) for (let k = 0; k < BX * 4; k += 4) { const q = (BY - 1 - y) * BX * 4 + k, z = y * BX * 4 + k, a = bufB[q + 3]; for (let c = 0; c < 3; c++) im.data[z + c] = a ? Math.min(255, bufB[q + c] / a * 255) : 0; im.data[z + 3] = a; }
+      x.putImageData(im, 0, 0); szenen[i] = { key, src: cvB.toDataURL() }; return szenen[i].src;
+    };
+    return { aus, teil, projekt, weiter() { const ende = performance.now() + 7; while (arbeit.length && performance.now() < ende) arbeit.shift()(); return arbeit.length; } };
   };
 
   // ---- Grafikstufen: 0 schön bis 3 sparsam. Automatisch wird anhand der Bildzeit heruntergeschaltet.
@@ -873,7 +947,7 @@
       drohne.rotation.y = -a; drohne.userData.rotor.forEach(m => { m.rotation.y = ruhig ? 0 : uhr * 34; });
     }
     W.drohnenOrt = () => drohne.position;
-    bewegeKonfetti(dt); bewegeKunden(s, dt, zeit); zeigeMesse(!!s.messe);
+    bewegeKonfetti(dt); bewegeKunden(s, dt, zeit); bewegeHof(dt); zeigeMesse(!!s.messe);
 
     // Bauportal
     portal.visible = boden.visible = !!bau;

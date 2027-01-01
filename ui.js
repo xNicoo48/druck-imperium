@@ -8,7 +8,14 @@
     return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); };
   const esc = t => String(t).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
   const TAFELN = { laden: 'Shop', auftraege: 'Aufträge', forschung: 'Forschung', material: 'Lager', team: 'Team', betrieb: 'Betrieb' };
-  const reiter = { laden: 'drucker', auftraege: 'kunden', betrieb: 'lage', material: 'lager', info: 'start' };
+  // Jede Tafel beginnt mit ihrer Übersicht, alles Weitere liegt auf eigenen Seiten mit Zurück-Knopf
+  const HAUPT = { laden: 'drucker', auftraege: 'kunden', forschung: 'neu', material: 'lager', team: 'start', betrieb: 'lage', info: 'start' }, reiter = { ...HAUPT };
+  const UNTER = {
+    laden: { deko: 'Einrichtung', booster: 'Booster', sammlung: 'Sammlung' },
+    auftraege: { projekte: 'Projekte', werke: 'Deine Werke', vertraege: 'Verträge', endlos: 'Endlosaufträge', woche: 'Wochenziele', aufgaben: 'Aufgaben', stamm: 'Stammkunden' },
+    forschung: { besser: 'Verbesserungen' }, material: { teile: 'Fertige Teile', kunde: 'Filamentkunde' }, team: { leute: 'Deine Leute' },
+    betrieb: { zahlen: 'Zahlen', filialen: 'Filialen', markt: 'Markt', erfolge: 'Erfolge', patente: 'Patente', einstellungen: 'Einstellungen' },
+  };
   const heute = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
   const AUFGABE = { teile: a => `Verkaufe ${zahl(a.n)}× ${S.PRODUKTE[a.p].n}`, auftrag: a => a.n > 1 ? `Erfülle ${a.n} Aufträge` : 'Erfülle einen Auftrag', hand: a => `Leere ${a.n} Drucker von Hand`, drohne: () => 'Fange eine Lieferdrohne', ausbau: a => a.n > 1 ? `Baue Drucker ${a.n}-mal aus` : 'Baue einen Drucker aus', umsatz: a => `Nimm ${eur(a.n)} ein`, fix: a => `Beseitige ${a.n} Fehldrucke` };
   const wochenNr = () => Math.floor((Date.now() / 864e5 + 3) / 7);
@@ -69,8 +76,13 @@
   S.beiEreignis((art, d) => {
     const P = p => S.PRODUKTE[p].n;
     if (art === 'eingelagert' && selbst) flug(`${d.n}× ins Lager`, d.ort.x, d.ort.z);
+    if (art === 'verkauf' && d.summe) Welt.versand(d.n - d.imAuftrag);
     if (art === 'verkauf') { if (d.summe) erloes(d.summe, d.ort.x, d.ort.z); else if (selbst) flug(`${d.imAuftrag}× Auftrag`, d.ort.x, d.ort.z); }
-    else if (art === 'auftragFertig') { hinweis(`Auftrag für ${d.a.kunde} erfüllt: +${eur(d.a.lohn)}, +${d.a.ruf} Ruf`, 'gut'); klang.gross(); }
+    else if (art === 'projekt') { const P = S.PROJEKTE[d.p.i]; klang.gross(); Welt.abholung(d.p.i); setTimeout(() => { if ($('dialog').open) { hinweis(`„${P.n}“ ist fertig: +${eur(d.p.lohn)}`, 'gut'); return; } frage(P.n, `${szene(d.p.i, d.p.teile.map(t => t.ton), 'gross-bild')}${P.wer}: „${P.danke}“<br><br>Du bekommst <b>${eur(d.p.lohn)}</b>, <b>${d.p.ruf} Ruf</b> und <b>eine Kapsel</b>.`, [['Schön'], ['Nächstes Projekt', () => oeffne('auftraege', 'projekte')]]); }, 300); }
+    else if (art === 'auftragFertig') {
+      const selbstAb = S.STAMM[d.a.kunde] && !d.a.gross && !d.a.endlos; Welt.abholung(selbstAb ? d.a.id : null); klang.gross();
+      hinweis(`${selbstAb ? `${S.STAMM[d.a.kunde].wer} holt ${d.a.n}× ${P(d.a.p)} ab` : `Die Post bringt ${d.a.n}× ${P(d.a.p)} zu ${d.a.kunde}`}: +${eur(d.a.lohn)}, +${d.a.ruf} Ruf`, 'gut');
+    }
     else if (art === 'auftragWeg') hinweis(`Auftrag für ${d.a.kunde} verpasst: −2 Ruf`, 'schlecht');
     else if (art === 'aufgabe') { hinweis(`Aufgabe erledigt: +${eur(d.a.geld)}${d.a.booster ? ` und ${S.BOOSTER[d.a.booster].n}` : d.a.kapsel ? ' und eine Kapsel' : ''}`, 'gut', true); }
     else if (art === 'farbe') { const f = S.FARBEN[d.f].n; hinweis(d.wert >= .2 ? `Lieblingsfarbe gefunden: ${P(d.p)} in ${f} bringt 20 % mehr` : d.wert ? `${P(d.p)} in ${f} kommt gut an: 8 % mehr` : `${P(d.p)} in ${f} ändert nichts am Preis`, d.wert ? 'gut' : ''); if (d.wert) klang.gross(); if (d.wert >= .2) Welt.konfetti(); }
@@ -135,7 +147,12 @@
   const knopf = (akt, text, ok, extra = '') => `<button class="k ${ok ? 'h' : 'aus'}" data-akt="${akt}" ${extra}>${text}</button>`;
   const bahn = (id, w, f = '') => `<i class="bahn"${f && ` style="--f:${f}"`}><i data-live="${id}" style="width:${w}%"></i></i>`;
   const bild = b => bilder[b] ? `<img src="${bilder[b]}" alt="">` : '<span></span>';
-  const reihe = (t, l) => `<div class="reiter">${l.map(([id, n, z]) => `<button data-akt="reiter:${t}:${id}" aria-pressed="${reiter[t] === id}">${n}${z ? ` <em>${z}</em>` : ''}</button>`).join('')}</div>`;
+  // Bausteine der Übersichten: dunkle Bühne oben, Kacheln und Zeilen zu den Unterseiten
+  const buehne = (links, titel, text, art = '') => `<div class="buehne ${art}">${links}<p><b>${titel}</b>${text}</p></div>`;
+  const wachsen = (b, fort, name) => `<div class="werk" role="img" aria-label="${name}"><div style="transform:${b.lage || 'none'}"><img src="${b.src}" alt=""><img src="${b.src}" alt="" style="clip-path:inset(${(b.u - (b.u - b.o) * fort).toFixed(1)}% 0 0 0)"></div></div>`;
+  const kacheln = (t, l) => `<div class="rezept">${l.map(([id, n, wert, zeichen, z]) => `<button data-akt="reiter:${t}:${id}">${zeichen}<span><small>${n}</small>${wert}</span>${z ? `<em>${z}</em>` : ''}</button>`).join('')}</div>`;
+  const zeichen = (pfad, f) => `<i class="zeichen" style="--f:${f}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${pfad}"/></svg></i>`;
+  const Z = { haken: 'M5 12l5 5L19 7', kalender: 'M4 6h16v14H4zM4 11h16M8 3v5M16 3v5', liste: 'M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01', herz: 'M12 20C4 14 3 10 5 7c2-3 6-2 7 1 1-3 5-4 7-1 2 3 1 7-7 13z', vertrag: 'M6 3h9l4 4v14H6zM9 12h7M9 16h5', welt: 'M12 3a9 9 0 100 18 9 9 0 000-18zM3 12h18M12 3c-5 5-5 13 0 18M12 3c5 5 5 13 0 18', kuchen: 'M12 3v9l7 5A9 9 0 1112 3zM15 3a8 8 0 016 7h-6z', pokal: 'M7 4h10v6a5 5 0 01-10 0zM7 6H4c0 4 1 5 3 5M17 6h3c0 4-1 5-3 5M12 15v5M8 20h8', patent: 'M12 3l2.600 5.500 6 .8-4.400 4.200 1.100 6L12 16.600 6.700 19.500l1.100-6L3.400 9.300l6-.8z', zahlen: 'M5 20V12M12 20V5M19 20v-9', rahmen: 'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4', regler: 'M4 7h9M17 7h3M15 5v4M4 17h3M11 17h9M9 15v4', hoch: 'M12 20V5M6 11l6-6 6 6', buch: 'M12 6c-3-2-6-2-9-1v14c3-1 6-1 9 1 3-2 6-2 9-1V5c-3-1-6-1-9 1zM12 6v14' };
   const STERN = '<svg class="stern" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 1l2.7 6 6.3.7-4.7 4.4 1.3 6.4-5.6-3.200-5.6 3.200 1.3-6.4L1 7.700 7.300 7z"/></svg>';
   const stufen = (l, max) => `<div class="stufen" role="img" aria-label="Stufe ${l} von ${max}">${'<i class="an"></i>'.repeat(l)}${'<i></i>'.repeat(max - l)}</div>`;
   const serie = (s, a) => { const n = s.drucker.filter(d => d.art === a).length, i = S.serie(a), z = S.SERIE[i]; return n ? `<p>${n} im Einsatz${i ? `, Serienbonus +${i * 5}\u00a0%` : ''}${z ? `, nächster bei ${z}` : ''}</p>` : ''; };
@@ -143,12 +160,12 @@
   const schritt3 = (k, v, um, ab) => `<div class="stell"><button class="k" data-akt="einz:${k}:${ab}" aria-label="weniger">−</button><b>${v}</b><button class="k" data-akt="einz:${k}:${um}" aria-label="mehr">+</button></div>`;
   // ---- Drucker: eine kurze Übersicht, jede Auswahl hat ihre eigene Seite
   const SEITEN = { produkt: 'Produkt', filament: 'Filament', farbe: 'Farbe', qualitaet: 'Qualität', preis: 'Preis und Vorrat', technik: 'Ausbau und Wartung' };
-  let teilBild = null;
+  let teilBild = null, projektBild = null;
   const proz = x => Math.round(x * 100) + '\u00a0%';
   // Was eine Einstellung in einer echten Minute bringt, Material und Fehldrucke abgezogen
   const proMin = (d, anders) => { const x = { ...d, ...anders }; return 60 / druckzeit(x) * (S.stueckpreis(x.produkt, x.fil, x.profil, S.zusatz(x), S.farbeVon(x)) * (1 - S.fehler(x, x.fil, x.profil)) - S.kg(x) * S.kgPreis(S.stoff(x))); };
   const kippe = (akt, an, n, t, geht = true) => `<button class="kippe" role="switch" aria-checked="${an}" data-akt="${akt}" ${geht ? '' : 'disabled'}><span><b>${n}</b>${t}</span><i></i></button>`;
-  const weiter = (seite, n, t, warn) => `<button class="weiter" data-akt="reiter:info:${seite}"><span><b>${n}</b><small class="${warn ? 'minus' : ''}">${t}</small></span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 4l6 6-6 6"/></svg></button>`;
+  const weiter = (seite, n, t, warn, tafel = 'info') => `<button class="weiter" data-akt="reiter:${tafel}:${seite}"><span><b>${n}</b><small class="${warn ? 'minus' : ''}">${t}</small></span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 4l6 6-6 6"/></svg></button>`;
   const DRUCKERSEITE = {
     start(s, d) {
       const D = S.DRUCKER[d.art], P = S.PRODUKTE[d.produkt], Fi = S.FILAMENTE[d.fil], G = S.GRUND[d.grund] || S.GRUND.haftung, gleich = s.drucker.filter(x => x.art === d.art).length;
@@ -158,7 +175,7 @@
       const einsammeln = d.aus && !d.fehl ? `<button class="k h" data-akt="sammle"><span data-live="aus">${d.aus}</span> ${d.aus > 1 ? 'Teile' : 'Teil'} einsammeln</button>` : '';
       const kachel = (seite, n, wert, zeichen) => `<button data-akt="reiter:info:${seite}">${zeichen}<span><small>${n}</small>${wert}</span></button>`;
       const vor = s.vorrat[d.produkt] || 0, rest = S.PROFILE[d.profil];
-      return `<div class="buehne ${d.fehl ? 'kaputt' : ''}"><div class="werk" role="img" aria-label="${P.n}, ${Math.round(fort * 100)} % gedruckt"><div style="transform:${b.lage}"><img src="${b.src}" alt=""><img src="${b.src}" alt="" style="clip-path:inset(${(b.u - (b.u - b.o) * fort).toFixed(1)}% 0 0 0)"></div></div><p>${stand}</p></div>
+      return `${buehne(wachsen(b, fort, `${P.n}, ${Math.round(fort * 100)} % gedruckt`), ...stand.split('</b>').map(x => x.replace('<b>', '')), d.fehl ? 'kaputt' : '')}
         ${knopfreihe || einsammeln ? `<div class="aktion ${d.fehl ? 'zwei' : ''}">${knopfreihe}${einsammeln}</div>` : ''}${fuerWen(s, d)}
         <div class="rezept">${kachel('produkt', 'Produkt', P.n, bild(d.produkt))}${Fi ? kachel('filament', 'Filament', Fi.n, bild('s_' + d.fil)) : ''}${kachel('farbe', 'Farbe', d.bunt ? 'Bunt' : d.farbe ? S.FARBEN[d.farbe].n : 'Natur', `<i class="klecks ${d.bunt ? 'bunt' : ''}" style="${!d.bunt && farbe ? `background:${S.FARBEN[farbe].f}` : ''}"></i>`)}${kachel('qualitaet', 'Qualität', rest.n, `<i class="schichten s${d.profil}"></i>`)}${Fi ? '' : kachel('preis', 'Preis und Vorrat', S.PREISE[S.preisStufe(d.produkt)].n, '<i class="klecks geld">€</i>')}</div>
         ${!Fi ? '' : weiter('preis', 'Preis und Vorrat', `${['Günstiger', 'Normaler', 'Hoher'][S.preisStufe(d.produkt)]} Preis, ${vor ? `${zahl(S.vorratZiel(d.produkt))} auf Vorrat` : 'kein Vorrat'}`)}
@@ -170,8 +187,8 @@
         const geht = S.kannProdukt(d, p) === true, m = !d.fil ? null : !x.nur || x.nur.includes(d.fil) ? d.fil : S.filamenteFuer(d, p)[0];
         return { p, x, geht, m, w: geht ? proMin(d, { produkt: p, fil: m, profil: m ? Math.min(d.profil, S.FILAMENTE[m].voll) : d.profil }) : -1 };
       }).sort((a, b) => b.geht - a.geht);
-      return `<p class="leise">Was pro Minute übrig bleibt, Material und Fehldrucke schon abgezogen.</p><div class="wahl schlicht">${l.map(({ p, x, geht, m, w }) => {
-        const best = s.auftraege.some(a => a.p === p) || s.vertraege.some(v => v.p === p && v.da < v.n), q = s.nachfrage[p];
+      return `<p class="leise">Was pro Minute übrig bleibt. ${S.auswahl() ? `Deine ${S.sorten()} verschiedenen Produkte bringen <b class="plus">${proz(S.auswahl())} mehr</b>.` : 'Druckst du Verschiedenes, zahlen alle Kunden mehr.'}</p><div class="wahl schlicht">${l.map(({ p, x, geht, m, w }) => {
+        const best = s.auftraege.some(a => a.p === p) || s.projekt && s.projekt.teile.some(t => t.p === p && t.da < t.n) || s.vertraege.some(v => v.p === p && v.da < v.n), q = s.nachfrage[p];
         const marke = best ? '<em class="gut">Bestellt</em>' : s.trend && s.trend.p === p ? '<em class="gut">Im Trend</em>' : geht && q < .75 ? `<em>Nachfrage ${proz(q)}</em>` : '';
         return `<button data-akt="produkt:${p}" aria-pressed="${d.produkt === p}" class="${geht ? '' : 'zu-kalt'}">${marke}${bild(p)}<b>${x.n}</b>${geht ? `<small><span data-live="p${p}">${eur(w)}</span> pro Minute</small>${m !== d.fil ? `<small>wechselt zu ${S.FILAMENTE[m].n}</small>` : ''}` : `<small>Braucht ${x.nur ? x.nur.slice(0, 2).map(m => S.FILAMENTE[m].n).join(' oder ') : 'einen anderen Drucker'}</small>`}</button>`; }).join('')}</div>`;
     },
@@ -222,6 +239,15 @@
         <div class="aktion unten zwei"><button class="k" data-akt="umstellen">Umstellen</button><button class="k" data-akt="weg">Verkaufen, ${eur(S.erstattung(d))}</button></div>`;
     },
   };
+  // ---- Projekte
+  const szene = (i, toene, klasse = '') => `<div class="szene ${klasse}">${projektBild ? `<img src="${projektBild(i, toene)}" alt="">` : ''}</div>`;
+  const projektKarte = s => {
+    const p = s.projekt, P = p && S.PROJEKTE[p.i];
+    if (!p) { const neu = S.projekte().find(x => !x.fehlt.length); return neu ? `<div class="projekt">${szene(neu.i, [])}<div><h4>${S.PROJEKTE[neu.i].n}</h4><p>${S.PROJEKTE[neu.i].wer}: „${S.PROJEKTE[neu.i].t}“</p><div class="knoepfe"><button class="k h" data-akt="projekt:${neu.i}">Ich helfe</button><button class="k" data-akt="reiter:auftraege:projekte">Andere Projekte</button></div></div></div>` : ''; }
+    return `<div class="projekt">${szene(p.i, p.teile.map(t => t.ton))}<div><h4>${P.n}</h4><p>${P.wer}: „${P.t}“</p><div class="bedarf">${p.teile.map(t => { const fertig = t.da >= t.n, d = s.drucker.some(d => d.produkt === t.p); return `<span class="${fertig ? 'fertig' : ''}">${bild(t.p)}<b>${t.da}/${t.n} ${S.PRODUKTE[t.p].n}</b><small>${fertig ? 'fertig' : d ? 'wird gedruckt' : 'druckt noch keiner'}</small></span>`; }).join('')}</div><p class="lohn">Dafür gibt es <b>${eur(p.lohn)}</b>, <b>${p.ruf} Ruf</b> und <b>eine Kapsel</b></p></div></div>`;
+  };
+  const projektTafel = s => (s.projekt ? projektKarte(s) + '<div class="aktion"><button class="still" data-akt="projektweg">Projekt doch abgeben</button></div><h3>Danach</h3>' : '<p class="leise">Such dir aus, wem du hilfst. Es gibt keine Frist, und welche Farbe die Teile haben, entscheidest du.</p>') + S.projekte().filter(x => !s.projekt || x.i !== s.projekt.i).map(x => { const P = S.PROJEKTE[x.i], zu = x.fehlt.length; return `<div class="projekt ${zu ? 'zu-frueh' : ''}">${szene(x.i, [])}<div><h4>${P.n}${x.mal ? ', noch einmal' : ''}</h4><p>${P.wer}: „${P.t}“</p><p>${P.teile.map(([p, n]) => `${n}× ${S.PRODUKTE[p].n}`).join(', ')}</p>${zu ? `<p class="fehlt">Kommt später: Dir fehlt noch ${x.fehlt.map(p => S.PRODUKTE[p].n).join(' und ')}.</p>` : `<p class="lohn"><b>${eur(S.projektLohn(x.i))}</b>, <b>${S.projektRuf()} Ruf</b> und <b>eine Kapsel</b></p>${s.projekt ? '' : `<div class="knoepfe"><button class="k h" data-akt="projekt:${x.i}">Ich helfe</button></div>`}`}</div></div>`; }).join('');
+  const werkeTafel = s => { const l = Object.keys(s.werke); return l.length ? `<p class="leise">${l.length} von ${S.PROJEKTE.length} Projekten, gebaut aus deinen Drucken in deinen Farben.</p>` + l.reverse().map(i => `<div class="projekt">${szene(+i, s.werke[i].ton)}<div><h4>${S.PROJEKTE[i].n}</h4><p>${S.PROJEKTE[i].wer}: „${S.PROJEKTE[i].danke}“</p></div></div>`).join('') : '<p class="leise">Hier hängt ein Bild von jedem Projekt, das du fertig machst. Noch ist die Wand leer.</p>'; };
   const endlosTafel = s => {
     const a = s.auftraege.find(a => a.endlos);
     return `<p class="leise">Ab der Fabrik bestellt der Weltmarkt bei dir. Nach jeder Stufe wird der nächste Auftrag größer und die Zeit knapper, das hört nie auf. Wer scheitert, versucht dieselbe Stufe noch einmal.</p>
@@ -249,19 +275,20 @@
     const z = a => `${S.STAMM[a.kunde] ? S.STAMM[a.kunde].wer : esc(a.kunde)}`;
     const l = [...s.auftraege.filter(a => a.p === d.produkt).map(a => S.fehltFuer(d, a).length ? `<p class="fehlt">Zählt nicht für ${z(a)}: braucht noch ${mangel(d, a)}.</p>` : `<p class="plus">Zählt für ${z(a)}: <span data-live="fw${a.id}">${a.da}</span> von ${a.n} geliefert</p>`),
       ...s.angebote.filter(a => a.p === d.produkt && !S.fehltFuer(d, a).length).map(a => `<p class="fehlt">${z(a)} sucht genau das. Nimm das Angebot unter Aufträge an, dann wird geliefert.</p>`)];
+    if (s.projekt) for (const t of s.projekt.teile) if (t.p === d.produkt && t.da < t.n) l.push(`<p class="plus">Zählt für „${S.PROJEKTE[s.projekt.i].n}“: <span data-live="fp${t.p}">${t.da}</span> von ${t.n}</p>`);
     return l.length ? `<div class="block fuerwen">${l.join('')}</div>` : '';
   };
   const imLager = (a, n) => { const da = S.lagerFuer(a); return da ? `<p class="plus">${da >= n ? 'Alles schon im Lager' : `${zahl(da)} davon im Lager`}</p>` : ''; };
   const teileTafel = s => {
     const da = S.fertigVon(), max = S.fertigMax(), druckt = p => s.drucker.some(d => d.produkt === p);
     const liste = Object.keys(S.PRODUKTE).filter(p => S.fertigVon(p) || s.vorrat[p] || druckt(p)).sort((a, b) => S.fertigVon(b) - S.fertigVon(a));
-    return `<p class="leise">Hier liegen Drucke, die du noch nicht verkaufst. Stell je Produkt einen Vorrat ein. Neue Aufträge und Verträge holen sich passende Teile sofort von hier, alles über dem Vorrat wird verkauft.</p>
+    return `<p class="leise">Was du auf Vorrat hältst, geht sofort an passende Aufträge. Alles darüber wird verkauft.</p>
       <div class="zeile text"><div><h4><span data-live="fm">${zahl(da)}</span> von ${zahl(max)} Plätzen belegt</h4><p>${s.regal < S.REGALSTUFEN ? `Ausbau auf ${zahl(Math.round(max / (1 + .5 * s.regal) * (1.5 + .5 * s.regal)))} Plätze` : 'Voll ausgebaut'}</p></div>${s.regal < S.REGALSTUFEN ? knopf('regal', `Ausbauen<br>${eur(S.regalPreis())}`, s.geld >= S.regalPreis()) : ''}${bahn('fb', da / max * 100)}</div>` +
       liste.map(p => { const n = S.fertigVon(p), teil = Math.ceil(n / 2); return `<div class="zeile teil">${bild(p)}<div><h4>${S.PRODUKTE[p].n}</h4><p><b data-live="ft${p}">${zahl(n)}</b> im Lager${druckt(p) ? '' : ', wird gerade nicht gedruckt'}</p><p>Nachfrage <span data-live="fn${p}">${Math.round(s.nachfrage[p] * 100)} %</span>${s.trend && s.trend.p === p ? ', <b class="plus">liegt im Trend</b>' : ''}</p></div><span></span>
-        <div class="wahlzeile"><p>Vorrat</p>${vorratWahl(s, p)}</div>${n ? `<div class="knoepfe">${n > 1 ? `<button class="k" data-akt="ausverkauf:${p}:halb">Hälfte verkaufen<br><span data-live="fh${p}">${eur(S.lagerErloes(p, teil))}</span></button>` : ''}<button class="k" data-akt="ausverkauf:${p}:alle">Alle verkaufen<br><span data-live="fa${p}">${eur(S.lagerErloes(p, n))}</span></button></div>` : ''}</div>`; }).join('');
+        <div class="wahlzeile"><p>Auf Vorrat halten</p>${vorratWahl(s, p)}</div>${n ? `<div class="knoepfe">${n > 1 ? `<button class="k" data-akt="ausverkauf:${p}:halb">Hälfte verkaufen<br><span data-live="fh${p}">${eur(S.lagerErloes(p, teil))}</span></button>` : ''}<button class="k" data-akt="ausverkauf:${p}:alle">Alle verkaufen<br><span data-live="fa${p}">${eur(S.lagerErloes(p, n))}</span></button></div>` : ''}</div>`; }).join('');
   };
   const vertragsTafel = s => `<p class="leise">Firmen wollen jeden Tag eine feste Menge. Schaffst du sie, gibt es Tageslohn und am Ende einen Bonus. ${S.gemuetlich() ? 'Schaffst du sie mal nicht, gibt es einen Teil des Lohns und der Vertrag läuft einfach einen Tag länger.' : 'Verfehlst du sie zweimal, ist der Vertrag weg.'}</p>` + (s.ort < 2 ? '<p class="leise">Firmen melden sich, sobald du in der Halle arbeitest.</p>' : `<h3>${s.vertraege.length} von ${S.vertragMax()} Verträgen</h3>` + (s.vertraege.map(v => `<div class="zeile">${bild(v.p)}<div><h4>${v.firma}</h4><p>${zahl(v.n)}× ${S.PRODUKTE[v.p].n} am Tag, noch ${v.rest} ${v.rest > 1 ? 'Tage' : 'Tag'}</p><p><b>${eur(v.lohn)}</b> am Tag${v.patzer ? ', <span class="minus">einmal verfehlt</span>' : ''}</p>${abgeben(v.id)}</div><b data-live="vz${v.id}">${zahl(v.da)}/${zahl(v.n)}</b>${bahn('vb' + v.id, v.da / v.n * 100)}</div>`).join('') || '<p class="leise">Noch keiner.</p>') + '<h3>Angebote</h3>' + (s.vertragAngebote.map(v => `<div class="zeile">${bild(v.p)}<div><h4>${v.firma}</h4><p>${zahl(v.n)}× ${S.PRODUKTE[v.p].n} am Tag, ${v.tage} Tage lang</p><p><b>${eur(v.lohn)}</b> am Tag, am Ende <b>${eur(v.lohn * v.tage * .3)}</b> und <b>${v.ruf} Ruf</b></p></div>${knopf('vertrag:' + v.id, 'Zusagen', s.vertraege.length < S.vertragMax())}</div>`).join('') || '<p class="leise">Gerade kein Angebot. Bald meldet sich eine Firma.</p>'));
-  const stammTafel = s => '<h3>Stammkunden</h3><p class="leise">Wer oft gut bedient wird, zahlt mehr.' + (S.gemuetlich() ? '' : ' Geplatzte Aufträge kosten Treue.') + '</p>' + Object.entries(S.STAMM).map(([k, c]) => { const t = S.treue(k), n = s.stamm[k] || 0, z = S.TREUE[t]; return `<div class="zeile">${gesicht(c.wer)}<div><h4>${c.wer}, ${k}</h4><p>„${c.satz}“</p><p>Mag ${c.mag.filter(S.produktFrei).map(p => S.PRODUKTE[p].n).join(', ') || 'Dinge, die du noch nicht druckst'}</p>${stufen(t, 5)}</div><b>${t ? `+${t * 5} %` : ''}${z ? `<small class="leise">${n}/${z}</small>` : ''}</b></div>`; }).join('');
+  const stammTafel = s => '<p class="leise">Wer oft gut bedient wird, zahlt mehr.' + (S.gemuetlich() ? '' : ' Geplatzte Aufträge kosten Treue.') + '</p>' + Object.entries(S.STAMM).map(([k, c]) => { const t = S.treue(k), n = s.stamm[k] || 0, z = S.TREUE[t]; return `<div class="zeile">${gesicht(c.wer)}<div><h4>${c.wer}, ${k}</h4><p>„${c.satz}“</p><p>Mag ${c.mag.filter(S.produktFrei).map(p => S.PRODUKTE[p].n).join(', ') || 'Dinge, die du noch nicht druckst'}</p>${stufen(t, 5)}</div><b>${t ? `+${t * 5} %` : ''}${z ? `<small class="leise">${n}/${z}</small>` : ''}</b></div>`; }).join('');
   const marktTafel = s => {
     const ich = S.anteil(), summe = s.ich + s.rivalen.reduce((a, r) => a + r.kraft, 0) || 1, pz = x => Math.round(x * 100);
     return `<p class="leise">So teilen sich die Umsätze im 3D-Druck gerade auf. Ab 50 % bist du Marktführer und verkaufst alles 5 % teurer.</p><div class="block"><div class="anteile" role="img" aria-label="Dein Marktanteil: ${pz(ich)} Prozent"><i style="width:${(ich * 100).toFixed(1)}%;background:#ff6a2b"></i>${s.rivalen.map(r => `<i style="width:${(r.kraft / summe * 100).toFixed(1)}%;background:${S.RIVALEN[r.i].farbe}"></i>`).join('')}</div></div>
@@ -273,87 +300,105 @@
   const STEUERUNG = `<p class="leise">${finger ? 'Ein Finger verschiebt. Zwei Finger zoomen und drehen. Halte einen Drucker gedrückt und streiche über die anderen, um alle Teile einzusammeln.</p><p class="leise" hidden>' : ''}Ziehen verschiebt, Mausrad oder zwei Finger zoomen, rechte Maustaste dreht. Gedrückt halten und über Drucker streichen sammelt alles ein. Tasten: Pfeile wählen Drucker, Eingabe sammelt ein, Leertaste pausiert, 1 bis 3 ändern das Tempo, F fängt die Drohne, U stellt um, Escape öffnet das Hauptmenü, Q und E drehen, Plus und Minus zoomen.</p>`;
   const INHALT = {
     laden(s) {
-      const kopf = reihe('laden', [['drucker', 'Drucker'], ['deko', 'Einrichtung'], ['booster', 'Booster', Object.values(s.booster).reduce((a, b) => a + b, 0)], ['sammlung', 'Sammlung', s.kapseln]]);
-      if (reiter.laden === 'deko') return kopf + `<div class="block"><button class="k" data-akt="umstellen">Einrichtung umstellen</button></div>` + lookTafel(s) + `<h3>Einrichtung</h3><p class="leise">Jedes Stück wirkt dauerhaft und zieht immer mit um.</p>` + Object.entries(S.DEKO).map(([id, d]) =>
-        `<div class="zeile">${bild(id)}<div><h4>${d.n}</h4><p>${d.info}</p></div>${s.deko[id] ? '<b class="plus">Aufgestellt</b>' : knopf('deko:' + id, eur(d.preis), s.geld >= d.preis, `aria-label="${d.n} kaufen für ${eur(d.preis)}"`)}</div>`).join('');
-      if (reiter.laden === 'booster') {
-        return kopf + `<p class="leise">Booster bekommst du auch aus Aufgaben, Drohnen und Tagesgeschenken. Mehrere gleiche verlängern die Zeit.</p>` + Object.entries(S.BOOSTER).map(([id, b]) =>
-          `<div class="zeile">${bild('b_' + id)}<div><h4>${b.n}</h4><p>${b.info}</p><p><b>${s.booster[id]} auf Lager</b>, ${b.dauer} s</p></div><div class="knoepfe" style="flex-direction:column">${knopf('zuende:' + id, 'Einsetzen', s.booster[id] > 0)}<button class="k" data-akt="booster:${id}">Kaufen<br><span data-live="q">${eur(S.boosterPreis())}</span></button></div></div>`).join('');
-      }
-      if (reiter.laden === 'sammlung') {
+      const seite = reiter.laden;
+      if (seite === 'deko') return `<h3>Einrichtung</h3><p class="leise">Jedes Stück wirkt dauerhaft und zieht immer mit um.</p>` + Object.entries(S.DEKO).sort((a, b) => !!s.deko[a[0]] - !!s.deko[b[0]]).map(([id, d]) =>
+        `<div class="zeile">${bild(id)}<div><h4>${d.n}</h4><p>${d.info}</p></div>${s.deko[id] ? '<b class="plus">Steht</b>' : knopf('deko:' + id, eur(d.preis), s.geld >= d.preis, `aria-label="${d.n} kaufen für ${eur(d.preis)}"`)}</div>`).join('') + `<div class="aktion"><button class="k" data-akt="umstellen">Einrichtung umstellen</button></div>` + lookTafel(s);
+      if (seite === 'booster') return `<p class="leise">Booster findest du auch in Aufgaben, Drohnen und Tagesgeschenken.</p>` + Object.entries(S.BOOSTER).map(([id, b]) =>
+        `<div class="zeile">${bild('b_' + id)}<div><h4>${b.n}</h4><p>${b.info}, ${b.dauer} s lang</p><p><b>${s.booster[id]} auf Lager</b></p></div><div class="knoepfe" style="flex-direction:column">${s.booster[id] ? knopf('zuende:' + id, 'Einsetzen', true) : ''}<button class="k" data-akt="booster:${id}">Kaufen<br><span data-live="q">${eur(S.boosterPreis())}</span></button></div></div>`).join('');
+      if (seite === 'sammlung') {
         const z = Object.keys(s.figuren).length;
-        return kopf + `<p class="leise">In jeder Kapsel steckt eine Figur. Jede neue erhöht alle Preise dauerhaft um 1 %, jede volle Reihe macht alle Drucker 3 % schneller. Sie stehen auf der linken Wand deiner Werkstatt.</p>
-          <div class="zeile">${bild('kapsel')}<div><h4>${s.kapseln} ${s.kapseln === 1 ? 'Kapsel' : 'Kapseln'}</h4><p>${S.SELTEN.map(x => `${x.n} ${Math.round(x.chance * 100)} %`).join(', ')}</p></div><div class="knoepfe" style="flex-direction:column">${knopf('kapsel', 'Öffnen', s.kapseln > 0)}<button class="k" data-akt="kapselkauf">Kaufen<br><span data-live="qk">${eur(S.kapselPreis())}</span></button></div></div>
-          <h3>${z} von ${Object.keys(S.FIGUREN).length} Figuren, ${s.splitter} Splitter</h3><p class="leise">Doppelte werden zu Splittern. Damit baust du fehlende Figuren gezielt.</p>` + [...new Set(Object.values(S.FIGUREN).map(f => f.set))].map(r => `<h3>${r}</h3><div class="album">${Object.entries(S.FIGUREN).filter(([, f]) => f.set === r).map(([id, f]) => { const da = s.figuren[id], k = S.SELTEN[f.s].kosten; return `<div class="${da ? '' : 'fehlt'}">${bild('f_' + id)}<b>${f.n}</b><small>${S.SELTEN[f.s].n}${da > 1 ? `, ${da}×` : ''}</small>${da ? '' : `<button class="k ${s.splitter >= k ? 'h' : ''}" data-akt="figur:${id}" aria-label="${f.n} für ${k} Splitter bauen">${k} Splitter</button>`}</div>`; }).join('')}</div>`).join('');
+        return buehne(`<div class="werk"><img class="voll-da" src="${bilder.kapsel || ''}" alt=""></div>`, `${z} von ${Object.keys(S.FIGUREN).length} Figuren`, 'Jede neue Figur: alle Preise +1 %. Jede volle Reihe: alle Drucker 3 % schneller.') +
+          `<div class="aktion zwei">${knopf('kapsel', s.kapseln ? `Kapsel öffnen (${s.kapseln})` : 'Keine Kapsel', s.kapseln > 0)}<button class="k" data-akt="kapselkauf">Kaufen für <span data-live="qk">${eur(S.kapselPreis())}</span></button></div>
+          <p class="leise">Doppelte werden zu Splittern, damit baust du fehlende Figuren. Du hast <b>${s.splitter}</b>.</p>` + [...new Set(Object.values(S.FIGUREN).map(f => f.set))].map(r => `<h3>${r}</h3><div class="album">${Object.entries(S.FIGUREN).filter(([, f]) => f.set === r).map(([id, f]) => { const da = s.figuren[id], k = S.SELTEN[f.s].kosten; return `<div class="${da ? '' : 'fehlt'}">${bild('f_' + id)}<b>${f.n}</b><small>${S.SELTEN[f.s].n}${da > 1 ? `, ${da}×` : ''}</small>${da ? '' : `<button class="k ${s.splitter >= k ? 'h' : ''}" data-akt="figur:${id}" aria-label="${f.n} für ${k} Splitter bauen">${k} Splitter</button>`}</div>`; }).join('')}</div>`).join('');
       }
-      const armFrei = S.stufe('greif'), arm = `<div class="zeile ${armFrei ? '' : 'gesperrt'}">${bild('greifarm')}<div><h4>Greifarm mit Förderband</h4><p>${armFrei ? S.ARM.info : `Erst „Greifarm“ erforschen, ab ${S.FORSCHUNG.find(x => x.id === 'greif').ruf} Ruf.`}</p><p>Braucht einen Stellplatz. Nachbardrucker werden <b>${Math.round(S.ARM.nachbar * 100)} % schneller</b>.</p></div>${armFrei ? knopf('armkauf', eur(S.armPreis()), s.geld >= S.armPreis() && S.belegt().size < S.plaetze(), `aria-label="Greifarm kaufen für ${eur(S.armPreis())}"`) : `<button class="k" data-tafel="forschung">Forschung</button>`}</div>`;
-      const frei = S.plaetze() - S.belegt().size, folge = Object.entries(S.DRUCKER).sort((a, b) => a[1].preis - b[1].preis);
-      return kopf + `<p class="leise">${frei ? `${frei} von ${S.plaetze()} Stellplätzen frei.` : 'Alle Stellplätze sind belegt. Bau Drucker aus, oder zieh unter „Betrieb“ um.'}</p>` + folge.map(([a, d], i) => {
-        const f = S.druckerFrei(a), fo = S.FORSCHUNG.find(x => x.drucker === a);
-        return (i === 2 ? arm : '') + `<div class="zeile ${f ? '' : 'gesperrt'}">${bild(a)}<div><h4>${d.n}</h4><p>${f ? d.info : `Erst „${fo.n}“ erforschen, ab ${fo.ruf} Ruf.`}</p><p><b>${zahl(d.tempo, 1)}× Tempo</b>, ${d.tech === 'pla' ? `${d.mms} mm/s` : S.TECH[d.tech].n}</p>${d.tech === 'pla' ? `<p>Bauraum: <b>${S.BAURAUM[d.raum]}</b>${d.max > d.raum ? ', nachrüstbar' : ''}</p>` : ''}${serie(s, a)}</div>${f ? knopf('drucker:' + a, eur(d.preis), s.geld >= d.preis && frei, `aria-label="${d.n} kaufen für ${eur(d.preis)}"`) : `<button class="k" data-tafel="forschung">Forschung</button>`}</div>`;
-      }).join('');
+      const frei = S.plaetze() - S.belegt().size, O = S.ORTE[s.ort], voll = S.belegt(), armFrei = S.stufe('greif');
+      const folge = Object.entries(S.DRUCKER).sort((a, b) => a[1].preis - b[1].preis), da = folge.filter(([a]) => S.druckerFrei(a)), zu = folge.filter(([a]) => !S.druckerFrei(a));
+      const karte = ([a, d]) => `<div class="zeile">${bild(a)}<div><h4>${d.n}</h4><p>${d.info}</p><p><b>${zahl(d.tempo, 1)}× Tempo</b>${d.tech === 'pla' ? `, ${S.BAURAUM[d.raum]}` : `, ${S.TECH[d.tech].n}`}</p>${serie(s, a)}</div>${knopf('drucker:' + a, eur(d.preis), s.geld >= d.preis && frei, `aria-label="${d.n} kaufen für ${eur(d.preis)}"`)}</div>`;
+      return buehne(`<div class="grundriss" style="--n:${O.sp}" aria-hidden="true">${Array.from({ length: S.plaetze() }, (_, i) => `<i class="${voll.has(i) ? 'an' : ''}"></i>`).join('')}</div>`, frei ? `${frei} ${frei > 1 ? 'Plätze' : 'Platz'} frei` : 'Alles belegt', frei ? `${O.n} mit ${S.plaetze()} Stellplätzen` : 'Bau Drucker aus, oder zieh unter „Betrieb“ um.') +
+        kacheln('laden', [['deko', 'Einrichtung', `${Object.keys(s.deko).length} von ${Object.keys(S.DEKO).length}`, bild('pflanze')], ['booster', 'Booster', `${Object.values(s.booster).reduce((a, b) => a + b, 0)} auf Lager`, bild('b_tempo')], ['sammlung', 'Sammlung', `${Object.keys(s.figuren).length} Figuren`, bild('kapsel'), s.kapseln]]) +
+        `<h3>Drucker</h3>${da.map(karte).join('')}
+        ${armFrei ? `<h3>Helfer</h3><div class="zeile">${bild('greifarm')}<div><h4>Greifarm</h4><p>${S.ARM.info}</p><p>Nachbardrucker werden <b>${Math.round(S.ARM.nachbar * 100)} % schneller</b>.</p></div>${knopf('armkauf', eur(S.armPreis()), s.geld >= S.armPreis() && frei, `aria-label="Greifarm kaufen für ${eur(S.armPreis())}"`)}</div>` : ''}
+        ${zu.length ? `<h3>Später</h3><div class="spaeter">${zu.slice(0, 3).map(([a, d]) => { const f = S.FORSCHUNG.find(x => x.drucker === a); return `<button data-tafel="forschung">${bild(a)}<b>${d.n}</b><small>ab ${f.ruf} Ruf</small></button>`; }).join('')}</div><p class="leise">Neue Drucker schaltest du unter „Forschung“ frei.</p>` : ''}`;
     },
     auftraege(s) {
-      const kopf = reihe('auftraege', [['kunden', 'Kunden', s.angebote.length], ...(s.ort > 1 ? [['vertraege', 'Verträge', s.vertragAngebote.length]] : []), ...(s.ort > 2 ? [['endlos', 'Endlos']] : []), ['woche', 'Woche'], ['aufgaben', 'Aufgaben']]);
-      if (reiter.auftraege === 'vertraege') return kopf + vertragsTafel(s);
-      if (reiter.auftraege === 'endlos') return kopf + endlosTafel(s);
-      if (reiter.auftraege === 'woche') return kopf + wochenTafel(s);
-      if (reiter.auftraege === 'aufgaben') return kopf + `<p class="leise">Drei Aufgaben laufen immer gleichzeitig. Die Belohnung kommt von selbst, danach folgt eine neue.</p>` + (s.aufgaben.map(a =>
+      const seite = reiter.auftraege;
+      if (seite === 'projekte') return projektTafel(s);
+      if (seite === 'werke') return werkeTafel(s);
+      if (seite === 'vertraege') return vertragsTafel(s);
+      if (seite === 'endlos') return endlosTafel(s);
+      if (seite === 'woche') return wochenTafel(s);
+      if (seite === 'stamm') return stammTafel(s);
+      if (seite === 'aufgaben') return `<p class="leise">Die Belohnung kommt von selbst, danach folgt eine neue Aufgabe.</p>` + (s.aufgaben.map(a =>
         `<div class="zeile text"><div><h4>${AUFGABE[a.art](a)}</h4><p><b>${eur(a.geld)}</b> und <b>${a.ruf} Ruf</b>${a.booster ? `, dazu <b>${S.BOOSTER[a.booster].n}</b>` : a.kapsel ? ', dazu <b>eine Kapsel</b>' : ''}</p></div><b data-live="z${a.id}">${zahl(Math.min(a.da, a.n))}/${zahl(a.n)}</b>${bahn('w' + a.id, Math.min(100, a.da / a.n * 100))}</div>`).join('') || '<p class="leise">Verkaufe zuerst 5 Teile, dann geht es hier los.</p>');
-      const z = (a, neu) => `<div class="zeile">${bild(a.p)}<div><h4>${a.n}× ${S.PRODUKTE[a.p].n}${a.m ? ` aus ${S.FILAMENTE[a.m].n}` : ''}${a.f ? ` in ${tupf(a.f)}` : ''}</h4><p>${a.wunsch ? '<b class="gross">Wunschauftrag</b> ' : a.gross ? '<b class="gross">Großauftrag</b> ' : a.endlos ? `<b class="gross">Endlos, Stufe ${a.endlos}</b> ` : ''}${S.STAMM[a.kunde] ? `${S.STAMM[a.kunde].wer}, ` : ''}${esc(a.kunde)}${S.treue(a.kunde) ? `, Treue ${S.treue(a.kunde)}` : ''}</p><p><b>${eur(a.lohn)}</b> und <b>${a.ruf} Ruf</b>${a.wunsch ? ', dazu <b>eine Kapsel</b>' : ''}</p>${a.wunsch ? `<p>„${S.WUENSCHE[a.wunsch.i].t}“</p><p>${S.WUENSCHE[a.wunsch.i].tipp}</p>` : ''}<p>${neu ? S.gemuetlich() || a.wunsch ? 'Ohne Frist, das Angebot wartet auf dich' : `${zeit(a.frist)} Zeit, Angebot gilt noch <span data-live="b${a.id}">${zeit(a.bis)}</span>` : `<span data-live="d${a.id}">${a.da}</span> von ${a.n} geliefert${a.wunsch || S.gemuetlich() && !a.endlos ? '' : `, noch <span data-live="r${a.id}">${zeit(a.rest)}</span>`}`}</p>${neu ? imLager(a, a.n) : passend(a) + abgeben(a.id)}</div>${neu ? `<div class="knoepfe" style="flex-direction:column">${knopf('nimm:' + a.id, 'Annehmen', a.wunsch ? !s.auftraege.some(a => a.wunsch) : S.normale().length < 3)}<button class="k" data-akt="ab:${a.id}">Ablehnen</button></div>` : '<span></span>'}</div>`;
-      return kopf + `<p class="leise">Passende Teile gehen automatisch zuerst an deine Kunden, auch aus dem Lager. Bei Wunschaufträgen suchst du selbst aus, was zur Beschreibung passt.</p>
-        ${s.auftraege.length ? '<h3>Angenommen</h3>' + s.auftraege.map(a => z(a)).join('') : ''}<h3>Angebote</h3>${s.angebote.map(a => z(a, true)).join('') || '<p class="leise">Gerade fragt niemand an. Bald meldet sich jemand.</p>'}${stammTafel(s)}`;
+      const z = (a, neu) => {
+        const wer = S.STAMM[a.kunde] ? `${S.STAMM[a.kunde].wer}, ${esc(a.kunde)}` : esc(a.kunde), marke = a.wunsch ? 'Wunschauftrag' : a.gross ? 'Großauftrag' : a.endlos ? `Endlos, Stufe ${a.endlos}` : '', frist = !(S.gemuetlich() || a.wunsch) || a.endlos;
+        return `<div class="zeile auftrag">${bild(a.p)}<div><h4>${a.n}× ${S.PRODUKTE[a.p].n}${a.m ? ` aus ${S.FILAMENTE[a.m].n}` : ''}${a.f ? ` in ${tupf(a.f)}` : ''}</h4><p>${marke ? `<b class="gross">${marke}</b> ` : ''}${wer}${a.wofuer ? `, ${a.wofuer}` : ''}</p>${a.wunsch ? `<p class="wunsch">„${S.WUENSCHE[a.wunsch.i].t}“<br><b>${S.WUENSCHE[a.wunsch.i].tipp}</b></p>` : ''}<p class="lohn"><b>${eur(a.lohn)}</b>, <b>${a.ruf} Ruf</b>${a.wunsch ? ' und <b>eine Kapsel</b>' : ''}${frist ? neu ? `, ${zeit(a.frist)} Zeit, gilt noch <span data-live="b${a.id}">${zeit(a.bis)}</span>` : `, noch <span data-live="r${a.id}">${zeit(a.rest)}</span>` : ''}</p>${neu ? imLager(a, a.n) : passend(a)}</div>
+          ${neu ? `<div class="knoepfe">${knopf('nimm:' + a.id, 'Annehmen', a.wunsch ? !s.auftraege.some(a => a.wunsch) : S.normale().length < 3)}<button class="k" data-akt="ab:${a.id}">Ablehnen</button></div>` : `<div class="stand"><b><span data-live="d${a.id}">${a.da}</span> von ${a.n}</b>${bahn('db' + a.id, a.da / a.n * 100)}${S.gemuetlich() && !a.endlos ? `<button class="still" data-akt="gibab:${a.id}">Abgeben</button>` : ''}</div>`}</div>`;
+      };
+      const treue = Object.keys(S.STAMM).filter(k => S.treue(k)).length, werke = Object.keys(s.werke).length, fertig = s.woche ? s.woche.ziele.filter(z => z.ok).length : 0;
+      return projektKarte(s) + (s.auftraege.length ? '<h3>Angenommen</h3>' + s.auftraege.map(a => z(a)).join('') : '') + `<h3>Anfragen</h3>${s.angebote.map(a => z(a, true)).join('') || '<p class="leise">Gerade fragt niemand an. Bald meldet sich jemand.</p>'}` +
+        kacheln('auftraege', [['projekte', 'Projekte', s.projekt ? 'Eins läuft' : 'Aussuchen', zeichen(Z.herz, '#e0567a')], ['werke', 'Deine Werke', `${werke} von ${S.PROJEKTE.length}`, zeichen(Z.rahmen, '#2f9c95')], ['aufgaben', 'Aufgaben', `${s.aufgaben.length} laufen`, zeichen(Z.liste, '#2f6fd6')], ['woche', 'Wochenziele', `${fertig} von 3`, zeichen(Z.kalender, '#8a4fd0')],
+          ['stamm', 'Stammkunden', treue ? `${treue} treu` : 'Kennenlernen', zeichen(Z.haken, '#3f9d57')], ...(s.ort > 1 ? [['vertraege', 'Verträge', `${s.vertraege.length} laufen`, zeichen(Z.vertrag, '#b9762a'), s.vertragAngebote.length]] : []), ...(s.ort > 2 ? [['endlos', 'Endlos', `Stufe ${s.endlos}`, zeichen(Z.welt, '#1c2b3f')]] : [])]);
     },
     forschung(s) {
+      const bildVon = f => f.bild || f.drucker || (f.filament && !f.produkt ? 's_' + f.filament : f.produkt), geht = f => s.ruf >= (f.ruf || 0) && s.geld >= S.forschPreis(f);
       const z = f => {
-        const l = S.stufe(f.id), max = f.max || 1, fertig = l >= max, p = S.forschPreis(f), ruf = s.ruf >= (f.ruf || 0);
-        return `<div class="zeile ${f.max ? 'text' : ''}">${f.max ? '' : bild(f.bild || f.drucker || (f.filament ? 's_' + f.filament : f.produkt))}<div><h4>${f.n}</h4><p>${f.info}</p>${f.max > 1 ? stufen(l, max) : ''}</div>${fertig ? '<b class="plus">Fertig</b>' : knopf('forsche:' + f.id, ruf ? eur(p) : `ab ${f.ruf} Ruf`, ruf && s.geld >= p, `aria-label="${f.n} erforschen"`)}</div>`;
+        const l = S.stufe(f.id), max = f.max || 1, p = S.forschPreis(f), ruf = s.ruf >= (f.ruf || 0);
+        return `<div class="zeile ${f.max ? 'text' : ''}">${f.max ? '' : bild(bildVon(f))}<div><h4>${f.n}</h4><p>${f.info}</p>${f.max > 1 ? stufen(l, max) : ''}</div>${l >= max ? '<b class="plus">Fertig</b>' : knopf('forsche:' + f.id, ruf ? eur(p) : `ab ${f.ruf} Ruf`, ruf && s.geld >= p, `aria-label="${f.n} erforschen"`)}</div>`;
       };
-      const neu = S.FORSCHUNG.filter(f => !f.max).sort((a, b) => a.ruf - b.ruf || a.preis - b.preis), offen = neu.filter(f => !S.stufe(f.id)), fertig = neu.length - offen.length;
-      return `<h3>Neue Drucker und Produkte</h3>${offen.slice(0, 4).map(z).join('')}${offen.length > 4 ? `<p class="leise">${offen.length - 4} weitere folgen danach.</p>` : ''}${fertig ? `<p class="leise">${offen.length ? fertig + ' bereits erforscht.' : 'Alles erforscht.'}</p>` : ''}<h3>Verbesserungen</h3>${S.FORSCHUNG.filter(f => f.max).map(z).join('')}`;
+      const neu = S.FORSCHUNG.filter(f => !f.max).sort((a, b) => a.ruf - b.ruf || a.preis - b.preis), offen = neu.filter(f => !S.stufe(f.id)), besser = S.FORSCHUNG.filter(f => f.max);
+      if (reiter.forschung === 'besser') return '<p class="leise">Jede Stufe wirkt sofort in der ganzen Werkstatt.</p>' + besser.sort((a, b) => (S.stufe(a.id) >= a.max) - (S.stufe(b.id) >= b.max) || S.forschPreis(a) - S.forschPreis(b)).map(z).join('');
+      const f = offen[0], kann = besser.filter(f => S.stufe(f.id) < f.max && geht(f)).length;
+      const fort = f ? Math.min(1, (s.ruf < f.ruf ? s.ruf / f.ruf : 1) * .5 + Math.min(1, s.geld / f.preis) * .5) : 1;
+      return (f ? buehne(wachsen({ src: bilder[bildVon(f)] || '', o: 8, u: 92 }, fort, f.n), f.n, `${f.info}${s.ruf < f.ruf ? `<small>Dir fehlen noch ${f.ruf - s.ruf} Ruf.</small>` : ''}`) + `<div class="aktion">${knopf('forsche:' + f.id, s.ruf >= f.ruf ? `Erforschen für ${eur(f.preis)}` : `Ab ${f.ruf} Ruf`, geht(f))}</div>` : buehne('', 'Alles erforscht', 'Mehr gibt es gerade nicht zu entdecken.')) +
+        weiter('besser', 'Verbesserungen', kann ? `${kann} kannst du dir gerade leisten` : 'Schneller, genauer, mehr Platz', false, 'forschung') +
+        (offen.length > 1 ? `<h3>Danach</h3>${offen.slice(1, 5).map(z).join('')}` : '') + `<p class="leise">${neu.length - offen.length} von ${neu.length} erforscht.</p>`;
     },
     material(s) {
-      const max = S.lagerMax(), kopf = reihe('material', [['teile', 'Fertige Teile'], ['lager', 'Material'], ['kunde', 'Filamentkunde']]);
-      if (reiter.material === 'teile') return kopf + teileTafel(s);
-      if (reiter.material === 'kunde') return kopf + `<p class="leise">Jedes Filament hat Stärken und Ansprüche. Der Preisfaktor gilt für jedes Teil daraus. Temperaturen sind übliche Richtwerte.</p>` + Object.entries(S.FILAMENTE).map(([m, f]) => {
+      const max = S.lagerMax(), seite = reiter.material;
+      if (seite === 'teile') return teileTafel(s);
+      if (seite === 'kunde') return `<p class="leise">Was jedes Filament kann. Der Faktor sagt, wie viel mehr ein Teil daraus bringt.</p>` + Object.entries(S.FILAMENTE).map(([m, f]) => {
         const frei = S.filamentFrei(m), fo = S.FORSCHUNG.find(x => x.filament === m);
         return `<div class="zeile stoff ${frei ? '' : 'gesperrt'}">${bild('s_' + m)}<div><h4>${f.n}</h4><p>${f.info}</p></div><b>${zahl(f.wert, 2)}×</b><dl><dt>Stark</dt><dd>${f.plus}</dd><dt>Schwach</dt><dd>${f.minus}</dd><dt>Bauraum</dt><dd>${S.BAURAUM[f.raum]}</dd><dt>Düse und Bett</dt><dd>${f.duese} °C, ${f.bett} °C</dd><dt>Tempo</dt><dd>${Math.round(f.tempo * 100)} %, höchstens „${S.PROFILE[f.voll].n}“</dd>${f.hart ? '<dt>Außerdem</dt><dd>gehärtete Düse</dd>' : ''}${f.feucht >= .05 ? `<dt>Feuchtigkeit</dt><dd>${f.feucht > .1 ? 'sehr empfindlich' : 'empfindlich'}, Trockner hilft</dd>` : ''}${frei ? '' : `<dt>Freischalten</dt><dd>Forschung ab ${fo.ruf} Ruf</dd>`}</dl></div>`;
       }).join('');
-      const da = ([m]) => s.lager[m] > 0 || s.drucker.some(d => S.stoff(d) === m) || (S.FILAMENTE[m] && S.filamentFrei(m));
-      return kopf + `<p class="leise">Das Lager fasst ${zahl(max)} kg je Material. Die Preise schwanken jeden Tag.${s.f.auto ? ' Dein Abo bestellt automatisch nach, was deine Drucker brauchen.' : ''}</p>` + Object.entries(S.STOFF).filter(da).map(([m, t]) => {
-        const k = s.kurs[m], mengen = [Math.max(1, max / 10), max / 2], n = s.drucker.filter(d => S.stoff(d) === m).length;
-        return `<div class="zeile text"><div><h4>${t.n}</h4><p><b data-live="k${m}">${zahl(s.lager[m], 1)} kg</b>, <span class="${k > 1.08 ? 'minus' : k < .92 ? 'plus' : ''}">${eur(S.kgPreis(m))} je kg${k > 1.08 ? ', teuer' : k < .92 ? ', günstig' : ''}</span></p><p>${n ? `In ${n} ${n > 1 ? 'Druckern' : 'Drucker'}` : 'Gerade nicht eingelegt'}</p></div><div class="knoepfe">${mengen.map(kg => knopf(`stoff:${m}:${kg}`, `${zahl(kg)} kg<br>${eur(kg * S.kgPreis(m))}`, s.geld >= kg * S.kgPreis(m) && s.lager[m] < max - .5)).join('')}</div>${bahn('m' + m, s.lager[m] / max * 100, m === 'pulver' ? '#56657a' : t.farbe)}</div>`;
-      }).join('');
+      const nutzt = m => s.drucker.filter(d => S.stoff(d) === m), sek = m => s.lager[m] / nutzt(m).reduce((a, d) => a + S.kg(d) / druckzeit(d), 0);
+      const sicht = ([m]) => s.lager[m] > 0 || nutzt(m).length || (S.FILAMENTE[m] && S.filamentFrei(m)), alle = Object.entries(S.STOFF).filter(sicht);
+      const drin = alle.filter(([m]) => nutzt(m).length).sort((a, b) => sek(a[0]) - sek(b[0])), rest = alle.filter(([m]) => !nutzt(m).length), eng = drin[0], min = eng ? sek(eng[0]) / 60 : 0;
+      const bildStoff = m => bild(bilder['s_' + m] ? 's_' + m : '') .replace('<span></span>', `<i class="klecks" style="background:${S.STOFF[m].farbe}"></i>`);
+      const z = ([m, t]) => { const k = s.kurs[m], mengen = [Math.max(1, max / 10), max / 2], n = nutzt(m).length;
+        return `<div class="zeile spule">${bildStoff(m)}<div><h4>${t.n}</h4><p><b data-live="k${m}">${zahl(s.lager[m], 1)} kg</b>${n ? `, in ${n} ${n > 1 ? 'Druckern' : 'Drucker'}` : ''}</p><p class="${k > 1.08 ? 'minus' : k < .92 ? 'plus' : ''}">${eur(S.kgPreis(m))} je kg${k > 1.08 ? ', heute teuer' : k < .92 ? ', heute günstig' : ''}</p></div><div class="knoepfe">${mengen.map(kg => `<button class="k ${s.geld >= kg * S.kgPreis(m) && s.lager[m] < max - .5 ? n ? 'h' : '' : 'aus'}" data-akt="stoff:${m}:${kg}">${zahl(kg)} kg<br>${eur(kg * S.kgPreis(m))}</button>`).join('')}</div>${bahn('m' + m, s.lager[m] / max * 100, m === 'pulver' ? '#56657a' : t.farbe)}</div>`; };
+      return (eng ? buehne(bilder['s_' + eng[0]] ? wachsen({ src: bilder['s_' + eng[0]], o: 10, u: 92 }, Math.min(1, s.lager[eng[0]] / max), S.STOFF[eng[0]].n) : `<div class="werk"><i class="klecks riesig" style="background:${eng[1].farbe}"></i></div>`, min < 1 ? `${eng[1].n} geht zur Neige` : `${eng[1].n} reicht ${min > 90 ? 'noch lange' : `noch ${Math.round(min)} ${Math.round(min) === 1 ? 'Minute' : 'Minuten'}`}`, s.f.auto ? 'Dein Abo bestellt von selbst nach.' : `Das Lager fasst ${zahl(max)} kg je Sorte. Preise ändern sich täglich.`, min < 1 && !s.f.auto ? 'kaputt' : '') : '') +
+        kacheln('material', [['teile', 'Fertige Teile', `${zahl(S.fertigVon())} im Regal`, bild('topf')], ['kunde', 'Filamentkunde', 'Was kann was?', zeichen(Z.buch, '#2f9c95')]]) +
+        `<h3>In deinen Druckern</h3>${drin.map(z).join('')}${rest.length ? `<h3>Sonst noch da</h3>${rest.map(z).join('')}` : ''}`;
     },
     team(s) {
-      const leute = s.team.map(w => { const st = S.teamStufe(w), z = S.STUFEN[st], v = st ? S.STUFEN[st - 1] : 0, wahl = S.punkte(w) > 0; return `<div class="zeile">${gesicht(w.name)}<div><h4>${w.name}, ${S.TEAM[w.art].n}</h4><p>Stufe ${st}${st ? `, ${st * 8} % schneller` : ''}</p><p>${w.tal.map(t => `<b>${S.TALENTE[t].n}</b>: ${S.TALENTE[t].info}`).join('<br>')}</p>${z ? bahn('tb' + w.id, (w.ep - v) / (z - v) * 100) : ''}</div><button class="k" data-akt="raus:${w.id}" aria-label="${w.name} entlassen">Entlassen</button>${wahl ? `<div class="wahl talent">${S.talenteFuer(w).slice(0, 4).map(t => `<button data-akt="talent:${w.id}:${t}">${S.TALENTE[t].n}<small>${S.TALENTE[t].info}</small></button>`).join('')}</div>` : ''}</div>`; }).join('');
-      return `<p class="leise">${s.team.length} von ${S.ORTE[s.ort].team} Arbeitsplätzen besetzt. Löhne werden täglich gezahlt.</p>` + Object.entries(S.TEAM).map(([a, t]) => {
-        const n = s.team.filter(w => w.art === a).length, p = S.teamPreis(a);
-        return `<div class="zeile">${bild(a)}<div><h4>${n} ${t.n}</h4><p>${t.info}</p><p><b>${eur(S.lohn(a))}</b> Lohn am Tag</p></div><div class="knoepfe" style="flex-direction:column">${knopf('einstellen:' + a, 'Einstellen<br>' + eur(p), s.geld >= p && s.team.length < S.ORTE[s.ort].team && !(t.max && n >= t.max))}</div></div>`;
-      }).join('') + (leute ? `<h3>Deine Leute</h3><p class="leise">Arbeit bringt Erfahrung. Auf Stufe 2 und 4 wählst du ein weiteres Talent.</p>${leute}` : '');
+      if (reiter.team === 'leute') return `<p class="leise">Arbeit bringt Erfahrung. Auf Stufe 2 und 4 wählst du ein weiteres Talent.</p>` + s.team.map(w => { const st = S.teamStufe(w), z = S.STUFEN[st], v = st ? S.STUFEN[st - 1] : 0, wahl = S.punkte(w) > 0; return `<div class="zeile">${gesicht(w.name)}<div><h4>${w.name}</h4><p>${S.TEAM[w.art].n}, Stufe ${st}${st ? `, ${st * 8} % schneller` : ''}</p><p>${w.tal.map(t => `<b>${S.TALENTE[t].n}</b>: ${S.TALENTE[t].info}`).join('<br>')}</p>${z ? bahn('tb' + w.id, (w.ep - v) / (z - v) * 100) : ''}</div><button class="still" data-akt="raus:${w.id}" aria-label="${w.name} entlassen">Entlassen</button>${wahl ? `<div class="wahl talent">${S.talenteFuer(w).slice(0, 4).map(t => `<button data-akt="talent:${w.id}:${t}">${S.TALENTE[t].n}<small>${S.TALENTE[t].info}</small></button>`).join('')}</div>` : ''}</div>`; }).join('');
+      const plaetze = S.ORTE[s.ort].team, frei = plaetze - s.team.length, punkte = s.team.filter(w => S.punkte(w) > 0).length;
+      return buehne(`<div class="leute" aria-hidden="true">${Array.from({ length: plaetze }, (_, i) => s.team[i] ? gesicht(s.team[i].name) : '<i class="kopf leer"></i>').join('')}</div>`, s.team.length ? `${s.team.length} ${s.team.length > 1 ? 'Leute' : 'Person'} im Team` : 'Noch arbeitest du allein', `${frei ? `${frei} ${frei > 1 ? 'Arbeitsplätze' : 'Arbeitsplatz'} frei` : 'Alle Arbeitsplätze besetzt'}${s.team.length ? `<small>${eur(S.tageskosten().lohn)} Lohn am Tag</small>` : ''}`) +
+        (s.team.length ? weiter('leute', 'Deine Leute', punkte ? `${punkte > 1 ? punkte + ' dürfen' : 'Jemand darf'} ein Talent wählen` : s.team.slice(0, 4).map(w => w.name).join(', ') + (s.team.length > 4 ? ' und andere' : ''), false, 'team') : '') + '<h3>Einstellen</h3>' + Object.entries(S.TEAM).map(([a, t]) => {
+        const n = s.team.filter(w => w.art === a).length, p = S.teamPreis(a), voll = t.max && n >= t.max;
+        return `<div class="zeile">${bild(a)}<div><h4>${t.n}</h4><p>${t.info}</p><p>${n ? `<b>${n} im Team</b>, ` : ''}${eur(S.lohn(a))} Lohn am Tag</p></div>${voll ? '<b class="plus">Da</b>' : knopf('einstellen:' + a, eur(p), s.geld >= p && frei > 0, `aria-label="${t.n} einstellen für ${eur(p)}"`)}</div>`;
+      }).join('');
     },
     betrieb(s) {
-      const gewinn = S.patentGewinn(), fertig = Object.keys(s.erfolge).length;
-      const kopf = reihe('betrieb', [['lage', 'Überblick'], ['markt', 'Markt'], ['erfolge', 'Erfolge'], ['patente', 'Patente', s.patente]]);
-      if (reiter.betrieb === 'markt') return kopf + marktTafel(s);
-      if (reiter.betrieb === 'erfolge') return kopf + `<p class="leise">${fertig} von ${S.ERFOLGE.length} geschafft. Jeder Erfolg erhöht alle Preise dauerhaft um 1 %.</p>` + [...S.ERFOLGE].sort((a, b) => !!s.erfolge[a.id] - !!s.erfolge[b.id]).map(e => {
+      const gewinn = S.patentGewinn(), fertig = Object.keys(s.erfolge).length, seite = reiter.betrieb, k = S.tageskosten(), proTag = S.proMinute() * S.TAG / 60;
+      if (seite === 'markt') return marktTafel(s);
+      if (seite === 'erfolge') return `<p class="leise">${fertig} von ${S.ERFOLGE.length} geschafft. Jeder erhöht alle Preise dauerhaft um 1 %.</p>` + [...S.ERFOLGE].sort((a, b) => !!s.erfolge[a.id] - !!s.erfolge[b.id] || b.wert(s) / b.max - a.wert(s) / a.max).map(e => {
         const w = Math.min(e.max, e.wert(s)), da = s.erfolge[e.id];
         return `<div class="zeile text"><div><h4>${e.n}</h4><p>${e.info}</p></div><b class="${da ? 'plus' : ''}">${da ? 'Geschafft' : `<span data-live="e${e.id}">${kurz(Math.floor(w))}/${kurz(e.max)}</span>`}</b>${da ? '' : bahn('x' + e.id, w / e.max * 100)}</div>`;
       }).join('');
-      if (reiter.betrieb === 'patente') return kopf + `<p>Mit einer Neugründung fängst du wieder in der Garage an und bekommst Patente mit dauerhaften Vorteilen.</p>
-        <p class="leise">Du behältst Einrichtung, Figuren, entdeckte Farben, Booster, Erfolge, Meisterstufen und Patente. Geld, Ruf, Drucker, Team, Forschung, Sterne und Filialen fangen neu an.</p>
-        <div class="block">${knopf('gruenden', gewinn ? `Neu gründen für ${gewinn} ${gewinn > 1 ? 'Patente' : 'Patent'}` : 'Eröffne zuerst eine Filiale', gewinn > 0)}<span class="leise">Mehr Umsatz in diesem Durchgang bringt mehr Patente.</span></div>
-        <h3>${s.patente} ${s.patente === 1 ? 'Patent' : 'Patente'} zum Einlösen</h3>` + Object.entries(S.PATENTE).map(([id, x]) => { const l = S.patent(id); return `<div class="zeile text"><div><h4>${x.n}</h4><p>${x.info}</p>${stufen(l, x.max)}</div>${l >= x.max ? '<b class="plus">Voll</b>' : knopf('patent:' + id, `${l + 1} ${l ? 'Patente' : 'Patent'}`, s.patente > l)}</div>`; }).join('');
-      const k = S.tageskosten(), o = S.ORTE[s.ort + 1], proTag = S.proMinute() * S.TAG / 60;
-      const filialen = s.ort < 3 ? '<p class="leise">Sobald du eine Fabrik hast, kannst du Filialen in aller Welt eröffnen.</p>' : S.FILIALEN.map((f, i) => i > s.filialen ? '' : `<div class="zeile text"><div><h4>${f.n}</h4><p>Bringt <b>${eur(S.proFiliale(f) * 60 * S.RUHE)}</b> pro Minute</p></div>${i < s.filialen ? '<b class="plus">Eröffnet</b>' : knopf('filiale', eur(f.preis), s.geld >= f.preis)}</div>`).join('');
-      return kopf + `<h3>${S.ORTE[s.ort].n}${s.hart ? ', Schwierigkeit hart' : ''}</h3><dl class="liste"><dt>Einnahmen am Tag, etwa</dt><dd data-live="lt">${eur(proTag)}</dd><dt>Miete</dt><dd>−${eur(k.miete)}</dd><dt>Strom</dt><dd>−${eur(k.strom)}</dd><dt>Löhne</dt><dd>−${eur(k.lohn)}</dd></dl>
-        ${S.STERNE.map((l, i) => i > s.ort || (i < s.ort && l.every((_, j) => s.sterne[i + '_' + j])) ? '' : `<h3>Sterne für ${S.ORTE[i].n}</h3>${l.map((z, j) => { const da = s.sterne[i + '_' + j], w = Math.min(z.max, z.wert(s)); return `<div class="zeile text"><div><h4>${z.t}</h4></div>${da ? `<b class="plus">${STERN} Geholt</b>` : `<b data-live="s${i}${j}">${zahl(w)}/${zahl(z.max)}</b>`}</div>`; }).join('')}`).join('')}
-        <p class="leise">Sterne sind freiwillig. Jeder bringt eine Kapsel und macht alle Drucker 2 % schneller, bis du neu gründest.</p>
-        ${o ? `<div class="zeile text"><div><h4>Umzug: ${o.n}</h4><p>${o.sp * o.re} Stellplätze, ${o.team} Arbeitsplätze, ${o.lager} kg Lager und mehr Kundschaft. ${eur(o.miete)} Miete am Tag.</p></div>${knopf('umzug', s.ruf >= o.ruf ? eur(o.preis) : `ab ${o.ruf} Ruf`, s.ruf >= o.ruf && s.geld >= o.preis)}</div>` : ''}
-        <h3>Filialen</h3>${filialen}${s.gewonnen ? `<div class="zeile text"><div><h4>Expansion ${s.imp + 1}</h4><p>Alle Filialen verdienen dauerhaft ein Viertel mehr. Die nächste Expansion kostet jedes Mal mehr, ein Ende gibt es nicht.</p></div>${knopf('erweitern', eur(S.impPreis()), s.geld >= S.impPreis())}</div>` : ''}
-        <h3>Bisher</h3><dl class="liste"><dt>Verkaufte Teile</dt><dd data-live="l1">${zahl(s.stat.teile)}</dd><dt>Erfüllte Aufträge</dt><dd data-live="l2">${zahl(s.stat.auftraege)}</dd><dt>Fehldrucke</dt><dd data-live="l3">${zahl(s.stat.fehl)}</dd><dt>Umsatz</dt><dd data-live="l4">${eur(s.stat.umsatz)}</dd></dl>
-        <h3>Steuerung</h3>${STEUERUNG}
-        <div class="block"><button class="k" data-akt="grafik">Grafik: ${GRAFIK[grafik]}</button>${[['ton', 'Effekte', ton], ['werk', 'Druckergeräusche', werk], ['musik', 'Musik', musik]].map(([a, n, an]) => `<button class="k" data-akt="${a}" aria-pressed="${an}">${n}: ${an ? 'an' : 'aus'}</button>`).join('')}${app.knopf()}<button class="k" data-akt="neu">Neues Spiel beginnen</button><span class="leise">Der Spielstand wird automatisch in diesem Browser gespeichert.${app.text()}</span></div>`;
+      if (seite === 'patente') return buehne(`<div class="werk">${zeichen(Z.patent, '#ffc53d')}</div>`, `${s.patente} ${s.patente === 1 ? 'Patent' : 'Patente'}`, 'Gründe neu und behalte dauerhafte Vorteile.') + `<div class="aktion">${knopf('gruenden', gewinn ? `Neu gründen für ${gewinn} ${gewinn > 1 ? 'Patente' : 'Patent'}` : 'Eröffne zuerst eine Filiale', gewinn > 0)}</div>
+        <p class="leise"><b>Bleibt:</b> Einrichtung, Figuren, Werke, Farben, Booster, Erfolge, Meisterstufen, Patente.<br><b>Beginnt neu:</b> Geld, Ruf, Drucker, Team, Forschung, Sterne, Filialen.</p><h3>Patente einlösen</h3>` + Object.entries(S.PATENTE).map(([id, x]) => { const l = S.patent(id); return `<div class="zeile text"><div><h4>${x.n}</h4><p>${x.info}</p>${stufen(l, x.max)}</div>${l >= x.max ? '<b class="plus">Voll</b>' : knopf('patent:' + id, `${l + 1} ${l ? 'Patente' : 'Patent'}`, s.patente > l)}</div>`; }).join('');
+      if (seite === 'filialen') return (s.ort < 3 ? '<p class="leise">Sobald du eine Fabrik hast, eröffnest du hier Filialen in aller Welt.</p>' : S.FILIALEN.map((f, i) => i > s.filialen ? '' : `<div class="zeile text"><div><h4>${f.n}</h4><p>Bringt <b>${eur(S.proFiliale(f) * 60 * S.RUHE)}</b> pro Minute</p></div>${i < s.filialen ? '<b class="plus">Eröffnet</b>' : knopf('filiale', eur(f.preis), s.geld >= f.preis)}</div>`).join('')) + (s.gewonnen ? `<div class="zeile text"><div><h4>Expansion ${s.imp + 1}</h4><p>Alle Filialen verdienen dauerhaft ein Viertel mehr.</p></div>${knopf('erweitern', eur(S.impPreis()), s.geld >= S.impPreis())}</div>` : '');
+      if (seite === 'zahlen') return `<h3>Ein Tag in der ${S.ORTE[s.ort].n}</h3><dl class="liste"><dt>Einnahmen, etwa</dt><dd data-live="lt">${eur(proTag)}</dd><dt>Miete</dt><dd>−${eur(k.miete)}</dd><dt>Strom</dt><dd>−${eur(k.strom)}</dd><dt>Löhne</dt><dd>−${eur(k.lohn)}</dd></dl>
+        <h3>Bisher</h3><dl class="liste"><dt>Verkaufte Teile</dt><dd data-live="l1">${zahl(s.stat.teile)}</dd><dt>Erfüllte Aufträge</dt><dd data-live="l2">${zahl(s.stat.auftraege)}</dd><dt>Fertige Projekte</dt><dd>${zahl(s.leben.projekte)}</dd><dt>Fehldrucke</dt><dd data-live="l3">${zahl(s.stat.fehl)}</dd><dt>Umsatz</dt><dd data-live="l4">${eur(s.stat.umsatz)}</dd></dl>`;
+      if (seite === 'einstellungen') return `<div class="aktion"><button class="k" data-akt="grafik">Grafik: ${GRAFIK[grafik]}</button></div>${[['ton', 'Effekte', ton], ['werk', 'Druckergeräusche', werk], ['musik', 'Musik', musik]].map(([a, n, an]) => kippe(a, an, n, '')).join('')}<h3>Steuerung</h3>${STEUERUNG}
+        <div class="aktion">${app.knopf()}<button class="k" data-akt="neu">Neues Spiel beginnen</button><p class="leise">Der Spielstand wird automatisch in diesem Browser gespeichert.${app.text()}</p></div>`;
+      const o = S.ORTE[s.ort + 1], gut = proTag - k.summe, hoch = Math.max(proTag, k.summe, 1), umzug = o && s.ruf >= o.ruf;
+      return buehne(`<div class="saeulen" aria-hidden="true"><i style="height:${Math.round(proTag / hoch * 100)}%"></i><i class="kosten" style="height:${Math.round(k.summe / hoch * 100)}%"></i></div>`, `${gut < 0 ? '−' : '+'}${eur(Math.abs(gut))} am Tag`, `${eur(proTag)} kommen etwa rein, ${eur(k.summe)} gehen raus.<small>${S.ORTE[s.ort].n}${s.hart ? ', Schwierigkeit hart' : ''}, Tag ${S.tag()}</small>`, gut < 0 ? 'kaputt' : '') +
+        kacheln('betrieb', [['zahlen', 'Zahlen', `${kurz(s.stat.teile)} Teile`, zeichen(Z.zahlen, '#2f6fd6')], ['erfolge', 'Erfolge', `${fertig} von ${S.ERFOLGE.length}`, zeichen(Z.pokal, '#d99a00')], ['markt', 'Markt', proz(S.anteil()), zeichen(Z.kuchen, '#e05a2a')], ['filialen', 'Filialen', s.ort < 3 ? 'Ab der Fabrik' : `${s.filialen} von ${S.FILIALEN.length}`, zeichen(Z.welt, '#2f9c95')], ['patente', 'Patente', gewinn ? `+${gewinn} möglich` : s.patente, zeichen(Z.patent, '#8a4fd0'), s.patente], ['einstellungen', 'Einstellungen', 'Ton und Grafik', zeichen(Z.regler, '#56657a')]]) +
+        (o ? `<h3>Umzug</h3><div class="zeile text"><div><h4>${o.n}</h4><p>${o.sp * o.re} Stellplätze, ${o.team} Arbeitsplätze und mehr Kundschaft. ${eur(o.miete)} Miete am Tag.</p></div>${knopf('umzug', umzug ? eur(o.preis) : `ab ${o.ruf} Ruf`, umzug && s.geld >= o.preis)}</div>` : '') +
+        `<h3>Sterne</h3><p class="leise">Freiwillig. Jeder bringt eine Kapsel und macht alle Drucker 2 % schneller.</p>` + S.STERNE.map((l, i) => i > s.ort || (i < s.ort && l.every((_, j) => s.sterne[i + '_' + j])) ? '' : l.map((z, j) => { const da = s.sterne[i + '_' + j], w = Math.min(z.max, z.wert(s)); return `<div class="zeile text"><div><h4>${z.t}</h4><p>${S.ORTE[i].n}</p></div>${da ? `<b class="plus">${STERN} Geholt</b>` : `<b data-live="s${i}${j}">${zahl(w)}/${zahl(z.max)}</b>`}</div>`; }).join('')).join('');
     },
     arm(s) {
       const g = s.arme.find(g => g.id === armWahl); if (!g) return null;
@@ -389,16 +434,16 @@
     const s = S.stand(), h = INHALT[tafel](s), t = $('tafel');
     if (h == null) return schliesse();
     const titel = tafel === 'arm' ? 'Greifarm' : tafel === 'info' ? S.DRUCKER[s.drucker.find(d => d.id === gewaehlt).art].n : TAFELN[tafel];
-    const unter = tafel === 'info' && SEITEN[reiter.info];
-    const html = `<h2>${unter ? `<button class="zurueck" data-akt="reiter:info:start"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M13 4l-6 6 6 6"/></svg>${unter}</button>` : titel}<button class="zu" data-akt="zu" aria-label="Schließen"><svg viewBox="0 0 20 20"><path d="M4 4l12 12M16 4L4 16"/></svg></button></h2>${h}`, v = kern(html);
+    const unter = tafel === 'info' ? SEITEN[reiter.info] : UNTER[tafel] && UNTER[tafel][reiter[tafel]];
+    const html = `<h2>${unter ? `<button class="zurueck" data-akt="reiter:${tafel}:${HAUPT[tafel]}"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M13 4l-6 6 6 6"/></svg>${unter}</button>` : titel}<button class="zu" data-akt="zu" aria-label="Schließen"><svg viewBox="0 0 20 20"><path d="M4 4l12 12M16 4L4 16"/></svg></button></h2>${h}`, v = kern(html);
     if (v !== letzteHtml) {
       const f = document.activeElement && t.contains(document.activeElement) && document.activeElement.dataset.akt, y = t.scrollTop;
       t.innerHTML = html; letzteHtml = v; t.scrollTop = y;
       if (f) { const e = t.querySelector(`[data-akt="${f}"]`); if (e) e.focus({ preventScroll: true }); }
     } else live(html);
   }
-  function oeffne(n) {
-    if (n === 'info') reiter.info = 'start';
+  function oeffne(n, seite) {
+    if (HAUPT[n]) reiter[n] = seite || HAUPT[n];
     tafel = n; letzteHtml = ''; $('tafel').hidden = false; $('tafel').scrollTop = 0; document.body.classList.add('offen');
     if (n !== 'info' && n !== 'laden' && n !== 'arm') { gewaehlt = null; Welt.waehle(); }
     zeichne(true); knoepfe(); platz();
@@ -503,10 +548,12 @@
       for (const z of l) { grund = S.verbessere(z.id); if (grund !== true) break; n++; }
       if (n) { klang.kauf(); hinweis(`${n} Drucker ausgebaut${n < l.length ? ', dann war das Geld alle' : ''}`, 'gut'); } else melde(grund);
     }
-    else if (a === 'gruenden') { const n = S.patentGewinn(); if (n < 1) melde('Eröffne zuerst eine Filiale.'); else frage('Imperium neu gründen?', `Du bekommst ${n} ${n > 1 ? 'Patente' : 'Patent'} und startest wieder in der Garage mit ${eur(S.startgeld())}.`, [['Neu gründen', () => { S.gruendeNeu(); reiter.betrieb = 'patente'; oeffne('betrieb'); speichere(); }], ['Noch nicht']]); }
+    else if (a === 'gruenden') { const n = S.patentGewinn(); if (n < 1) melde('Eröffne zuerst eine Filiale.'); else frage('Imperium neu gründen?', `Du bekommst ${n} ${n > 1 ? 'Patente' : 'Patent'} und startest wieder in der Garage mit ${eur(S.startgeld())}.`, [['Neu gründen', () => { S.gruendeNeu(); oeffne('betrieb', 'patente'); speichere(); }], ['Noch nicht']]); }
     else if (a === 'drucker') { if (melde(S.kaufeDrucker(x, platzWahl))) { platzWahl = null; Welt.waehle(); } }
     else if (a === 'nimm') melde(S.nimmAn(+x));
     else if (a === 'ab') S.lehneAb(+x);
+    else if (a === 'projekt') { if (melde(S.starteProjekt(+x))) { reiter.auftraege = 'kunden'; $('tafel').scrollTop = 0; } }
+    else if (a === 'projektweg') frage('Projekt abgeben?', 'Was du schon geliefert hast, ist dann weg. Du kannst es später neu beginnen.', [['Weitermachen'], ['Abgeben', () => { S.lassProjekt(); zeichne(true); }]]);
     else if (a === 'gibab') melde(S.gibAb(+x));
     else if (a === 'forsche') melde(S.forsche(x));
     else if (a === 'vorrat') melde(S.setzeVorrat(x, +y));
@@ -601,10 +648,10 @@
   function klick(t) {
     if (!t) { if (tafel) schliesse(); return; }
     if (t.drohne) { S.fangeDrohne(); kopf(); return; }
-    if (t.regal) { reiter.material = 'teile'; oeffne('material'); return; }
-    if (t.kunde) { reiter.auftraege = 'kunden'; oeffne('auftraege'); return; }
+    if (t.regal) { oeffne('material', 'teile'); return; }
+    if (t.kunde) { oeffne('auftraege'); return; }
     if (t.arm != null) { waehleArm(t.arm); return; }
-    if (t.platz != null) { reiter.laden = 'drucker'; oeffne('laden'); platzWahl = t.platz; Welt.waehle(null, t.platz); return; }
+    if (t.platz != null) { oeffne('laden'); platzWahl = t.platz; Welt.waehle(null, t.platz); return; }
     // Am Handy öffnet ein Tipp auf einen fertigen Drucker keine Tafel, damit man zügig einsammeln kann
     const kaputt = S.stand().drucker.find(d => d.id === t.d); if (kaputt && kaputt.fehl && tutor < 0) { Welt.waehle(t.d); repariereSelbst(t.d); return; }
     const erledigt = bediene(t.d);
@@ -616,7 +663,7 @@
     if (e.detail) b.blur(); // nach Mausklick gehört die Leertaste wieder der Pause
     if (b.dataset.akt) tue(b.dataset.akt);
     else if (b.dataset.tempo) { tempo = +b.dataset.tempo; kopf(); }
-    else { platzWahl = null; if (b.dataset.tafel === 'material' && !b.closest('#dock')) reiter.material = 'lager'; tafel === b.dataset.tafel ? schliesse() : oeffne(b.dataset.tafel); }
+    else { platzWahl = null; tafel === b.dataset.tafel ? schliesse() : oeffne(b.dataset.tafel); }
   });
   addEventListener('keydown', e => {
     if ($('dialog').open || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -649,9 +696,9 @@
     setze('schnell', (s.ereignis ? `<button data-akt="ereignis" class="${S.gemuetlich() ? '' : 'eilt'}"><b class="frage" aria-hidden="true">?</b><span>${S.EREIGNISSE[s.ereignis.id].n}${S.gemuetlich() ? '' : `, noch ${zeit(s.ereignis.rest)}`}</span></button>` : '') + (S.geschenkDa(heute()) && s.stat.teile >= 5 ? `<button data-akt="geschenk">${bild('geschenk')}Tagesgeschenk öffnen</button>` : '') + (s.drohne ? `<button data-akt="drohne">${bild('drohneflug')}Drohne fangen</button>` : '') + (s.kapseln && s.stat.teile >= 10 ? `<button data-akt="kapsel">${bild('kapsel')}${s.kapseln > 1 ? s.kapseln + ' Kapseln' : 'Kapsel'} öffnen</button>` : ''));
     const me = s.messe, mw = me && s.stat.umsatz - me.ab, ms = me && (S.MESSE.find(x => mw < x.ab * me.ziel) || S.MESSE[2]);
     setze('aktiv', (me ? `<div><p><b>Maker-Messe</b><span>${zeit(me.rest)}</span></p><p>${mw >= S.MESSE[2].ab * me.ziel ? 'Gold sicher!' : `${ms.n}: ${eur(mw)} von ${eur(ms.ab * me.ziel)}`}</p><i class="bahn"><i style="width:${Math.min(100, mw / (ms.ab * me.ziel) * 100).toFixed(0)}%"></i></i></div>` : '') + Object.entries(s.aktiv).map(([b, x]) => `<span>${S.BOOSTER[b].n} <b>${zeit(x)}</b></span>`).join(''));
-    setze('laufend', s.vertraege.map(v => `<div><p><b>${zahl(v.da)}/${zahl(v.n)} ${S.PRODUKTE[v.p].n}</b><span>heute</span></p><i class="bahn"><i style="width:${v.da / v.n * 100}%"></i></i></div>`).join('') + s.auftraege.map(a => `<div><p><b>${a.endlos ? `Stufe ${a.endlos}: ` : ''}${a.da}/${a.n} ${a.f ? `<i class="tupf" style="background:${S.FARBEN[a.f].f}"></i>` : ''}${S.PRODUKTE[a.p].n}${a.f ? ', ' + S.FARBEN[a.f].n : ''}${a.m ? ', ' + S.FILAMENTE[a.m].n : ''}</b>${S.gemuetlich() && !a.endlos ? '' : `<span class="${a.rest < 20 ? 'knapp' : ''}">${zeit(a.rest)}</span>`}</p><i class="bahn"><i style="width:${a.da / a.n * 100}%"></i></i></div>`).join(''));
+    setze('laufend', (s.projekt ? `<div><p><b>${S.PROJEKTE[s.projekt.i].n}</b></p><i class="bahn"><i style="width:${s.projekt.teile.reduce((a, t) => a + t.da, 0) / s.projekt.teile.reduce((a, t) => a + t.n, 0) * 100}%"></i></i></div>` : '') + s.vertraege.map(v => `<div><p><b>${zahl(v.da)}/${zahl(v.n)} ${S.PRODUKTE[v.p].n}</b><span>heute</span></p><i class="bahn"><i style="width:${v.da / v.n * 100}%"></i></i></div>`).join('') + s.auftraege.map(a => `<div><p><b>${a.endlos ? `Stufe ${a.endlos}: ` : ''}${a.da}/${a.n} ${a.f ? `<i class="tupf" style="background:${S.FARBEN[a.f].f}"></i>` : ''}${S.PRODUKTE[a.p].n}${a.f ? ', ' + S.FARBEN[a.f].n : ''}${a.m ? ', ' + S.FILAMENTE[a.m].n : ''}</b>${S.gemuetlich() && !a.endlos ? '' : `<span class="${a.rest < 20 ? 'knapp' : ''}">${zeit(a.rest)}</span>`}</p><i class="bahn"><i style="width:${a.da / a.n * 100}%"></i></i></div>`).join(''));
     setze('stoffe', Object.entries(S.STOFF).filter(([m]) => s.drucker.some(d => S.stoff(d) === m)).map(([m, t]) => { const w = s.lager[m] / S.lagerMax(); return `<span class="${s.lager[m] < S.lagerMax() * .06 ? 'wenig' : ''}">${t.n}<b>${zahl(s.lager[m], 1)} kg</b><i class="bahn"><i style="width:${(w * 100).toFixed(0)}%;background:${t.farbe}"></i></i></span>`; }).join(''));
-    const n = s.angebote.length; $('anzahl').hidden = !n; if (n) setze('anzahl', n);
+    const n = s.angebote.length + (!s.projekt && s.stat.teile > 4 && S.projekte().some(x => !x.fehlt.length) ? 1 : 0); $('anzahl').hidden = !n; if (n) setze('anzahl', n);
   }
 
   // ---- Speichern
@@ -706,7 +753,7 @@
     letztesPla = S.stand().lager.pla;
     let warHoch = null;
     const groesse = () => { Welt.masse(innerWidth, innerHeight); platz(); const h = innerHeight > innerWidth; if (h !== warHoch) { warHoch = h; ansicht = true; } };
-    try { Welt.start($('welt'), klick, wisch); Welt.grafik(grafik); groesse(); nachschub = Welt.bilder(); bilder = nachschub.aus; teilBild = nachschub.teil; }
+    try { Welt.start($('welt'), klick, wisch); Welt.grafik(grafik); groesse(); nachschub = Welt.bilder(); bilder = nachschub.aus; teilBild = nachschub.teil; projektBild = nachschub.projekt; }
     catch (e) { console.error(e); $('laden-text').textContent = 'Dein Browser kann kein WebGL. Öffne das Spiel in einem aktuellen Chrome, Firefox oder Safari.'; return; }
     addEventListener('resize', groesse); $('laden-text').remove(); kopf();
     if (!neuling) offenSeit = p.spiel.zuletzt || Date.now();

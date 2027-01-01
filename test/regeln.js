@@ -127,3 +127,17 @@ console.log('Regeln Teil 4 ok');
     }
   console.log('Regeln Teil 9 ok', n);
 }
+
+// Teil 10: Projekte nehmen nur, was fehlt, merken sich die Farben und bleiben im Album
+{
+  const s = S.neu(), d = s.drucker[0]; s.bisAngebot = s.bisWunsch = 1e9; for (const P of S.PROJEKTE) for (const [p] of P.teile) assert(S.PRODUKTE[p]); for (const p in S.PRODUKTE) assert(S.ANLASS[p], p);
+  const l = S.projekte(); assert.deepStrictEqual(l.map(x => x.i).slice(0, 2), [0, 1]); assert(l[l.length - 1].fehlt.length && typeof S.starteProjekt(l[l.length - 1].i) === 'string');
+  assert.strictEqual(S.starteProjekt(0), true); assert(typeof S.starteProjekt(1) === 'string'); const lohn = s.projekt.lohn, g = s.geld;
+  const drucke = (produkt, farbe, n) => { for (let i = 0; i < n; i++) { Object.assign(d, { produkt, farbe, aus: 1, laeuft: false, fehl: false }); S.sammle(d.id, true); } };
+  s.auftraege = [{ id: 5, p: 'haken', n: 1, da: 0, kunde: 'x', rest: 9, lohn: 1, ruf: 0 }]; drucke('haken', 'rot', 1); assert(!s.auftraege.length && s.projekt.teile[0].da === 0);
+  s.geld = g; drucke('haken', 'rot', 4); assert(s.geld === g && s.projekt.teile[0].da === 4); drucke('haken', 'rot', 1); assert(s.geld > g); S.lade(JSON.parse(JSON.stringify(S.stand())));
+  const t = S.stand(), e = t.drucker[0]; for (let i = 0; i < 3; i++) { Object.assign(e, { produkt: 'anhaenger', farbe: 'blau', aus: 1 }); S.sammle(e.id, true); }
+  assert(!t.projekt && t.geld > g + lohn && t.leben.projekte === 1); assert.deepStrictEqual(t.werke[0], { mal: 1, ton: [['rot', 'rot', 'rot', 'rot'], ['blau', 'blau', 'blau']] }); assert.strictEqual(S.projekte()[0].i, 1);
+  assert.strictEqual(S.auswahl(), 0); t.geld = 1e4; S.kaufeDrucker('mini'); t.drucker[1].produkt = 'knopf'; assert(Math.abs(S.auswahl() - .03) < 1e-9);
+  console.log('Regeln Teil 10 ok');
+}
