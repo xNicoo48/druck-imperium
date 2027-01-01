@@ -20,6 +20,10 @@ Kein Build nötig. Lokal über einen kleinen Webserver starten, etwa `python3 -m
 
 Spielstände: neue Felder in `Sim.neu()` anlegen, IDs und die Reihenfolge der `ZIELE` nicht ändern.
 
+## Hauptmenü
+
+Das Spiel öffnet mit dem Hauptmenü (`MENUE` in `ui.js`) über der eigenen Werkstatt. Solange es offen ist, steht das Spiel. Der Verdienst in Abwesenheit kommt erst beim Weiterspielen, `offenSeit` merkt sich den Zeitpunkt. Ohne Spielstand wird erst nach „Spiel starten“ gespeichert.
+
 ## Einstieg
 
 Neue Spiele starten mit einem kurzen Tutorial (`EINSTIEG` in `ui.js`). Jeder Schritt hat einen Text, eine Bedingung `ok` und ein Ziel `wo` für den Pfeil. Alte Spielstände ohne das Feld `tutor` überspringen es.

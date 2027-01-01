@@ -10,10 +10,11 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800&display=swap">
 <link rel="stylesheet" href="style.css">
 </head>
-<body>
+<body class="im-menue">
 <canvas id="welt" tabindex="0" aria-label="Deine Werkstatt. Pfeiltasten wählen Drucker, Eingabetaste sammelt ein oder repariert."></canvas>
 
 <header>
+  <button id="zum-menue" data-akt="menue" aria-label="Hauptmenü"><svg viewBox="0 0 20 20"><path d="M2 3h16v3H2zM2 8.5h16v3H2zM2 14h16v3H2z"/></svg></button>
   <div id="kasse"><strong id="geld">320 €</strong><span id="promin"></span></div>
   <div class="wert"><b id="ruf">0</b><span>Ruf</span></div>
   <div class="wert"><b id="tag">1</b><span>Tag</span><i class="bahn"><i id="tagbahn"></i></i></div>
@@ -48,6 +49,10 @@
   <button data-tafel="betrieb"><svg viewBox="0 0 24 24"><path d="M2 22V10l6 4v-4l6 4V3h7v19z"/></svg>Betrieb</button>
 </nav>
 
+<section id="menue" tabindex="-1" aria-label="Hauptmenü" hidden>
+  <h1 aria-label="Druck-Imperium"><span aria-hidden="true">Druck-<br>Imperium</span><i aria-hidden="true"><svg viewBox="0 0 40 46"><path fill="#1c2b3f" d="M6 0h28v26H6z"/><path fill="#ff6a30" d="M11 6h18v12H11z"/><path fill="#ffc53d" d="M13 26h14v8l-5 10h-4l-5-10z"/></svg></i></h1>
+  <div id="menue-inhalt"></div>
+</section>
 <dialog id="dialog"></dialog>
 <p id="laden-text">Werkstatt wird aufgebaut …</p>
 

@@ -571,8 +571,15 @@
     }
     passKey = key; return passD = d;
   }
-  W.ansicht = hoch => { K.az = hoch && W.r && W.r.x1 - W.r.x0 > 15 ? 1.12 : .72; K.el = hoch ? .84 : .72; K.schub.set(0, 0, 0); K.zoom = 1; };
-  function kameraStellen() {
+  W.ansicht = hoch => { if (menue) { menue.az = hoch && W.r && W.r.x1 - W.r.x0 > 15 ? 1.12 : .72; menue.el = hoch ? .84 : .72; menue.zoom = 1; menue.schub.set(0, 0, 0); return; } K.az = hoch && W.r && W.r.x1 - W.r.x0 > 15 ? 1.12 : .72; K.el = hoch ? .84 : .72; K.schub.set(0, 0, 0); K.zoom = 1; };
+  // Im Hauptmenü schwenkt die Kamera langsam um die Werkstatt, danach steht sie wieder wie vorher
+  let menue = null;
+  W.menue = an => {
+    if (an && !menue) menue = { az: K.az, el: K.el, zoom: K.zoom, schub: K.schub.clone(), t: 0 };
+    else if (!an && menue) { K.az = menue.az; K.el = menue.el; K.zoom = menue.zoom; K.schub.copy(menue.schub); menue = null; }
+  };
+  function kameraStellen(dt) {
+    if (menue) { menue.t += dt; K.az = .78 + (ruhig ? 0 : Math.sin(menue.t * .14) * .36); K.el = .62; K.zoom = ren.domElement.clientWidth > 760 ? .84 : 1; K.schub.set(0, 0, 0); }
     const asp = ren.domElement.clientWidth / Math.max(1, ren.domElement.clientHeight);
     K.d = (asp < 1 ? passend(asp) : (W.radius + 1.2) * 2.8) / K.zoom;
     const z = K.ziel.copy(W.mitte).add(K.schub);
@@ -839,7 +846,7 @@
     vR += (K.rand.r - vR) * Math.min(1, dt * 8); vU += (K.rand.u - vU) * Math.min(1, dt * 8);
     const b = ren.domElement.clientWidth, h = ren.domElement.clientHeight; cam.setViewOffset(b, h, vR / 2, vU / 2, b, h);
     const tk = STUFEN[G.stufe].takt; if (tk && (bau || bildNr++ % tk === 0)) ren.shadowMap.needsUpdate = true;
-    kameraStellen(); ren.render(sz, cam);
+    kameraStellen(dt); ren.render(sz, cam);
   };
   const bauMat = schichten(new T.MeshStandardMaterial({ vertexColors: true, roughness: .72, side: T.DoubleSide }), 14); bauMat.clippingPlanes = [schnitt];
   W.info = () => ({ aufrufe: ren.info.render.calls, dreiecke: ren.info.render.triangles });

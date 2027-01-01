@@ -147,6 +147,7 @@
   };
   const wochenTafel = s => `<p class="leise">Drei Ziele bis Sonntagnacht. Jedes bringt zwei Kapseln, alle zusammen noch drei und ein Patent. Montag kommen neue.</p>` + (s.woche ? s.woche.ziele.map((z, i) => { const w = Math.min(z.n, s.leben[z.art] - z.ab); return `<div class="zeile text"><div><h4>${S.WOCHE[z.art].replace('{n} €', eur(z.n)).replace('{n}', zahl(z.n))}</h4></div>${z.ok ? '<b class="plus">Geschafft</b>' : `<b data-live="wz${i}">${kurz(Math.max(0, Math.floor(w)))}/${kurz(z.n)}</b>`}${z.ok ? '' : bahn('wb' + i, Math.max(0, w / z.n * 100))}</div>`; }).join('') : '');
   const lookTafel = s => '<h3>Wände und Boden</h3><p class="leise">Kostet nichts und bleibt auch nach einem Umzug.</p>' + Object.entries(S.LOOK).map(([k, l]) => `<div class="look"><b>${l.n}</b><div role="group" aria-label="${l.n}">${[['', ['Standard', '']], ...Object.entries(l.f)].map(([f, [n, c]]) => `<button data-akt="look:${k}:${f}" aria-pressed="${(s.look[k] || '') === f}"><i class="${f || 'ohne'}" style="${c ? '--f:' + c : ''}"></i>${n}</button>`).join('')}</div></div>`).join('');
+  const STEUERUNG = `<p class="leise">${finger ? 'Ein Finger verschiebt. Zwei Finger zoomen und drehen. Halte einen Drucker gedrückt und streiche über die anderen, um alle Teile einzusammeln.</p><p class="leise" hidden>' : ''}Ziehen verschiebt, Mausrad oder zwei Finger zoomen, rechte Maustaste dreht. Gedrückt halten und über Drucker streichen sammelt alles ein. Tasten: Pfeile wählen Drucker, Eingabe sammelt ein, Leertaste pausiert, 1 bis 3 ändern das Tempo, F fängt die Drohne, U stellt um, Escape öffnet das Hauptmenü, Q und E drehen, Plus und Minus zoomen.</p>`;
   const INHALT = {
     laden(s) {
       const kopf = reihe('laden', [['drucker', 'Drucker'], ['deko', 'Einrichtung'], ['booster', 'Booster', Object.values(s.booster).reduce((a, b) => a + b, 0)], ['sammlung', 'Sammlung', s.kapseln]]);
@@ -227,7 +228,7 @@
         ${o ? `<div class="zeile text"><div><h4>Umzug: ${o.n}</h4><p>${o.sp * o.re} Stellplätze, ${o.team} Arbeitsplätze, ${o.lager} kg Lager und mehr Kundschaft. ${eur(o.miete)} Miete am Tag.</p></div>${knopf('umzug', s.ruf >= o.ruf ? eur(o.preis) : `ab ${o.ruf} Ruf`, s.ruf >= o.ruf && s.geld >= o.preis)}</div>` : ''}
         <h3>Filialen</h3>${filialen}${s.gewonnen ? `<div class="zeile text"><div><h4>Expansion ${s.imp + 1}</h4><p>Alle Filialen verdienen dauerhaft ein Viertel mehr. Die nächste Expansion kostet jedes Mal mehr, ein Ende gibt es nicht.</p></div>${knopf('erweitern', eur(S.impPreis()), s.geld >= S.impPreis())}</div>` : ''}
         <h3>Bisher</h3><dl class="liste"><dt>Verkaufte Teile</dt><dd data-live="l1">${zahl(s.stat.teile)}</dd><dt>Erfüllte Aufträge</dt><dd data-live="l2">${zahl(s.stat.auftraege)}</dd><dt>Fehldrucke</dt><dd data-live="l3">${zahl(s.stat.fehl)}</dd><dt>Umsatz</dt><dd data-live="l4">${eur(s.stat.umsatz)}</dd></dl>
-        <h3>Steuerung</h3><p class="leise">${finger ? 'Ein Finger verschiebt. Zwei Finger zoomen und drehen. Halte einen Drucker gedrückt und streiche über die anderen, um alle Teile einzusammeln.</p><p class="leise" hidden>' : ''}Ziehen verschiebt, Mausrad oder zwei Finger zoomen, rechte Maustaste dreht. Gedrückt halten und über Drucker streichen sammelt alles ein. Tasten: Pfeile wählen Drucker, Eingabe sammelt ein, Leertaste pausiert, 1 bis 3 ändern das Tempo, F fängt die Drohne, U stellt um, Q und E drehen, Plus und Minus zoomen.</p>
+        <h3>Steuerung</h3>${STEUERUNG}
         <div class="block"><button class="k" data-akt="grafik">Grafik: ${GRAFIK[grafik]}</button>${[['ton', 'Effekte', ton], ['werk', 'Druckergeräusche', werk], ['musik', 'Musik', musik]].map(([a, n, an]) => `<button class="k" data-akt="${a}" aria-pressed="${an}">${n}: ${an ? 'an' : 'aus'}</button>`).join('')}${app.knopf()}<button class="k" data-akt="neu">Neues Spiel beginnen</button><span class="leise">Der Spielstand wird automatisch in diesem Browser gespeichert.${app.text()}</span></div>`;
     },
     arm(s) {
@@ -305,13 +306,50 @@
   }
   function schliesse() { tafel = null; gewaehlt = null; platzWahl = null; Welt.waehle(); $('tafel').hidden = true; $('tafel').classList.remove('gross-auf'); document.body.classList.remove('offen'); knoepfe(); platz(); }
   const knoepfe = () => document.querySelectorAll('#dock button').forEach(b => b.setAttribute('aria-expanded', b.dataset.tafel === tafel));
-  function platz() { const t = $('tafel'), hoch = hochkant.matches; Welt.versatz(tafel && !hoch ? t.offsetWidth : flach.matches ? -64 : 0, tafel && hoch ? t.offsetHeight - 100 : hoch ? -70 : flach.matches ? -44 : 50); }
+  function platz() {
+    if (menue) { const m = $('menue-inhalt'), h1 = $('menue').querySelector('h1'); return hochkant.matches ? Welt.versatz(0, m.offsetHeight - h1.offsetHeight - 20) : Welt.versatz(-(m.offsetLeft + m.offsetWidth), 0); }
+    const t = $('tafel'), hoch = hochkant.matches; Welt.versatz(tafel && !hoch ? t.offsetWidth : flach.matches ? -64 : 0, tafel && hoch ? t.offsetHeight - 100 : hoch ? -70 : flach.matches ? -44 : 50); }
   // Tafel am Handy: am Titel nach unten ziehen schließt, nach oben vergrößert
   { let y0 = null, y = 0; const t = $('tafel');
     t.addEventListener('pointerdown', e => { if (hochkant.matches && e.target.closest('h2') && !e.target.closest('button')) { y0 = e.clientY; y = 0; t.setPointerCapture(e.pointerId); } });
     t.addEventListener('pointermove', e => { if (y0 == null) return; y = e.clientY - y0; t.style.transform = `translateY(${Math.max(0, y)}px)`; });
     const los = () => { if (y0 == null) return; y0 = null; t.style.transform = ''; if (y > 70) { if (t.classList.contains('gross-auf') && y < 260) t.classList.remove('gross-auf'); else schliesse(); } else if (y < -35) t.classList.add('gross-auf'); platz(); };
     t.addEventListener('pointerup', los); t.addEventListener('pointercancel', los);
+  }
+
+  // ---- Hauptmenü: liegt über der eigenen Werkstatt, das Spiel steht solange
+  // offenSeit: seit wann niemand spielt. Erst beim Weiterspielen wird daraus der Verdienst in Abwesenheit.
+  let menue = null, offenSeit = 0, neuling = false;
+  const stand = s => `${S.ORTE[s.ort].n}, Tag&nbsp;${S.tag()}, ${eur(s.geld)}`;
+  const zurueckKnopf = '<button class="m klein" data-akt="menue:start">Zurück</button>';
+  const schalter = (akt, n, an) => `<button class="schalter" data-akt="${akt}" aria-pressed="${an}"><span>${n}</span><b>${an ? 'an' : 'aus'}</b></button>`;
+  const MENUE = {
+    start: s => neuling
+      ? '<button class="m haupt" data-akt="menue:neu">Spiel starten</button><button class="m" data-akt="menue:einst">Einstellungen</button><button class="m" data-akt="menue:hilfe">So geht’s</button>'
+      : `<button class="m haupt" data-akt="weiter">Weiterspielen<small>${stand(s)}</small></button><button class="m" data-akt="menue:neu">Neues Spiel</button><button class="m" data-akt="menue:einst">Einstellungen</button><button class="m" data-akt="menue:hilfe">So geht’s</button>`,
+    neu: s => `<div class="blatt"><h2>Neues Spiel</h2>${neuling ? '<p>Du startest mit einem Drucker in der Garage. Wie schwer soll es werden?</p>' : `<p><b>Dein Imperium wird gelöscht:</b> ${stand(s)}. Das lässt sich nicht rückgängig machen.</p>`}
+      <button class="schwer" data-akt="los:0"><b>Normal</b>Du kannst nicht pleitegehen.</button><button class="schwer" data-akt="los:1"><b>Hart</b>60 % höhere Kosten, niedrigere Preise, mehr Fehldrucke. Drei Tage im Minus heißt Pleite.</button></div>${zurueckKnopf}`,
+    einst: () => `<div class="blatt"><h2>Einstellungen</h2>${schalter('ton', 'Effekte', ton)}${schalter('werk', 'Druckergeräusche', werk)}${schalter('musik', 'Musik', musik)}<button class="schalter" data-akt="grafik"><span>Grafik</span><b>${GRAFIK[grafik]}</b></button>${app.knopf()}<p class="leise">Der Spielstand wird automatisch in diesem Browser gespeichert.${app.text()}</p></div>${zurueckKnopf}`,
+    hilfe: () => `<div class="blatt"><h2>So geht’s</h2><p>Drucke Teile, sammle sie ein und steck das Geld in neue Drucker, Filament und Forschung. Aufträge zahlen mehr als der normale Verkauf. Mit Team, Greifarmen und Förderstraße läuft die Werkstatt irgendwann von allein.</p>${STEUERUNG}</div>${zurueckKnopf}`,
+  };
+  function zeichneMenue() {
+    if (!menue) return; const e = $('menue-inhalt'), h = MENUE[menue](S.stand()); if (e._h === h) return;
+    const f = e.contains(document.activeElement) && document.activeElement.dataset.akt; e._h = h; e.innerHTML = h; $('menue').dataset.seite = menue; platz();
+    if (f) { const k = e.querySelector(`[data-akt="${f}"]`); (k || $('menue')).focus({ preventScroll: true }); }
+  }
+  function oeffneMenue(seite = 'start') {
+    if (!menue) {
+      if (umbau) umstellen(false); schliesse(); menue = seite; if (!offenSeit) speichere();
+      document.body.classList.add('im-menue'); $('menue').hidden = false; for (const e of MENUEAUS()) e.inert = true;
+      Welt.menue(true); zeichneMenue(); $('menue').focus({ preventScroll: true }); return;
+    }
+    menue = seite; $('menue').scrollTop = 0; zeichneMenue(); $('menue').focus({ preventScroll: true });
+  }
+  const MENUEAUS = () => [$('welt'), document.querySelector('header'), $('links'), $('dock'), $('tafel')];
+  function schliesseMenue() {
+    menue = null; document.body.classList.remove('im-menue'); $('menue').classList.remove('druckt'); $('menue').hidden = true; for (const e of MENUEAUS()) e.inert = false;
+    Welt.menue(false); platz(); if (document.activeElement) document.activeElement.blur();
+    const seit = offenSeit; offenSeit = 0; if (seit) zurueck((Date.now() - seit) / 1000); speichere(); kopf();
   }
 
   // ---- Umstellen per Ziehen
@@ -410,8 +448,11 @@
     else if (a === 'app') app.los();
     else if (a === 'look') S.setzeLook(x, y);
     else if (a === 'umstellen') umstellen(!umbau);
+    else if (a === 'menue') oeffneMenue(x);
+    else if (a === 'weiter') schliesseMenue();
+    else if (a === 'los') neustart(+x);
     else if (a === 'neu') frage('Neues Spiel beginnen?', 'Dein jetziges Imperium wird gelöscht. Das lässt sich nicht rückgängig machen.<br><br><b>Normal:</b> wie bisher, du kannst nicht pleitegehen.<br><b>Hart:</b> 60 % höhere Kosten, niedrigere Preise, mehr Fehldrucke. Wer drei Tage im Minus ist, geht pleite.', [['Neu, normal', () => neustart(0)], ['Neu, hart', () => neustart(1)], ['Weiterspielen']]);
-    zeichne(true); kopf();
+    zeichne(true); kopf(); zeichneMenue();
   }
   function bediene(id) {
     const d = S.stand().drucker.find(d => d.id === id); if (!d) return false;
@@ -444,7 +485,7 @@
     if (!dlg.open) dlg.showModal();
     (function lauf(t) { if (aus || !dlg.open) return; const dt = Math.min(.05, Math.max(0, (t - los) / 1000)); los = t; x += r * dt * (.55 + .16 * runde); if (x > 1) { x = 1; r = -1; } if (x < 0) { x = 0; r = 1; } nadel.style.left = x * 100 + '%'; requestAnimationFrame(lauf); })(los);
   }
-  function neustart(hart) { S.neu(); S.stand().hart = hart ? 1 : 0; Welt.leereKunden(); tempo = 1; tutor = 0; zielKey = ''; schliesse(); speichere(); kopf(); }
+  function neustart(hart) { S.neu(); S.stand().hart = hart ? 1 : 0; Welt.leereKunden(); tempo = 1; tutor = 0; zielKey = ''; neuling = false; offenSeit = 0; schliesse(); if (menue) schliesseMenue(); speichere(); kopf(); }
   function wisch(id, erster) {
     if (erster) { try { navigator.vibrate && navigator.vibrate(12); } catch {} if (tafel) schliesse(); hinweis('Jetzt über die Drucker streichen'); }
     bediene(id);
@@ -471,7 +512,8 @@
   addEventListener('keydown', e => {
     if ($('dialog').open || e.ctrlKey || e.metaKey || e.altKey) return;
     const aufKnopf = e.target.closest && e.target.closest('button'), s = S.stand(), k = e.key;
-    if (k === 'Escape') { if (umbau) umstellen(false); else schliesse(); }
+    if (menue) { if (k === 'Escape') { if (menue !== 'start') oeffneMenue('start'); else if (!neuling) schliesseMenue(); } return; }
+    if (k === 'Escape') { if (umbau) umstellen(false); else if (tafel) schliesse(); else oeffneMenue(); }
     else if (k === 'u') umstellen(!umbau);
     else if (k === ' ' && !aufKnopf) { e.preventDefault(); tempo = tempo ? 0 : 1; kopf(); }
     else if (k >= '1' && k <= '3') { tempo = +k; kopf(); }
@@ -525,7 +567,7 @@
     setze('tutor', `<h2>${e.t}</h2><p>${e.x(s)}</p><div>${e.ende ? '<button class="k h" data-akt="tutorende">Loslegen</button>' : `<span>Schritt ${tutor + 1} von ${EINSTIEG.length - 1}</span><button data-akt="tutorende">Überspringen</button>`}</div>`);
   }
   function zeige() {
-    const z = $('zeiger'), s = S.stand(), e = EINSTIEG[tutor], wo = e && e.wo && !$('dialog').open ? e.wo(s) : null; let p = null;
+    const z = $('zeiger'), s = S.stand(), e = EINSTIEG[tutor], wo = !menue && e && e.wo && !$('dialog').open ? e.wo(s) : null; let p = null;
     if (typeof wo === 'number') { const d = s.drucker.find(d => d.id === wo), q = d && !tafel && S.platzPos(d.platz); if (q) { p = Welt.aufSchirm(q.x, 1.9, q.z); } }
     else if (wo) for (const w of wo) {
       const k = document.querySelector(w); if (!k) continue;
@@ -536,8 +578,8 @@
     }
     z.hidden = !p; if (p) z.style.transform = `translate(${Math.round(p.x)}px, ${Math.round(p.y)}px)`;
   }
-  const paket = () => { const s = S.stand(); s.zuletzt = Date.now(); return { spiel: s, ton, werk, musik, grafik, tutor }; };
-  function speichere() { try { localStorage.setItem(KEY, JSON.stringify(paket())); } catch {} }
+  const paket = () => { const s = S.stand(); s.zuletzt = offenSeit || Date.now(); return { spiel: s, ton, werk, musik, grafik, tutor }; };
+  function speichere() { if (neuling) return; try { localStorage.setItem(KEY, JSON.stringify(paket())); } catch {} }
   function hole() { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } }
   function zurueck(sek) {
     const b = S.offline(sek);
@@ -545,31 +587,32 @@
   }
   addEventListener('pagehide', speichere);
   let wegSeit = 0;
-  document.addEventListener('visibilitychange', () => { if (document.hidden) { speichere(); wegSeit = Date.now(); if (ak) ak.suspend().catch(() => {}); } else if (wegSeit && tempo) { zurueck((Date.now() - wegSeit) / 1000); wegSeit = 0; } });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { if (menue && !offenSeit && tempo) offenSeit = Date.now(); speichere(); wegSeit = menue ? 0 : Date.now(); if (ak) ak.suspend().catch(() => {}); } else if (wegSeit && tempo) { zurueck((Date.now() - wegSeit) / 1000); wegSeit = 0; } });
 
   // ---- Schleife
   let ansicht = false;
   function start(d) {
     const p = d && d.spiel ? d : hole();
-    if (p && p.spiel && p.spiel.v === 1) { S.lade(p.spiel); ton = p.ton !== false; werk = p.werk == null ? ton : p.werk; musik = p.musik == null ? ton : p.musik; if (GRAFIK[p.grafik]) grafik = p.grafik; if (p.tutor >= 0 && p.tutor < EINSTIEG.length) tutor = p.tutor; } else { S.neu(); tutor = 0; }
+    if (p && p.spiel && p.spiel.v === 1) { S.lade(p.spiel); ton = p.ton !== false; werk = p.werk == null ? ton : p.werk; musik = p.musik == null ? ton : p.musik; if (GRAFIK[p.grafik]) grafik = p.grafik; if (p.tutor >= 0 && p.tutor < EINSTIEG.length) tutor = p.tutor; } else { S.neu(); tutor = 0; neuling = true; }
     letztesPla = S.stand().lager.pla;
     let warHoch = null;
     const groesse = () => { Welt.masse(innerWidth, innerHeight); platz(); const h = innerHeight > innerWidth; if (h !== warHoch) { warHoch = h; ansicht = true; } };
     try { Welt.start($('welt'), klick, wisch); Welt.grafik(grafik); groesse(); nachschub = Welt.bilder(); bilder = nachschub.aus; }
     catch (e) { console.error(e); $('laden-text').textContent = 'Dein Browser kann kein WebGL. Öffne das Spiel in einem aktuellen Chrome, Firefox oder Safari.'; return; }
     addEventListener('resize', groesse); $('laden-text').remove(); kopf();
-    if (p && p.spiel) zurueck((Date.now() - (p.spiel.zuletzt || Date.now())) / 1000);
+    if (!neuling) offenSeit = p.spiel.zuletzt || Date.now();
+    if (d && d.spiel && !neuling) schliesseMenue(); else { $('menue').classList.add('druckt'); oeffneMenue(); }   // nach einem Update im laufenden Spiel ohne Umweg weiter
     let roh = performance.now(), ortZuletzt = -1, alt = roh, seitKopf = 0, seitSpeichern = 0;
     (function bild(jetzt) {
       requestAnimationFrame(bild);
       const dt = Math.min(.1, Math.max(0, (jetzt - alt) / 1000)); alt = jetzt;
-      const pause = $('dialog').open || !tempo;
+      const pause = $('dialog').open || !tempo || !!menue;
       if (!pause) S.schritt(dt * tempo);
       if (nachschub && !nachschub.weiter()) { nachschub = null; zeichne(); }
-      Welt.bild(S.stand(), dt, !pause);
+      Welt.bild(S.stand(), dt, !pause || !!menue);
       if (ansicht || ortZuletzt !== S.stand().ort) { ansicht = false; ortZuletzt = S.stand().ort; Welt.ansicht(warHoch); }
       if (!nachschub) Welt.miss((jetzt - roh) / 1000); roh = jetzt;
-      if ((seitKopf += dt) > .15) { seitKopf = 0; if (S.stand().stat.teile >= 20) S.pruefeWoche(wochenNr()); einstieg(); kopf(); zeichne(); }
+      if ((seitKopf += dt) > .15) { seitKopf = 0; if (menue) zeichneMenue(); else { if (S.stand().stat.teile >= 20) S.pruefeWoche(wochenNr()); einstieg(); kopf(); zeichne(); } }
       zeige();
       if (ak) Klang.takt(ak, { werk: werk && !pause, musik: musik && !document.hidden, drucker: S.stand().still > 0 ? 0 : S.stand().drucker.filter(d => d.laeuft && !d.fehl).length, tempo, nacht: (S.stand().t % S.TAG) / S.TAG > .7 });
       if ((seitSpeichern += dt) > 5) { seitSpeichern = 0; speichere(); }
