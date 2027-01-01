@@ -278,10 +278,12 @@
     profil: () => 'ein anderes Druckprofil', farbe: (d, a) => `die Farbe ${S.FARBEN[a.f].n}`, bunt: () => 'den Mehrfarbdruck aus',
   };
   const mangel = (d, a) => S.fehltFuer(d, a).map(x => MANGEL[x](d, a)).join(' und ');
+  // Welcher Drucker könnte das übernehmen? Am liebsten einer, auf den gerade kein Auftrag wartet.
+  const umsteller = p => { const s = S.stand(), zu = d => s.auftraege.some(a => a.p === d.produkt && !S.fehltFuer(d, a).length) ? 1 : 0; return s.drucker.filter(d => S.kannProdukt(d, p) === true).sort((a, b) => zu(a) - zu(b))[0]; };
   const passend = a => {
     const n = S.druckenFuer(a); if (n) return `<p class="plus">${n > 1 ? `${n} Drucker drucken` : 'Ein Drucker druckt'} passend</p>`;
     const d = S.stand().drucker.filter(d => d.produkt === a.p).sort((x, y) => S.fehltFuer(x, a).length - S.fehltFuer(y, a).length)[0];
-    return d ? `<p class="fehlt">${S.PRODUKTE[a.p].n} wird gedruckt, zählt aber nicht. Der Drucker braucht noch ${mangel(d, a)}.</p>` : '<p>Noch druckt kein Drucker dieses Produkt.</p>';
+    return d ? `<p class="fehlt">${S.PRODUKTE[a.p].n} wird gedruckt, zählt aber nicht. Der Drucker braucht noch ${mangel(d, a)}.</p>` : umsteller(a.p) ? `<p>Das kannst du schon drucken, gerade tut es keiner.</p><p><button class="still" data-akt="umstell:${a.p}">Drucker dafür umstellen</button></p>` : '<p class="fehlt">Dafür fehlt dir gerade der passende Drucker.</p>';
   };
   // Am Drucker: wohin gehen seine Teile?
   const fuerWen = (s, d) => {
@@ -346,7 +348,7 @@
         `<div class="zeile text"><div><h4>${AUFGABE[a.art](a)}</h4><p><b>${eur(a.geld)}</b> und <b>${a.ruf} Ruf</b>${a.booster ? `, dazu <b>${S.BOOSTER[a.booster].n}</b>` : a.kapsel ? ', dazu <b>eine Kapsel</b>' : ''}</p></div><b data-live="z${a.id}">${zahl(Math.min(a.da, a.n))}/${zahl(a.n)}</b>${bahn('w' + a.id, Math.min(100, a.da / a.n * 100))}</div>`).join('') || '<p class="leise">Verkaufe zuerst 5 Teile, dann geht es hier los.</p>');
       const z = (a, neu) => {
         const wer = S.STAMM[a.kunde] ? `${S.STAMM[a.kunde].wer}, ${esc(a.kunde)}` : esc(a.kunde), marke = a.wunsch ? 'Wunschauftrag' : a.gross ? 'Großauftrag' : a.endlos ? `Endlos, Stufe ${a.endlos}` : '', frist = !(S.gemuetlich() || a.wunsch) || a.endlos;
-        return `<div class="zeile auftrag">${bild(a.p)}<div><h4>${a.n}× ${S.PRODUKTE[a.p].n}${a.m ? ` aus ${S.FILAMENTE[a.m].n}` : ''}${a.f ? ` in ${tupf(a.f)}` : ''}</h4><p>${marke ? `<b class="gross">${marke}</b> ` : ''}${wer}${a.wofuer ? `, ${a.wofuer}` : ''}</p>${a.wunsch ? `<p class="wunsch">„${S.WUENSCHE[a.wunsch.i].t}“<br><b>${S.WUENSCHE[a.wunsch.i].tipp}</b></p>` : ''}<p class="lohn"><b>${eur(a.lohn)}</b>, <b>${a.ruf} Ruf</b>${a.wunsch ? ' und <b>eine Kapsel</b>' : ''}${frist ? neu ? `, ${zeit(a.frist)} Zeit, gilt noch <span data-live="b${a.id}">${zeit(a.bis)}</span>` : `, noch <span data-live="r${a.id}">${zeit(a.rest)}</span>` : ''}</p>${neu ? imLager(a, a.n) : passend(a)}</div>
+        return `<div class="zeile auftrag">${bild(a.p)}<div><h4>${a.n}× ${S.PRODUKTE[a.p].n}${a.m ? ` aus ${S.FILAMENTE[a.m].n}` : ''}${a.f ? ` in ${tupf(a.f)}` : ''}</h4><p>${marke ? `<b class="gross">${marke}</b> ` : ''}${wer}${a.wofuer ? `, ${a.wofuer}` : ''}</p>${a.wunsch ? `<p class="wunsch">„${S.WUENSCHE[a.wunsch.i].t}“<br><b>${S.WUENSCHE[a.wunsch.i].tipp}</b></p>` : ''}<p class="lohn"><b>${eur(a.lohn)}</b>, <b>${a.ruf} Ruf</b>${a.wunsch ? ' und <b>eine Kapsel</b>' : ''}${frist ? neu ? `, ${zeit(a.frist)} Zeit, gilt noch <span data-live="b${a.id}">${zeit(a.bis)}</span>` : `, noch <span data-live="r${a.id}">${zeit(a.rest)}</span>` : ''}</p>${neu ? imLager(a, a.n) || (s.drucker.some(d => d.produkt === a.p) ? '' : '<p>Kannst du schon drucken, gerade tut es keiner</p>') : passend(a)}</div>
           ${neu ? `<div class="knoepfe">${knopf('nimm:' + a.id, 'Annehmen', a.wunsch ? !s.auftraege.some(a => a.wunsch) : S.normale().length < 3)}<button class="k" data-akt="ab:${a.id}">Ablehnen</button></div>` : `<div class="stand"><b><span data-live="d${a.id}">${a.da}</span> von ${a.n}</b>${bahn('db' + a.id, a.da / a.n * 100)}${S.gemuetlich() && !a.endlos ? `<button class="still" data-akt="gibab:${a.id}">Abgeben</button>` : ''}</div>`}</div>`;
       };
       const treue = Object.keys(S.STAMM).filter(k => S.treue(k)).length, werke = Object.keys(s.werke).length, fertig = s.woche ? s.woche.ziele.filter(z => z.ok).length : 0;
@@ -578,6 +580,7 @@
     }
     else if (a === 'gruenden') { const n = S.patentGewinn(); if (n < 1) melde('Eröffne zuerst eine Filiale.'); else frage('Imperium neu gründen?', `Du bekommst ${n} ${n > 1 ? 'Patente' : 'Patent'} und startest wieder in der Garage mit ${eur(S.startgeld())}.`, [['Neu gründen', () => { S.gruendeNeu(); oeffne('betrieb', 'patente'); speichere(); }], ['Noch nicht']]); }
     else if (a === 'drucker') { if (melde(S.kaufeDrucker(x, platzWahl))) { platzWahl = null; Welt.waehle(); } }
+    else if (a === 'umstell') { const z = umsteller(x); if (z) { gewaehlt = z.id; platzWahl = null; oeffne('info', 'produkt'); Welt.waehle(z.id); } }
     else if (a === 'nimm') melde(S.nimmAn(+x));
     else if (a === 'ab') S.lehneAb(+x);
     else if (a === 'projekt') { if (melde(S.starteProjekt(+x))) { reiter.auftraege = 'kunden'; $('tafel').scrollTop = 0; } }

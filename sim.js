@@ -1171,7 +1171,9 @@
 
   function neuesAngebot() {
     const techs = new Set(s.drucker.map(d => DRUCKER[d.art].tech));
-    const kann = Object.keys(PRODUKTE).filter(p => techs.has(PRODUKTE[p].tech) && s.drucker.some(d => S.kannProdukt(d, p) === true));
+    let kann = Object.keys(PRODUKTE).filter(p => techs.has(PRODUKTE[p].tech) && s.drucker.some(d => S.kannProdukt(d, p) === true));
+    // Die ersten Kunden wollen, was schon gedruckt wird. Erst danach kommen Produkte, für die man umstellen muss.
+    if (s.leben.auftraege < 2) { const jetzt = kann.filter(p => s.drucker.some(d => d.produkt === p)); if (jetzt.length) kann = jetzt; }
     const k = wahl(KUNDEN), st = STAMM[k], lieb = st ? kann.filter(p => st.mag.includes(p)) : [], treu = S.treue(k), p = lieb.length && Math.random() < .5 + .1 * treu ? wahl(lieb) : wahl(kann);
     // Manche Kunden wollen ein bestimmtes Filament und zahlen dafür
     const sicher = PRODUKTE[p].tech === 'pla' ? Object.keys(FILAMENTE).filter(m => (!PRODUKTE[p].nur || PRODUKTE[p].nur.includes(m)) && s.drucker.some(d => S.kannFilament(d, m) === true && S.bauraum(d) >= FILAMENTE[m].raum)) : [];
