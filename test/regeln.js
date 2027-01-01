@@ -141,3 +141,14 @@ console.log('Regeln Teil 4 ok');
   assert.strictEqual(S.auswahl(), 0); t.geld = 1e4; S.kaufeDrucker('mini'); t.drucker[1].produkt = 'knopf'; assert(Math.abs(S.auswahl() - .03) < 1e-9);
   console.log('Regeln Teil 10 ok');
 }
+// Teil 11: Tüfteleien kosten nur Splitter, wirken und überstehen Laden und Neugründung
+{
+  const s = S.neu(), d = s.drucker[0], kg = S.kg(d), pr = S.stueckpreis('anhaenger', 'pla'), g = s.geld, strom = S.tageskosten().strom;
+  assert(typeof S.tueftle('kern') === 'string'); s.splitter = 400;
+  for (const k in S.TUEFTEL) { let vor = s.splitter, p = S.tueftelPreis(k); assert.strictEqual(S.tueftle(k), true); assert.strictEqual(s.splitter, vor - p); }
+  assert(s.geld === g && Math.abs(S.kg(d) - kg * .95) < 1e-9 && Math.abs(S.stueckpreis('anhaenger', 'pla') / pr - 1.01) < 1e-9 && Math.abs(S.tageskosten().strom - strom * .85) < 1e-9);
+  S.tueftle('kern'); S.tueftle('kern'); assert(typeof S.tueftle('kern') === 'string'); for (let i = 0; i < 9; i++) assert.strictEqual(S.tueftle('schliff'), true);
+  const alt = JSON.parse(JSON.stringify(s)); S.lade(alt); assert.strictEqual(S.tueftel('schliff'), 10); S.gruendeNeu(true); assert.strictEqual(S.tueftel('kern'), 3);
+  delete alt.tueftel; S.lade(alt); assert.strictEqual(S.tueftel('kern'), 0); assert(S.stueckpreis('anhaenger', 'pla') > 0);
+  console.log('Regeln Teil 11 ok');
+}

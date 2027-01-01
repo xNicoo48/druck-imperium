@@ -153,6 +153,15 @@
     { id: 'wagen',   n: 'Transportwagen',   preis: 1500, mal: 3,   max: 5, info: 'Packer laufen schneller und tragen 8 Teile mehr.' },
   ];
   // Greifarm mit Förderband: leert die Drucker links und rechts daneben. Zeiten in Sekunden, passend zur Animation in scene.js
+  // Tüfteleien: kosten nur Splitter, gelten für immer und überstehen eine Neugründung. Ohne max endlos ausbaubar
+  const TUEFTEL = {
+    karte:  { n: 'Dankeskarten',       max: 3, info: '10 % mehr Ruf aus Aufträgen und Projekten.' },
+    kern:   { n: 'Hohle Kerne',        max: 3, info: '5 % weniger Material für jedes Teil.' },
+    hand:   { n: 'Liebevolle Details', max: 3, info: 'Projekte bringen 20 % mehr Geld.' },
+    strom:  { n: 'Sparsame Netzteile', max: 3, info: '15 % weniger Stromkosten.' },
+    schmelz: { n: 'Kapselschmelze',    max: 2, info: 'Jede doppelte Figur bringt 1 Splitter mehr.' },
+    schliff: { n: 'Feinschliff',       info: 'Alle Teile verkaufen sich 1 % teurer. Endlos ausbaubar.' },
+  }, PROJEKTSPLITTER = 2;
   const ARM = { n: 'Greifarm', preis: 1600, strom: 8, max: 3, nachbar: .1, hin: 2.25, her: 3.05, heim: 2.3, band: 7.2, info: 'Leert die Drucker links und rechts daneben und schickt die Teile übers Förderband in den Versand.' };
   const TEAM = {
     pack: { n: 'Packer',    preis: 700, mal: 1.7, lohn: 45, info: 'Holt fertige Teile ab und bringt sie zum Versand.' },
@@ -398,7 +407,7 @@
       stamm: {}, vertraege: [], vertragAngebote: [], bisVertrag: 30, rivalen: RIVALEN.map((r, i) => ({ i, kraft: 40 * (i + 1) })), gekauft: 0, ereignis: null, bisEreignis: 200, strecke: [], dekoOrt: {}, look: {}, still: 0, teamPause: 0, feuchtZeit: 0, kampf: null, filamente: {},
       verkauft: {}, erfolge: {}, deko: {}, booster: { tempo: 1, preis: 0, team: 0 }, aktiv: {}, aufgaben: [], drohne: null, bisDrohne: 75,
       geschenk: { tag: '', n: 0 }, pat: {}, patente: 0, neu: 0, fertig: {}, vorrat: {}, regal: 0, mode: null, bisWunsch: 20,
-      farben: {}, probe: {}, entdeckt: {}, vorlieben: {}, figuren: {}, splitter: 0, kapseln: 1, sterne: {}, messe: null, projekt: null, werke: {},
+      farben: {}, probe: {}, entdeckt: {}, vorlieben: {}, figuren: {}, splitter: 0, kapseln: 1, sterne: {}, messe: null, projekt: null, werke: {}, tueftel: {},
     };
     for (const p in PRODUKTE) { s.nachfrage[p] = 1; s.vorlieben[p] = Object.keys(FARBEN).sort(() => Math.random() - .5).slice(0, 3); }
     s.drucker[0].fort = .55;
@@ -427,6 +436,13 @@
   // ---- abgeleitete Werte
   const lv = id => s.f[id] || 0;
   S.stufe = lv;
+  const tf = id => s.tueftel[id] || 0;
+  S.tueftel = tf; S.tueftelVoll = id => tf(id) >= (TUEFTEL[id].max || Infinity); S.tueftelPreis = id => TUEFTEL[id].max ? [3, 6, 10][tf(id)] : 4 + 2 * tf(id);
+  S.tueftle = id => {
+    if (S.tueftelVoll(id)) return 'Daran gibt es nichts mehr zu verbessern.';
+    const p = S.tueftelPreis(id); if (s.splitter < p) return `Dafür brauchst du ${p} Splitter. Es gibt sie für doppelte Figuren und fertige Projekte.`;
+    s.splitter -= p; s.tueftel[id] = tf(id) + 1; return true;
+  };
   const pat = id => s.pat[id] || 0;
   S.patent = pat;
   function bonus(art) { let b = 0; for (const d in s.deko) if (DEKO[d] && DEKO[d].art === art) b += DEKO[d].wert;
@@ -452,7 +468,7 @@
   S.ablage = () => 4 + 4 * lv('puffer');
   S.tempo = d => DRUCKER[d.art].tempo * (1 + .15 * (d.st - 1)) * (1 + .15 * lv('slicer')) * (1 + bonus('tempo')) * (1 + .05 * S.serie(d.art)) * (1 + .1 * pat('tempo')) * (s.aktiv.tempo ? 2 : 1) * (S.armVon(d) ? 1 + ARM.nachbar : 1) * PROFILE[d.profil].tempo * (d.fil ? FILAMENTE[d.fil].tempo : 1) * INFILL[d.inf].tempo * (d.stu ? .92 : 1) * (d.bunt ? .8 : 1) * d.mm;
   // ---- Einstellungen je Drucker
-  S.kg = (d, p = d.produkt) => PRODUKTE[p].kg * INFILL[d.inf].kg * (d.stu ? 1.1 : 1) * (d.bunt ? 1.15 : 1);
+  S.kg = (d, p = d.produkt) => PRODUKTE[p].kg * INFILL[d.inf].kg * (d.stu ? 1.1 : 1) * (d.bunt ? 1.15 : 1) * (1 - .05 * tf('kern'));
   S.besteTemp = (d, pr = d.profil) => [-5, 0, 5, 10][pr] + (d.mm > 1.05 ? 5 : d.mm < .95 ? -5 : 0);
   // Zusätze am Stapel: b bunt, 0 oder 2 Füllung, t Temperatur genau getroffen
   S.zusatz = d => (d.bunt ? 'b' : '') + (d.inf === 1 ? '' : d.inf) + (d.fil && s.einst === 2 && d.dt === S.besteTemp(d) ? 't' : '');
@@ -513,13 +529,13 @@
   S.sorten = () => new Set(s.drucker.map(d => d.produkt)).size;
   S.auswahl = () => .03 * Math.min(5, S.sorten() - 1);
   S.preisStufe = p => s.preise[p] == null ? 1 : s.preise[p];
-  S.stueckpreis = (p, m, pr, x, f) => (1 + farbBonus(p, f)) * S.zusatzWert(x) * PREISE[S.preisStufe(p)].preis * S.wert(p, m, pr) * S.grundpreis(p) * s.nachfrage[p] * (1 + S.auswahl()) * (s.trend && s.trend.p === p ? 1.6 : 1) * (s.kampf && s.kampf.p === p ? .7 : 1) * (s.aktiv.preis ? 1.5 : 1);
+  S.stueckpreis = (p, m, pr, x, f) => (1 + farbBonus(p, f)) * S.zusatzWert(x) * PREISE[S.preisStufe(p)].preis * S.wert(p, m, pr) * S.grundpreis(p) * s.nachfrage[p] * (1 + S.auswahl()) * (1 + .01 * tf('schliff')) * (s.trend && s.trend.p === p ? 1.6 : 1) * (s.kampf && s.kampf.p === p ? .7 : 1) * (s.aktiv.preis ? 1.5 : 1);
   S.kgPreis = m => STOFF[m].preis * s.kurs[m];
   S.forschPreis = f => Math.round(f.preis * Math.pow(f.mal || 1, f.max ? lv(f.id) : 0) / 10) * 10;
   S.teamPreis = a => Math.round(TEAM[a].preis * Math.pow(TEAM[a].mal, s.team.filter(w => w.art === a).length) / 10) * 10;
   S.lohn = a => TEAM[a].lohn * [1, 1.6, 4, 12][s.ort];
   S.tageskosten = () => {
-    const strom = s.drucker.reduce((a, d) => a + S.strom(d), s.arme.length * ARM.strom), lohn = s.team.reduce((a, w) => a + S.lohn(w.art) * (hat(w, 'sparsam') ? .5 : 1), 0);
+    const strom = s.drucker.reduce((a, d) => a + S.strom(d), s.arme.length * ARM.strom) * (1 - .15 * tf('strom')), lohn = s.team.reduce((a, w) => a + S.lohn(w.art) * (hat(w, 'sparsam') ? .5 : 1), 0);
     const h = s.hart ? 1.6 : 1, miete = ORTE[s.ort].miete * h;
     return { miete, strom: strom * h, lohn: lohn * h, summe: miete + (strom + lohn) * h };
   };
@@ -971,7 +987,7 @@
   S.gruendeNeu = pleite => {
     const n = pleite ? 0 : S.patentGewinn(); if (n < 1 && !pleite) return 'Eröffne zuerst eine Filiale.';
     const alt = s; S.neu();
-    for (const k of ['leben', 'verkauft', 'erfolge', 'deko', 'booster', 'geschenk', 'pat', 'probe', 'entdeckt', 'vorlieben', 'figuren', 'splitter', 'kapseln', 'filamente', 'hart', 'einst', 'preise', 'woche', 'look', 'hartEcht', 'werke']) s[k] = alt[k];
+    for (const k of ['leben', 'verkauft', 'erfolge', 'deko', 'booster', 'geschenk', 'pat', 'probe', 'entdeckt', 'vorlieben', 'figuren', 'splitter', 'kapseln', 'filamente', 'hart', 'einst', 'preise', 'woche', 'look', 'hartEcht', 'werke', 'tueftel']) s[k] = alt[k];
     s.patente = alt.patente + n; s.neu = alt.neu + (pleite ? 0 : 1); s.geld = S.startgeld();
     FORSCHUNG.filter(f => !f.max).sort((a, b) => a.ruf - b.ruf).slice(0, 2 * pat('plan')).forEach(f => { s.f[f.id] = 1; });
     melde(pleite ? 'pleite' : 'neugruendung', { n });
@@ -1004,7 +1020,7 @@
     s.splitter -= k; gibFigur(id); return true;
   };
   function gibFigur(id) {
-    const neu = !s.figuren[id], sp = SELTEN[FIGUREN[id].s].splitter, vor = S.reihen();
+    const neu = !s.figuren[id], sp = SELTEN[FIGUREN[id].s].splitter + tf('schmelz'), vor = S.reihen();
     s.figuren[id] = (s.figuren[id] || 0) + 1; if (!neu) s.splitter += sp;
     melde('figur', { id, neu, splitter: neu ? 0 : sp, reihe: S.reihen() > vor });
   }
@@ -1156,7 +1172,7 @@
       wofuer: wahl(ANLASS[p]), lohn: Math.round((n + .6 * (viel - n)) * S.grundpreis(p) * S.wert(p, fm) * rnd(1.5, 2) / 5) * 5, ruf: [3, 5, 8, 12][s.ort] + Math.round(rnd(0, 2)) };
     if (m) { a.m = m; a.ruf += 1 + s.ort; }
     if (s.stat.auftraege && Math.random() < .4) { a.f = wahl(Object.keys(FARBEN)); a.lohn = Math.round(a.lohn * 1.25 / 5) * 5; a.ruf++; }
-    a.ruf = Math.round(a.ruf * (1 + bonus('ruf') + .2 * pat('ruf')));
+    a.ruf = Math.round(a.ruf * (1 + bonus('ruf') + .2 * pat('ruf') + .1 * tf('karte')));
     if (s.ort && Math.random() < .16) { a.gross = true; a.n = Math.round(a.n * 2.2); a.lohn = Math.round(a.lohn * 3.6 / 5) * 5; a.ruf *= 3; a.frist = Math.round(a.frist * 1.9 / 10) * 10; }
     if (treu) a.lohn = Math.round(a.lohn * (1 + .05 * treu) / 5) * 5;
     if (s.team.some(w => w.art === 'buero' && hat(w, 'charme'))) a.ruf = Math.round(a.ruf * 1.1);
@@ -1171,8 +1187,8 @@
     const offen = l.filter(x => !x.fehlt.length), neu = offen.filter(x => x.mal === runde);
     return [...(neu.length ? neu : offen).slice(0, 3), ...l.filter(x => x.fehlt.length && x.mal === runde).slice(0, 1)];
   };
-  S.projektLohn = i => Math.round(Math.max(PROJEKTE[i].teile.reduce((a, [p, n]) => a + n * S.grundpreis(p), 0) * 3, S.proMinute() * 2) / 5) * 5;
-  S.projektRuf = () => [7, 12, 20, 34][s.ort];
+  S.projektLohn = i => Math.round(Math.max(PROJEKTE[i].teile.reduce((a, [p, n]) => a + n * S.grundpreis(p), 0) * 3, S.proMinute() * 2) * (1 + .2 * tf('hand')) / 5) * 5;
+  S.projektRuf = () => Math.round([7, 12, 20, 34][s.ort] * (1 + .1 * tf('karte')));
   S.starteProjekt = i => {
     if (!PROJEKTE[i]) return 'Das gibt es nicht.'; if (s.projekt) return 'Mach erst das Projekt fertig, das du schon hast.';
     if (projektGeht(i).length) return `Dafür brauchst du noch: ${projektGeht(i).map(p => PRODUKTE[p].n).join(', ')}.`;
@@ -1181,7 +1197,7 @@
   S.lassProjekt = () => { s.projekt = null; return true; };
   function projektFertig() {
     const p = s.projekt; s.projekt = null; s.werke[p.i] = { mal: (s.werke[p.i] || { mal: 0 }).mal + 1, ton: p.teile.map(t => t.ton) };
-    einnahme(p.lohn); s.ruf += p.ruf; s.kapseln++; s.leben.projekte++; melde('projekt', { p });
+    einnahme(p.lohn); s.ruf += p.ruf; s.kapseln++; s.splitter += PROJEKTSPLITTER; s.leben.projekte++; melde('projekt', { p });
   }
 
   // ---- Wunschaufträge: der Kunde beschreibt nur, wofür er die Teile braucht. Filament, Farbe und Profil sucht man selbst aus.
@@ -1371,7 +1387,7 @@
     sek *= RUHE; b *= RUHE; s.geld += b; S.bericht = { sek: sek / RUHE, geld: b, teile: Math.round(s.drucker.reduce((a, d) => a + S.tempo(d) / PRODUKTE[d.produkt].zeit, 0) * sek * .4), team: s.team.length, arme: s.arme.length, kosten: S.tageskosten().summe / TAG * sek }; return b;
   };
 
-  Object.assign(S, { RUHE, TECH, STOFF, FILAMENTE, BAURAUM, PROFILE, UMBAU, GRUND, PRODUKTE, DRUCKER, ORTE, FORSCHUNG, ARM, EINZEL, LOOK, STAMM, PROJEKTE, ANLASS, TREUE, RIVALEN, TALENTE, STUFEN, EREIGNISSE, INFILL, PREISE, EINST, WOCHE, TEAM, FILIALEN, ZIELE, DEKO, BOOSTER, PATENTE, MEISTER, ERFOLGE, FARBEN, PROBE, SERIE, FIGUREN, SELTEN, STERNE, MESSE, TAG, proFiliale: filialProS });
+  Object.assign(S, { RUHE, TECH, STOFF, FILAMENTE, BAURAUM, PROFILE, UMBAU, GRUND, PRODUKTE, DRUCKER, ORTE, FORSCHUNG, TUEFTEL, PROJEKTSPLITTER, ARM, EINZEL, LOOK, STAMM, PROJEKTE, ANLASS, TREUE, RIVALEN, TALENTE, STUFEN, EREIGNISSE, INFILL, PREISE, EINST, WOCHE, TEAM, FILIALEN, ZIELE, DEKO, BOOSTER, PATENTE, MEISTER, ERFOLGE, FARBEN, PROBE, SERIE, FIGUREN, SELTEN, STERNE, MESSE, TAG, proFiliale: filialProS });
   root.Sim = S;
   if (typeof module !== 'undefined') module.exports = S;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -36,6 +36,7 @@ for (let l = 0; l < laeufe; l++) {
     while (s.kapseln) S.oeffneKapsel();
     if (S.kapselPreis() < s.geld * .05 && Object.keys(s.figuren).length < 12) S.kaufeKapsel();
     for (const k in S.FIGUREN) if (!s.figuren[k]) S.baueFigur(k);
+    for (const k in S.TUEFTEL) S.tueftle(k);
     for (const d of s.drucker) {      // Farben der Reihe nach testen, bestellte zuerst
       const f = d.farbe, p = d.produkt, alle = Object.keys(S.FARBEN), a = s.auftraege.find(a => a.f && a.p === p && !a.wunsch && !S.druckenFuer(a));
       if (a) S.setzeFarbe(d.id, a.f);
