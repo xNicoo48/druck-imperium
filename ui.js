@@ -25,7 +25,7 @@
   const hochkant = matchMedia('(max-width: 760px) and (min-height: 501px)'), flach = matchMedia('(max-height: 500px)'), finger = matchMedia('(pointer: coarse)').matches;
   const GRAFIK = { auto: 'automatisch', schoen: 'schön', sparsam: 'sparsam' };
   let grafik = 'auto', nachschub = null, wischTipp = false;
-  let tempo = 1, tafel = null, gewaehlt = null, bilder = {}, gedrueckt = false, letzteHtml = '', ton = true, werk = true, musik = true;
+  let tempo = 1, tafel = null, gewaehlt = null, bilder = {}, gedrueckt = false, letzteHtml = '', ton = true, werk = true, musik = true, laut = 1;
 
   // ---- Töne
   let ak;
@@ -190,6 +190,8 @@
   // Was eine Einstellung in einer echten Minute bringt, Material und Fehldrucke abgezogen
   const proMin = (d, anders) => { const x = { ...d, ...anders }; return 60 / druckzeit(x) * (S.stueckpreis(x.produkt, x.fil, x.profil, S.zusatz(x), S.farbeVon(x)) * (1 - S.fehler(x, x.fil, x.profil)) - S.kg(x) * S.kgPreis(S.stoff(x))); };
   const kippe = (akt, an, n, t, geht = true) => `<button class="kippe" role="switch" aria-checked="${an}" data-akt="${akt}" ${geht ? '' : 'disabled'}><span><b>${n}</b>${t}</span><i></i></button>`;
+  const liedTafel = () => !musik ? '' : `<h3>Lautstärke der Musik</h3><div class="wahl drei knapp" role="group" aria-label="Lautstärke der Musik">${['Leise', 'Normal', 'Laut'].map((n, i) => `<button data-akt="laut:${i}" aria-pressed="${laut === i}"><b>${n}</b></button>`).join('')}</div>
+      <h3>Lieder</h3><p class="leise">Sie laufen von selbst abwechselnd. Tippe auf eines, um es gleich zu hören.</p><div class="wahl knapp" role="group" aria-label="Lieder">${Musik.LIEDER.map((l, i) => `<button data-akt="lied:${i}" aria-pressed="${Musik.jetzt() === i}"><b>${l.n}</b></button>`).join('')}</div>`;
   const weiter = (seite, n, t, warn, tafel = 'info') => `<button class="weiter" data-akt="reiter:${tafel}:${seite}"><span><b>${n}</b><small class="${warn ? 'minus' : ''}">${t}</small></span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 4l6 6-6 6"/></svg></button>`;
   const DRUCKERSEITE = {
     start(s, d) {
@@ -543,7 +545,7 @@
       if (seite === 'zahlen') return `<h3>Ein Tag in der ${S.ORTE[s.ort].n}</h3><dl class="liste"><dt>Einnahmen, etwa</dt><dd data-live="lt">${eur(proTag)}</dd><dt>Miete</dt><dd>−${eur(k.miete)}</dd><dt>Strom</dt><dd>−${eur(k.strom)}</dd><dt>Löhne</dt><dd>−${eur(k.lohn)}</dd></dl>
         <h3>Bisher</h3><dl class="liste"><dt>Verkaufte Teile</dt><dd data-live="l1">${zahl(s.stat.teile)}</dd><dt>Erfüllte Aufträge</dt><dd data-live="l2">${zahl(s.stat.auftraege)}</dd><dt>Fertige Projekte</dt><dd>${zahl(s.leben.projekte)}</dd><dt>Fehldrucke</dt><dd data-live="l3">${zahl(s.stat.fehl)}</dd><dt>Umsatz</dt><dd data-live="l4">${eur(s.stat.umsatz)}</dd></dl>`;
       if (seite === 'kalender') return kalenderTafel(s);
-      if (seite === 'einstellungen') return `<div class="aktion"><button class="k" data-akt="grafik">Grafik: ${GRAFIK[grafik]}</button></div>${[['ton', 'Effekte', ton], ['werk', 'Druckergeräusche', werk], ['musik', 'Musik', musik], ['tipps', 'Tipps', tipps], ['reden', 'Gespräche im Team', reden]].map(([a, n, an]) => kippe(a, an, n, '')).join('')}<h3>Steuerung</h3>${STEUERUNG}
+      if (seite === 'einstellungen') return `<div class="aktion"><button class="k" data-akt="grafik">Grafik: ${GRAFIK[grafik]}</button></div>${[['ton', 'Effekte', ton], ['werk', 'Druckergeräusche', werk], ['musik', 'Musik', musik], ['tipps', 'Tipps', tipps], ['reden', 'Gespräche im Team', reden]].map(([a, n, an]) => kippe(a, an, n, '')).join('')}${liedTafel()}<h3>Steuerung</h3>${STEUERUNG}
         <div class="aktion">${app.knopf()}<button class="k h" data-akt="menue:staende">Spielstände</button><button class="k" data-akt="neu">Neues Spiel beginnen</button><p class="leise">Der Spielstand wird automatisch in diesem Browser gespeichert.${app.text()}</p></div>`;
       const o = S.ORTE[s.ort + 1], gut = proTag - k.summe, hoch = Math.max(proTag, k.summe, 1), umzug = o && s.ruf >= o.ruf;
       return buehne(`<div class="saeulen" aria-hidden="true"><i style="height:${Math.round(proTag / hoch * 100)}%"></i><i class="kosten" style="height:${Math.round(k.summe / hoch * 100)}%"></i></div>`, `${gut < 0 ? '−' : '+'}${eur(Math.abs(gut))} am Tag`, `${eur(proTag)} kommen etwa rein, ${eur(k.summe)} gehen raus.<small>${S.ORTE[s.ort].n}${s.hart ? ', Schwierigkeit hart' : ''}, Tag ${S.tag()}</small>`, gut < 0 ? 'kaputt' : '') +
@@ -627,7 +629,7 @@
       : `<button class="m haupt" data-akt="weiter">Weiterspielen<small>${name ? rein(name) + ', ' : ''}${stand(s)}</small></button><button class="m" data-akt="menue:staende">Spielstände</button><button class="m" data-akt="menue:neu">Neues Spiel</button><button class="m" data-akt="menue:einst">Einstellungen</button><button class="m" data-akt="menue:hilfe">So geht’s</button>`,
     neu: s => `<div class="blatt"><h2>Neues Spiel</h2>${neuling ? '<p>Du startest mit einem Drucker in der Garage. Wie schwer soll es werden?</p>' : name ? `<p>„${rein(name)}“ bleibt gespeichert. Du findest es unter Spielstände.</p>` : `<p><b>Dein Imperium wird gelöscht:</b> ${stand(s)}. Das lässt sich nicht rückgängig machen.</p><button class="k h" data-akt="menue:staende">Erst mit Namen speichern</button>`}
       <button class="schwer" data-akt="los:0"><b>Gemütlich</b>Ohne Fristen und Strafen. Alles wartet, bis du Zeit hast.</button><button class="schwer" data-akt="los:1"><b>Hart</b>Mit Fristen, 60 % höhere Kosten, niedrigere Preise, mehr Fehldrucke. Drei Tage im Minus heißt Pleite.</button></div>${zurueckKnopf}`,
-    einst: () => `<div class="blatt"><h2>Einstellungen</h2>${schalter('ton', 'Effekte', ton)}${schalter('werk', 'Druckergeräusche', werk)}${schalter('musik', 'Musik', musik)}${schalter('tipps', 'Tipps', tipps)}<button class="schalter" data-akt="grafik"><span>Grafik</span><b>${GRAFIK[grafik]}</b></button>${app.knopf()}<p class="leise">Der Spielstand wird automatisch in diesem Browser gespeichert.${app.text()}</p></div>${zurueckKnopf}`,
+    einst: () => `<div class="blatt"><h2>Einstellungen</h2>${schalter('ton', 'Effekte', ton)}${schalter('werk', 'Druckergeräusche', werk)}${schalter('musik', 'Musik', musik)}${musik ? `<button class="schalter lied" data-akt="naechstes"><span>${Musik.jetzt() < 0 ? 'Ruhige Lieder' : Musik.LIEDER[Musik.jetzt()].n}</span><b>Nächstes</b></button>` : ''}${schalter('tipps', 'Tipps', tipps)}<button class="schalter" data-akt="grafik"><span>Grafik</span><b>${GRAFIK[grafik]}</b></button>${app.knopf()}<p class="leise">Der Spielstand wird automatisch in diesem Browser gespeichert.${app.text()}</p></div>${zurueckKnopf}`,
     staende: s => `<div class="blatt staende"><h2>Spielstände</h2>${neuling ? '<p>Lade einen gespeicherten Stand oder öffne eine Spielstand-Datei.</p>' : `<form id="sichern"><label for="spieler">Dein Name</label><div><input id="spieler" maxlength="20" autocomplete="nickname" autocapitalize="words" enterkeyhint="done" value="${rein(eingabe || name)}"><button class="k h">Speichern</button></div></form>`}
       <p class="notiz" role="status">${rein(notiz)}</p>${alleStaende().map(x => `<div class="stand"><div><b>${rein(x.name)}</b><small>${x.name === name ? 'Spielst du gerade' : x.text}</small></div>${x.name === name ? '' : `<button class="k h" data-akt="standlade:${x.key}" aria-label="${rein(x.name)} laden">Laden</button><button class="still" data-akt="standweg:${x.key}" aria-label="${rein(x.name)} löschen">Löschen</button>`}</div>`).join('')}
       <div class="datei">${neuling ? '' : '<button class="k" data-akt="standdatei">Als Datei sichern</button>'}<button class="k" data-akt="standauf">Datei öffnen</button></div>
@@ -762,6 +764,9 @@
     else if (a === 'ton') ton = !ton;
     else if (a === 'werk') werk = !werk;
     else if (a === 'musik') musik = !musik;
+    else if (a === 'laut') laut = +x;
+    else if (a === 'lied') Musik.spiele(+x);
+    else if (a === 'naechstes') Musik.naechstes();
     else if (a === 'tipps') tipps = !tipps;
     else if (a === 'reden') { reden = !reden; redeZu(); }
     else if (a === 'paeckchen') melde(S.nimmPaeckchen());
@@ -960,7 +965,7 @@
     }
     z.hidden = !p; if (p) z.style.transform = `translate(${Math.round(p.x)}px, ${Math.round(p.y)}px)`;
   }
-  const paket = () => { const s = S.stand(); s.zuletzt = offenSeit || Date.now(); return { spiel: s, ton, werk, musik, tipps, reden, grafik, tutor, name }; };
+  const paket = () => { const s = S.stand(); s.zuletzt = offenSeit || Date.now(); return { spiel: s, ton, werk, musik, laut, tipps, reden, grafik, tutor, name }; };
   // KEY hält immer das laufende Spiel. Mit Namen liegt es zusätzlich unter STAND + Name, dort bleibt es beim Wechseln stehen.
   function speichere() { if (neuling) return false; try { const t = JSON.stringify(paket()); localStorage.setItem(KEY, t); if (name) localStorage.setItem(STAND + name, t); return true; } catch { return false; } }
   const taugt = p => !!(p && p.spiel && p.spiel.v === 1 && Array.isArray(p.spiel.drucker) && p.spiel.drucker.length && p.spiel.drucker.every(d => d && S.DRUCKER[d.art] && S.PRODUKTE[d.produkt]) && S.ORTE[p.spiel.ort] && Number.isFinite(p.spiel.geld) && Number.isFinite(p.spiel.t));
@@ -1061,7 +1066,7 @@
   let ansicht = false;
   function start(d) {
     const p = d && d.spiel ? d : hole();
-    if (p && p.spiel && p.spiel.v === 1) { S.lade(p.spiel); ton = p.ton !== false; werk = p.werk == null ? ton : p.werk; musik = p.musik == null ? ton : p.musik; tipps = p.tipps !== false; reden = p.reden !== false; if (GRAFIK[p.grafik]) grafik = p.grafik; if (p.tutor >= 0 && p.tutor < EINSTIEG.length) tutor = p.tutor; name = putze(p.name); } else { S.neu(); tutor = 0; neuling = true; }
+    if (p && p.spiel && p.spiel.v === 1) { S.lade(p.spiel); ton = p.ton !== false; werk = p.werk == null ? ton : p.werk; musik = p.musik == null ? ton : p.musik; laut = [0, 1, 2].includes(p.laut) ? p.laut : 1; tipps = p.tipps !== false; reden = p.reden !== false; if (GRAFIK[p.grafik]) grafik = p.grafik; if (p.tutor >= 0 && p.tutor < EINSTIEG.length) tutor = p.tutor; name = putze(p.name); } else { S.neu(); tutor = 0; neuling = true; }
     letztesPla = S.stand().lager.pla;
     let warHoch = null;
     const groesse = () => { Welt.masse(innerWidth, innerHeight); platz(); const h = innerHeight > innerWidth; if (h !== warHoch) { warHoch = h; ansicht = true; } };
@@ -1084,7 +1089,7 @@
       if (!nachschub) Welt.miss((jetzt - roh) / 1000); roh = jetzt;
       if ((seitKopf += dt) > .15) { seitKopf = 0; if (menue) zeichneMenue(); else { if (S.stand().stat.teile >= 20) S.pruefeWoche(wochenNr()); einstieg(); kopf(); zeichne(); } }
       zeige(); plaudere(dt, pause);
-      if (ak) Klang.takt(ak, { werk: werk && !pause, musik: musik && !document.hidden, drucker: S.stand().still > 0 ? 0 : S.stand().drucker.filter(d => d.laeuft && !d.fehl).length, tempo, nacht: (S.stand().t % S.TAG) / S.TAG > .7 });
+      if (ak) Klang.takt(ak, { werk: werk && !pause, musik: musik && !document.hidden, laut, drucker: S.stand().still > 0 ? 0 : S.stand().drucker.filter(d => d.laeuft && !d.fehl).length, tempo, nacht: (S.stand().t % S.TAG) / S.TAG > .7 });
       if ((seitSpeichern += dt) > 5) { seitSpeichern = 0; speichere(); if (performance.now() > onlineAb) sichereOnline(); }
     })(alt);
   }

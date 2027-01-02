@@ -245,3 +245,12 @@ console.log('Regeln Teil 4 ok');
   const alt = JSON.parse(JSON.stringify(s)); for (const x of ['post', 'gaeste', 'feste', 'tier']) delete alt[x]; S.lade(alt); s = S.stand(); S.schritt(30); A.deepEqual(s.post, []); A.equal(s.tier, null); S.setzeDatum();
   console.log('Regeln Teil 16 ok');
 }
+// Teil 17: Jedes Lied geht auf: 32 Achtel je Melodie, kein Ton reibt sich mit dem Akkord darunter
+{
+  const A = require('assert'); global.window = global.window || {}; require('../musik.js'); const M = window.Musik; A.ok(M.LIEDER.length >= 6);
+  for (const l of M.LIEDER) for (const [m, k, t] of [['MA', 'A', l.ma], ['MB', 'B', l.mb]]) {
+    A.equal(l[k].length, 4); A.ok(l['R' + k].every(x => x.length >= 3)); A.deepEqual(t.split('|').map(x => x.trim().split(/\s+/).length), [8, 8, 8, 8], l.n);
+    for (const n of l[m]) { const g = l[k][n.i >> 3]; A.ok(n.n >= 60 && n.n <= 82, l.n + n.n); if (n.l > 1) for (const x of [g.bass, ...l['R' + k][n.i >> 3]]) A.notEqual((n.n - x + 120) % 12, 1, `${l.n} ${m} Takt ${(n.i >> 3) + 1}: ${n.n}`); }
+  }
+  console.log('Regeln Teil 17 ok');
+}

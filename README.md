@@ -48,7 +48,7 @@ Neue Spiele starten mit einem kurzen Tutorial (`EINSTIEG` in `ui.js`). Jeder Sch
 - Stammkunden mit Treue, Firmenverträge, Rivalen mit Marktanteilen, Ereignisse mit Entscheidungen, Team mit Erfahrung und Talenten.
 - Verschleiß und Wartung, Fehldrucke selbst reparieren, Recycler, Mehrfarbdruck, Druckeinstellungen in drei Tiefen.
 - Förderstraße (`bahnen`, `bandPunkt` in `sim.js`), Umstellen per Ziehen (`W.umbauen` in `scene.js`), Wände und Böden (`LOOK`).
-- `klang.js` erzeugt Druckergeräusche und Musik. `sw.js` und `manifest.webmanifest` machen das Spiel installierbar und offline spielbar.
+- `klang.js` erzeugt die Druckergeräusche, `musik.js` die Lieder. `sw.js` und `manifest.webmanifest` machen das Spiel installierbar und offline spielbar.
 - Tests: `node test/regeln.js` und `node test/bot.js`
 
 ## Animierte Maschinen
